@@ -20,6 +20,7 @@ const DEFAULTS = {
   audio: 'auto',
   cutIn: 'deciding',
   pronunciations: {},
+  language: 'en',
 };
 
 const HELP = {
@@ -37,6 +38,7 @@ const HELP = {
     'cutIn: deciding = only a game-deciding goal (takes the lead, overtime, or late and back within one) breaks into a line, at a pause between words; saves = saves can too.',
     'audio: auto = one steady audio stream that keeps Bluetooth headphones and TV audio awake, so no line loses its first word; basic = the old player (one sound per line), only if auto gives you trouble.',
     'pronunciations: fix how names are said, e.g. {"Kaydop": "Kay dop"}.',
+    'language: en | fr. fr = live commentary in French (French voices, downloaded once, about 92 MB). Voice packs are English, so they are not used in French.',
   ],
 };
 
@@ -64,6 +66,7 @@ function loadConfig(dataDir, log) {
   cfg.audio = cfg.audio === 'basic' ? 'basic' : 'auto';
   cfg.cutIn = cfg.cutIn === 'saves' ? 'saves' : 'deciding';
   if (!cfg.pronunciations || typeof cfg.pronunciations !== 'object') cfg.pronunciations = {};
+  cfg.language = /^(fr|french|fran[cç]ais)$/i.test(String(cfg.language || '').trim()) ? 'fr' : 'en';
   return cfg;
 }
 

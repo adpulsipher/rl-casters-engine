@@ -1,0 +1,485 @@
+## color_team
+0	{team} a semblé dangereux à chaque montée.
+1	{team} doit se calmer et retrouver son rythme.
+2	{team} contrôle le tempo en ce moment.
+3	{team} joue avec une vraie confiance.
+4	{team} a été solide derrière.
+5	{team} joue très haut, et c'est risqué.
+6	On voit {team} monter en puissance dans ce match.
+7	{team} doit faire attention aux contres.
+8	{team} a l'air très affûté aujourd'hui.
+9	{team} gagne les petites batailles.
+10	{team} fait preuve de beaucoup de patience.
+11	{team} fait superbement circuler le ballon.
+12	Il y a un vrai plan derrière ce que fait {team}.
+## color_player
+0	{name} a été partout dans ce match.
+1	{name} réalise un gros match.
+2	{name} est toujours au bon endroit.
+3	Regardez {name}, toujours dans le coup.
+## filler_g_color
+0	De bonnes rotations des deux côtés pour l'instant.
+1	La gestion du boost a été excellente.
+2	Personne ne veut faire la première erreur.
+3	Tout se joue sur la prochaine touche.
+4	C'est une vraie partie d'échecs.
+5	Les deux équipes lisent bien le jeu.
+6	On sent la tension monter.
+7	Le rythme de ce match est incroyable.
+8	La patience va être essentielle.
+9	Une erreur pourrait tout décider.
+10	Il faut faire attention à ne pas trop s'engager.
+11	Placement intelligent de la défense.
+12	Le troisième joueur derrière est tellement important ici.
+13	C'est le genre de contrôle qu'on adore voir.
+14	Chaque touche compte à ce niveau.
+15	Ils rendent le terrain tout petit.
+16	La communication, c'est tout dans un moment pareil.
+17	Le public adore chaque seconde.
+18	Superbe vitesse dans les rotations.
+19	Personne ne cède un centimètre.
+20	On ne peut pas déconnecter une seconde.
+21	Ça va d'un but à l'autre.
+22	Jeu très discipliné en ce moment.
+23	La technique affichée est hallucinante.
+24	Surveillez la gestion du boost ici.
+25	La pression commence à monter.
+26	C'est du Rocket League de haut niveau.
+27	Décision intelligente, sans forcer.
+28	La défense tient bon.
+29	Ils cherchent la bonne ouverture.
+30	Il faut être patient face à une défense pareille.
+31	La possession change de camp sans arrêt.
+32	Énormément d'énergie dans ce match.
+33	C'est une bataille au milieu.
+34	La vitesse est la clé de ce match.
+35	Les deux équipes s'échangent les coups.
+36	Personne ne recule.
+37	Ça peut basculer d'un côté comme de l'autre.
+38	Quel duel.
+39	La qualité affichée est remarquable.
+40	J'aime ce que je vois des deux côtés.
+41	Du jeu malin, sans risque.
+42	Belle discipline.
+43	L'occupation du terrain a été vraiment bonne.
+44	Ils se comprennent bien.
+45	Personne ne court après le ballon.
+46	C'est une rotation de manuel.
+47	Très posé avec le ballon.
+48	Des décisions propres et simples.
+49	C'est l'expérience qui parle.
+50	Bonne patience de l'attaque.
+51	Chacun connaît son rôle.
+52	La défense a l'air organisée.
+53	Superbes déplacements sans ballon.
+54	Ils jouent la sécurité.
+55	Ils n'offrent pas de frappes faciles.
+56	Tout est une question d'angles ici.
+57	Bien maîtrisé.
+58	Bonne vigilance derrière.
+59	Ils rendent ça simple.
+60	C'est une bataille tactique.
+61	Chaque duel est calculé.
+62	Superbe lecture.
+63	Peu d'espace sur le terrain.
+64	Le placement est impeccable.
+65	Beaucoup de confiance avec le ballon.
+66	Ils réduisent les espaces.
+67	Vraiment bien rodés.
+68	Ils se font confiance.
+69	La communication a l'air excellente.
+70	Un vrai test de patience.
+71	Aucune équipe n'est déstabilisée.
+72	Utilisation intelligente du boost.
+73	Leurs premières touches sont propres.
+74	C'est comme ça qu'on contrôle le tempo.
+75	La structure tient.
+76	Difficile à percer.
+77	Ils choisissent leurs moments.
+78	J'aime cette agressivité.
+79	Mesuré et calme.
+80	C'est du jeu intelligent.
+81	Ils construisent joliment.
+82	De la pression, sans panique.
+83	C'est une bonne habitude.
+84	Tout est une question de timing.
+85	Ils gagnent les courses.
+86	Raisonnable de la part de la défense.
+87	Compact derrière.
+88	Tellement de qualité avec le ballon.
+89	Ils l'ont lu tôt.
+## filler_early_pbp
+0	Début calme pour ce match.
+1	Personne n'est pressé ici.
+2	On s'observe encore.
+3	Beaucoup de respect en ce début de match.
+4	Un début de match prudent pour l'instant.
+5	Tout le monde joue la sécurité.
+6	On tâte le terrain en début de match.
+7	Personne ne veut craquer le premier.
+8	On attend toujours la première occasion.
+9	Le ballon vit au milieu du terrain.
+10	Il reste beaucoup de temps au chrono.
+11	Pas grand-chose pour l'instant.
+12	Un départ lent et prudent.
+13	Ils prennent leur temps.
+14	Ça fait tourner pour l'instant.
+15	Pas encore de vrai danger.
+16	Rien à signaler pour l'instant.
+17	Une minute calme de Rocket League.
+18	Les deux équipes restent en retrait.
+19	On y va doucement en début de match.
+20	Ils ne donnent pas grand-chose.
+21	Toujours à la recherche d'une ouverture.
+22	Beaucoup de touches, peu d'occasions.
+23	Le calme avant la tempête, peut-être.
+24	Il faut bien que quelqu'un se lance.
+## filler_early_color
+0	Personne ne veut encaisser le premier.
+1	C'est la phase d'observation.
+2	Pour l'instant, tout est une question de placement.
+3	Pas besoin de forcer aussi tôt.
+4	Ils sont contents de laisser venir.
+5	Les deux équipes sont vraiment prudentes.
+6	On apprend beaucoup dans ces moments calmes.
+7	C'est un début patient des deux côtés.
+8	Ce premier but va être énorme.
+9	Je regarde les rotations en ce moment.
+10	Aucune équipe ne veut trop s'exposer pour l'instant.
+11	Ça va s'ouvrir, laissez-leur le temps.
+12	Peu de risques, peu de récompenses pour l'instant.
+13	Personne ne tente de gros coups pour l'instant.
+14	Ils gardent le feu d'artifice pour plus tard.
+## filler_early_long
+0	On ne gagne pas le match dans la première minute, mais on peut clairement le perdre.
+1	En début de match comme ça, il s'agit plus de lire l'adversaire que de marquer.
+2	Celui qui gagne la bataille du boost maintenant le sentira plus tard dans le match.
+3	Ces phases calmes ne durent jamais longtemps à ce niveau. Quelque chose se prépare.
+4	Aucune équipe ne force, et honnêtement, c'est le signe de deux équipes sûres d'elles.
+5	Je m'attends à ce que le match s'emballe dès que quelqu'un trouvera le premier but.
+6	C'est calme, mais c'est là qu'on voit quelle équipe est la plus disciplinée.
+7	Les deux équipes ont l'air d'avoir fait leurs devoirs. Personne ne donne rien gratuitement.
+8	Parfois, les premières minutes sont juste une conversation. Maintenant, il faut que quelqu'un prenne la parole.
+9	Pas grand-chose au tableau d'affichage, mais il se passe beaucoup de choses sans ballon.
+## filler_blowout_pbp
+0	Et ils continuent d'arriver.
+1	Aucun relâchement ici.
+2	Ils poussent encore, ils ont toujours faim.
+3	Toujours la même histoire sur le terrain.
+4	Ils en veulent encore plus.
+5	Ils s'envolent dans ce match.
+6	Une nouvelle vague arrive.
+7	La pression ne s'arrête jamais.
+## filler_blowout_color
+0	Ce match est pratiquement joué.
+1	C'est à sens unique.
+2	Tout ce qu'ils frappent rentre.
+3	Un de ces jours sans pour eux.
+4	Ils jouent en toute liberté maintenant.
+5	Difficile de trouver des réponses en ce moment.
+6	Le mal est bel et bien fait.
+7	Rien ne va pour la défense.
+8	C'est une question de fierté à ce stade.
+9	Et ils ne lèvent pas le pied.
+10	C'est devenu un match pour marquer les esprits.
+11	Dur à regarder pour l'autre camp.
+## filler_blowout_long
+0	Quand l'avance devient aussi grande, on joue libéré et on se fait plaisir.
+1	On a presque de la peine pour la défense à ce stade. Elle n'a reçu aucune aide.
+2	Le score paraît sévère, mais honnêtement, tout a été mérité.
+3	Il n'y a aucune honte à perdre contre une équipe qui joue comme ça. Ils sont en feu.
+4	Le résultat ne fait plus vraiment de doute. Il s'agit de finir le travail proprement.
+5	Quand ça fait boule de neige comme ça, le plus dur est d'arrêter l'hémorragie. Un but en devient trois.
+6	Pour l'équipe menée, il s'agit de limiter la casse. Retenir du positif pour le prochain match.
+7	Voilà à quoi ressemble une équipe totalement concentrée. Chaque rotation est à l'heure.
+8	Il faut rendre à César ce qui est à César. Peu d'équipes pouvaient suivre ce niveau aujourd'hui.
+9	On voit la confiance. Ils tentent des choses qu'ils ne tenteraient jamais dans un match serré.
+10	Le match est joué, mais personne ne déconnecte. C'est la marque d'une bonne équipe.
+## blowout_leader
+0	{team} déroule maintenant.
+1	{team} rend ça tellement facile.
+2	{team} n'arrête pas d'arriver.
+3	{team} contrôle totalement ce match.
+4	C'est une leçon donnée par {team}.
+5	{team} s'amuse sur le terrain maintenant.
+6	{team} n'a pas levé le pied une seule fois.
+7	On ne peut rien enlever à {team} aujourd'hui.
+## blowout_trailer
+0	{team} doit juste se remettre à zéro et repartir.
+1	Journée difficile au bureau pour {team}.
+2	{team} voudra vite oublier ce match.
+3	{team} joue pour l'honneur maintenant.
+4	Rien ne sourit à {team} aujourd'hui.
+## series_rout
+0	Cette série n'a pas été serrée.
+1	Cette série est allée dans un seul sens.
+2	Je ne pense pas que quelqu'un s'attendait à une série aussi déséquilibrée.
+## series_rout_leader
+0	{team} domine depuis la première manche.
+1	{team} a eu une réponse à tout dans cette série.
+2	{team} a l'air d'être la vraie affaire dans cette série.
+3	Le prochain adversaire de {team} aura regardé ça de très près.
+## series_rout_trailer
+0	{team} a besoin d'un exploit pour renverser cette série.
+1	{team} doit trouver quelque chose, ou cette série est terminée.
+2	Ça a été une longue série pour {team}.
+3	{team} n'a plus beaucoup de manches pour réagir.
+## drift_open
+0	Bon, puisqu'on a une minute...
+1	Prenons un peu de recul.
+2	Il ne reste plus beaucoup de suspense, alors...
+3	Pendant que ce match se termine...
+4	Regardons la situation d'ensemble.
+5	Alors, avec ce match plié...
+6	Un petit mot sur la saison, alors.
+## drift_ask
+0	Parlons du classement une seconde. Où est-ce que ça les place ?
+1	Puisque ce match est joué, qu'est-ce que ça change au classement ?
+2	Que penses-tu de leur saison jusqu'ici ?
+3	Avec du recul, à quel point l'autre camp doit s'inquiéter ?
+4	Sois honnête, tu l'avais vu venir ?
+## drift_table
+0	C'est un gros match pour le classement.
+1	Chaque victoire compte au classement.
+2	Le classement va leur sourire.
+3	Honnêtement, ça fait beaucoup pour leur place au classement.
+4	La différence de buts pourrait compter en fin de saison, alors ils prendront chacun de ces buts.
+5	Si vous êtes l'équipe menée, vous regardez la différence de buts maintenant. Il faut limiter la casse.
+6	La course en haut du classement devient vraiment intéressante.
+7	Quelque part, les équipes au-dessus d'eux regardent ça, et elles n'aiment pas trop.
+8	La saison est encore longue, mais des résultats comme ça finissent par compter.
+9	Le reste de la ligue aura remarqué ce match.
+## drift_table_pos
+0	Ils arrivaient dans ce match à la {pos} place du classement.
+1	Une victoire ici les fait monter à la {pos} place du classement.
+## drift_table_team
+0	{team} va apprécier le classement après ce soir.
+1	{team} aura besoin d'une meilleure semaine pour remonter au classement.
+## drift_season
+0	Quelle saison ça devient pour eux.
+1	Pensez à où ils en étaient en début de saison.
+2	Ils construisent discrètement une très belle saison.
+3	Honnêtement, ça se préparait. Ils sont affûtés depuis des semaines.
+4	On n'obtient pas des résultats comme ça par hasard. Ils l'ont construit toute la saison.
+5	Pour l'équipe menée, c'est une passe difficile. Ils vont chercher à repartir de zéro.
+6	Ils deviennent l'une des équipes en forme de la ligue.
+## drift_season_team
+0	{team} a été l'une des belles histoires de la saison.
+1	C'est une saison à oublier pour l'instant pour {team}.
+## drift_bracket
+0	Celui qui sortira de là sera un adversaire redoutable pour n'importe qui.
+1	On se dit qu'ils pensent déjà au tour suivant.
+2	Le tableau s'ouvre joliment pour eux.
+3	Il y a un trophée au bout de tout ça, et pour l'instant ils ont l'air de prétendants.
+4	S'ils jouent comme ça au prochain tour, bon courage à celui qui les attend.
+## drift_bracket_team
+0	{team} fait forcément partie des favoris maintenant.
+## drift_muse
+0	Mes notes ne servent pas beaucoup.
+1	Pas beaucoup de suspense, je l'avoue.
+2	Longue soirée pour la défense.
+3	C'est fou à quelle vitesse ça leur a échappé.
+4	Je vais être honnête, je pense déjà au prochain match.
+5	J'avais tout un discours prêt sur à quel point ce match allait être serré.
+6	J'allais parler de leurs engagements, mais ça n'a plus vraiment d'importance.
+7	Si vous venez de nous rejoindre, vous n'avez pas raté beaucoup de suspense. Vous avez raté beaucoup de buts.
+8	À ce stade, je suis juste là pour profiter de la technique.
+9	Honnêtement, la bataille la plus intéressante qui reste, c'est celle des stats.
+10	Que quelqu'un prenne des nouvelles de la défense après ça. Elle a eu une longue soirée.
+11	Quand on commente assez de matchs, de temps en temps on tombe sur un comme celui-là.
+12	C'est un de ces matchs qu'on laisse simplement se dérouler.
+## goal_rout_flat
+0	Oh, et en voilà un autre.
+1	Et, oui, celui-là est dedans aussi.
+2	Celui-là aussi rentre. Évidemment.
+3	Oh, ils ont encore marqué.
+4	Ajoutez-le à la liste.
+5	Et encore un. Bien sûr.
+6	Encore un but, pendant qu'on discutait.
+7	Bon, celui-là est dedans aussi.
+## drift_back
+0	Bref, revenons au match.
+1	Bon, on y retourne.
+2	Pardon, on en était où ? Même histoire.
+3	On y retourne. Rien n'a changé.
+4	Bref. Toujours une démonstration.
+## momentum_shift
+0	La pression commence à se faire sentir.
+1	Un but, et toute l'ambiance change.
+2	Le vent tourne.
+3	On sentait ce but venir.
+4	Ça se préparait depuis un moment.
+5	Ils ont pris ce match en main maintenant.
+6	C'est leur moment.
+7	On sent l'élan commencer à basculer.
+8	Ce but change toute la physionomie du match.
+9	Tout à coup, c'est un autre match.
+10	C'est le genre de but qui fait basculer un match.
+11	Il y a un vrai basculement en ce moment.
+12	L'énergie a complètement changé de camp dans la dernière minute.
+13	L'élan, c'est une chose curieuse dans ce jeu. Ça peut tourner sur une seule touche.
+14	Il y a deux minutes, ils étaient sur le reculoir. Regardez-les maintenant.
+15	C'est dans ces moments-là que les matchs se décident.
+16	Celui qui gagne la prochaine minute gagne sans doute ce match.
+17	C'est là qu'une bonne équipe enfonce le clou.
+18	On voit la confiance grandir à chaque touche.
+19	L'autre camp doit arrêter l'hémorragie, et vite.
+20	Regardez comment ils jouent maintenant avec un peu d'élan derrière eux.
+21	Ils jouent comme une équipe qui sait qu'elle domine.
+22	L'élan ne dure pas éternellement, alors ils doivent en profiter maintenant.
+23	Le match s'est ouvert ces deux dernières minutes.
+24	Il y a quelque chose de différent dans leur façon de jouer maintenant.
+## bounce_back
+0	La question maintenant, c'est comment ils vont réagir.
+1	Je m'attends à une réaction ici.
+2	Il ne faut pas baisser la tête maintenant.
+3	Un but ne décide de rien.
+4	Ça fait mal, mais ils peuvent répondre.
+5	Voyons de quoi ils sont faits.
+6	On se remet à zéro, on se réorganise, et on repart.
+7	Le sang-froid, c'est tout maintenant.
+8	Ils ne doivent pas laisser ce but les atteindre.
+9	C'est là qu'on découvre le caractère d'une équipe.
+10	Une réaction ici changerait tout.
+11	Encaisser fait mal, mais le prochain engagement est un nouveau départ.
+12	Les meilleures équipes ont la mémoire courte. On oublie et on repart.
+13	Ils ont déjà su rebondir, et ils peuvent le refaire.
+14	Ils doivent sortir de cet engagement avec du feu.
+15	C'est la façon de gérer les deux prochaines minutes qui compte.
+16	On veut les voir rester patients et ne pas courir après le score.
+17	Pas besoin de paniquer. Il faut s'en tenir au plan.
+18	Le pire serait de trop s'engager en cherchant à revenir trop vite.
+19	Il leur faut juste une bonne période pour revenir dans ce match.
+20	Ils ont été dangereux tout le match. Les occasions vont venir.
+## response
+0	Quelle réponse !
+1	Et ils répondent aussitôt !
+2	C'est la réponse qu'il leur fallait !
+3	Ils reviennent tout de suite !
+4	Ils n'ont pas attendu longtemps pour répondre !
+5	Voilà comment on répond !
+6	Réponse immédiate !
+## back_level
+0	Et comme ça, c'est de nouveau l'égalité.
+1	C'est un tout nouveau match maintenant.
+2	Plus personne n'est devant. Le match est relancé.
+3	À partir de là, tout est possible.
+4	Tout ce travail, et on revient au point de départ.
+5	De retour à égalité, et tout reste à jouer.
+6	La pression change de camp maintenant.
+7	De nouveau à égalité, et l'élan est avec l'équipe qui vient de marquer.
+## comeback_on
+0	Maintenant, on a un match !
+1	C'est loin d'être fini.
+2	Tout à coup, on y croit.
+3	Ils sont de retour dans le match !
+4	Ne les enterrez pas trop vite.
+5	Le match est relancé.
+6	L'avance n'est plus à l'abri.
+7	Ils se sont donné une chance.
+8	C'est une bouée de sauvetage.
+9	On sent la remontée se préparer.
+10	La nervosité a changé de camp.
+11	Maintenant, la pression est sur l'équipe qui mène.
+## survived
+0	Ils ont plié, mais ils n'ont pas rompu.
+1	C'est une grosse résistance de la défense.
+2	Ils peuvent enfin reprendre leur souffle.
+3	Ils ont survécu à cette période, et ça pourrait être énorme.
+4	Quand on survit à une période pareille, ça donne de la confiance.
+5	S'ils avaient encaissé là, ç'aurait peut-être été un autre match.
+6	C'est le genre de défense qui fait gagner des matchs.
+7	L'attaque leur a tout envoyé, et ils ont tenu.
+## save_swing
+0	Ça pourrait être le tournant du match.
+1	Ça les garde dans le match.
+2	Ça va vraiment les relancer.
+3	C'est un arrêt qui change l'élan.
+4	Cet arrêt vaut autant qu'un but.
+5	Des arrêts comme ça peuvent faire basculer tout un match.
+6	On sent l'énergie qui se dégage de cet arrêt.
+## settling
+0	Ils commencent à s'installer.
+1	Ça avait l'air beaucoup plus confortable.
+2	Ils ont trouvé leurs repères maintenant.
+3	Ils commencent à ressembler à eux-mêmes.
+4	C'était une bien meilleure période.
+5	Ils sont montés en puissance dans ce match.
+6	La nervosité semble être partie.
+7	Voilà qui est mieux.
+## managing_lead
+0	Ils n'ont pas besoin de forcer quoi que ce soit maintenant.
+1	Malin de ralentir le jeu avec l'avance.
+2	L'avance leur permet d'être patients.
+3	Rester simple, rester prudent.
+4	La gestion du match, c'est tout maintenant.
+5	Ils ont le chrono de leur côté.
+6	Ils peuvent reculer un peu et choisir leurs moments.
+7	Inutile de prendre des risques. Qu'ils laissent l'autre camp venir.
+8	Protéger l'avance, mais sans arrêter de jouer.
+9	Le pire serait de trop reculer.
+## chasing
+0	Ils doivent commencer à prendre des risques maintenant.
+1	C'est le moment de jeter toutes les forces vers l'avant.
+2	Chaque seconde compte pour eux maintenant.
+3	Plus le choix maintenant, il faut y aller.
+4	C'est maintenant ou jamais.
+5	Le désespoir commence à s'installer.
+6	Ils manquent d'occasions.
+7	Ils doivent engager plus de joueurs en attaque.
+8	Toute la pression est sur eux pour provoquer quelque chose.
+## series_momentum
+0	La dernière manche appartient au passé. On repart de zéro.
+1	Le premier but de cette manche va beaucoup compter.
+2	L'équipe qui a perdu doit vite tourner la page.
+3	Gagner la dernière manche leur donne un vrai élan pour celle-ci.
+4	L'élan se transmet dans une série, mais il peut disparaître sur un seul engagement.
+5	Perdre la dernière manche fait mal, mais il reste beaucoup de manches dans cette série.
+6	Ils voudront démarrer vite et oublier la dernière manche.
+7	Après une défaite comme ça, les premières minutes sont énormes.
+8	C'est une manche importante pour la série. Gagnez-la, et tout change.
+9	Tout tient à la réaction après avoir perdu la dernière.
+10	Deux victoires de suite les mettraient dans une excellente position.
+11	Une victoire ici, et cette série est de nouveau grande ouverte.
+12	Ils auront parlé de la dernière manche. Voyons ce qui change.
+## momentum_team
+0	{team} doit réagir à ça.
+1	C'est un gros test pour {team}.
+2	{team} doit garder son calme ici.
+3	{team} est de retour dans ce match.
+4	{team} ne lâche rien.
+5	{team} est en train de construire quelque chose.
+6	{team} a résisté à la tempête.
+7	{team} a besoin d'une grosse période maintenant.
+8	{team} pousse pour le prochain.
+9	{team} est en train de faire un vrai match.
+10	{team} doit se réorganiser après ça.
+11	{team} domine clairement maintenant.
+12	{team} va sentir qu'un but lui est dû.
+13	{team} doit vraiment réagir.
+14	{team} a tout l'élan en ce moment.
+15	{team} est en train de prendre le contrôle de ce match.
+16	{team} a été la meilleure équipe ces deux dernières minutes.
+17	C'est {team} qui a la confiance maintenant.
+## response_team
+0	Quelle réponse de {team} !
+## series_momentum_team
+0	{team} a l'élan dans cette série.
+1	{team} doit rebondir dans cette manche.
+2	{team} doit oublier la dernière manche.
+3	{team} arrive porté par l'élan de la dernière manche.
+## intro_self
+0	Salut tout le monde, ici {caster}.
+1	Ici {caster}, bienvenue.
+2	Bienvenue à tous. {caster} au commentaire.
+3	Salut tout le monde, c'est {caster}.
+4	Bonjour et bienvenue. Je suis {caster}.
+5	{caster} avec vous au commentaire.
+6	Content de vous avoir avec nous. Je suis {caster}.
+7	C'est {caster}, et on est en direct.
+8	Re-bonjour à tous. {caster} avec vous.
+9	Allez, ici {caster}. C'est parti.
+10	Salut tout le monde, bienvenue. Je suis {caster}, et je serai au commentaire pour ce match.
+11	Bienvenue sur la diffusion, tout le monde. Je m'appelle {caster}, et ça devrait être un beau match.
+12	Quoi de neuf, tout le monde ? Ici {caster}, et on a un match à vivre.
+13	Bonjour, bonjour. {caster} au micro, et on est presque prêts à démarrer.

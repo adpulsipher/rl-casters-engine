@@ -5,7 +5,7 @@ const os = require('os');
 
 const { loadConfig } = require('./config');
 const { ensureModel } = require('./download');
-const { TTS, processVoice, wavBuffer } = require('./tts');
+const { TTS, FrenchTTS, processVoice, wavBuffer } = require('./tts');
 const pack = require('./pack');
 const { Player } = require('./player');
 const { Speaker } = require('./speaker');
@@ -73,6 +73,12 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   }
 
   const cfg = loadConfig(dataDir, log);
+  if (argValue(argv, '--language')) cfg.language = /^fr/i.test(argValue(argv, '--language')) ? 'fr' : 'en';
+  const french = cfg.language === 'fr';
+  if (french) {
+    try { require('./engine/catalog').setLanguage('fr'); log('Langue : français. Live commentary in French.'); }
+    catch (e) { log(`Could not load the French lines (${e.message}). Using English.`); cfg.language = 'en'; }
+  }
   if (argv.includes('--capture')) {
     const { Capture } = require('./capture');
     capture = new Capture({ dir: path.join(dataDir, 'captures'), log: baseLog, header: { version, argv, config: cfg } });
@@ -97,8 +103,12 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   }
 
   // ---- voices: a recorded voice pack if there is one, otherwise live Pocket TTS
+  // (in French, always the live French voices: voice packs are recorded in English)
   let tts = null;
-  if (cfg.voicePack !== 'off') {
+  if (cfg.voicePack !== 'off' && cfg.language === 'fr') {
+    try { if ((await pack.findPackZips([exeDir, dataDir])).length) log('Voice packs are in English, so the French voices are used instead.'); } catch (e) {}
+  }
+  if (cfg.voicePack !== 'off' && cfg.language !== 'fr') {
     const packsDir = path.join(dataDir, 'packs');
     try {
       const zips = await pack.findPackZips([exeDir, dataDir]);
@@ -122,6 +132,22 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
         log('Players or teams that are not in the pack get the casters\' general lines.');
       }
     } catch (e) { log(`Could not load the voice pack (${e.message}). Using live voices instead.`); tts = null; }
+  }
+
+  if (!tts && cfg.language === 'fr') {
+    let modelDir;
+    try { modelDir = await ensureModel({ which: 'voice_fr', modelRoot: path.join(dataDir, 'model'), requireFrom: require, log, url: argValue(argv, '--model-url') }); }
+    catch (e) { log(e.message); log('Check your internet connection and start the casters again.'); await waitForEnter(); return 1; }
+    const other = cfg.playByPlay === 'male' ? 'female' : 'male';
+    tts = new FrenchTTS({
+      sherpa: require('sherpa-onnx-node'), modelDir, cacheDir: path.join(dataDir, 'cache'), threads: cfg.ttsThreads, log,
+      roles: { pbp: { voice: cfg.playByPlay }, color: { voice: other } },
+    });
+    try { await tts.init(); } catch (e) {
+      log(`Could not start the French voices: ${e.message}`);
+      if (process.platform === 'win32') log('If this keeps happening, install the Microsoft Visual C++ Redistributable (x64) and try again.');
+      await waitForEnter(); return 1;
+    }
   }
 
   if (!tts) {
@@ -166,7 +192,7 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   const label = oneVoice ? { pbp: own || 'Caster', color: own || 'Caster' }
     : tts.strict ? { pbp: 'Play-by-play', color: 'Analyst     ' }
     : { pbp: cfg.playByPlay === 'male' ? 'Male caster ' : 'Female caster', color: cfg.playByPlay === 'male' ? 'Female caster' : 'Male caster ' };
-  const speaker = new Speaker({ tts, player, log, oneVoice, onLine: (c) => { log(`  ${label[c.role]}: ${c.text}`); if (capture) capture.note('say', { role: c.role, mood: c.mood, text: c.text }); },
+  const speaker = new Speaker({ tts, player, log, oneVoice, onLine: (c) => { log(`  ${label[c.role]}: ${c.say || c.text}`); if (capture) capture.note('say', { role: c.role, mood: c.mood, text: c.text, ...(c.say ? { say: c.say } : {}) }); },
     onLineEnd: (c, how) => { if (capture) capture.note('said', { text: c.text, how }); },
     onDrop: (seg, why) => { if (capture) capture.note('drop', { why, prio: seg.prio, texts: seg.clips.map((c) => c.text) }); } });
   // RL Career Hub: the season around this match (event, stage, series, form, season stats), if it's installed

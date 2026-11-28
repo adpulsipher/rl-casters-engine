@@ -1,10 +1,29 @@
-RL CAREER CASTERS  v2.3.0
+RL CAREER CASTERS  v2.4.0
 =========================
 
 Two AI casters for your Rocket League / RL Career Hub matches: a male
 play-by-play caster who calls the action and a female analyst who breaks
 down goals on the replay. Both run on your own PC, so there's no account,
 no internet needed after setup, and nothing to pay for.
+
+New in 2.4: live commentary in French. Open Casters\config.json with Notepad
+and add  "language": "fr"  (with a comma after the line before it), save, and
+start the casters. The first time, they download the French voices (about
+92 MB, one time only). Everything works as in English: the same calls at the
+same moments, numbers, scores and speeds in French ("deux à un", "cent
+quarante kilomètres-heure"), names and team names as they are. A few things to
+know:
+- Voice packs are recorded in English, so in French the live voices are used
+  (a pack next to the exe is left alone; set "language": "en" to use it again).
+- The French voices are Pierre (male) and Jessica (female). playByPlay still
+  picks who calls the action. They are steadier than the English live voices:
+  goals are said quicker and analysis slower, but there is less shouting.
+- checkLines and expressiveness only apply to the English voices.
+- pronunciations still work, but write them the way a French speaker would
+  read them.
+- To hear it first, double-click "Demo in French.bat" (the demo match, in
+  French, without changing config.json). Any launcher works in French with
+  --language fr added after the exe.
 
 New in 2.3: a voice pack recorded with the caster's name (a real person's pack) has
 him say who he is at the start of a broadcast ("Hey everyone, explosivegopher here."),
@@ -319,6 +338,9 @@ casters           "auto"     "one" = a single caster doing both jobs (your
                              when the pack says it was recorded in one voice
 pronunciations    {}         fix how a name is said, e.g.
                              { "Kaydop": "Kay dop", "TechTron": "Tech Tron" }
+language          "en"       "fr" = live commentary in French (French
+                             voices, downloaded once, about 92 MB; voice
+                             packs are English, so they aren't used)
 rocketLeagueDir   ""         only if the game isn't found automatically
                              (the folder with Binaries and TAGame in it)
 ttsThreads        6          CPU threads for the voices
@@ -419,4 +441,7 @@ studio uses Qwen3-TTS (Apache 2.0); recordings are checked with Whisper (MIT).
 The demo match is a sample replay from the boxcars project (MIT). Live voices: Pocket TTS by Kyutai (weights CC-BY-4.0), run with sherpa-onnx
 (Apache 2.0); line checker: NVIDIA NeMo Conformer CTC small (sherpa-onnx
 export). The caster clips were grown from the v1.0 Kokoro voices (Kokoro-82M
-by hexgrad, Apache 2.0); no real person's voice was cloned.
+by hexgrad, Apache 2.0); no real person's voice was cloned. French voices:
+Piper "upmc" (Pierre and Jessica, trained on the UPMC Pierre data from the
+MaryTTS project, CC BY-SA 4.0), run with sherpa-onnx; French pronunciation by
+espeak-ng (GPL-3.0, its data files are downloaded with the voices).

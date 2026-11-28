@@ -346,11 +346,16 @@ class Commentary {
   static genericLines() {
     const out = [];
     for (const [cat, list] of Object.entries(C.LINES)) {
-      for (const tpl of list) {
-        const clip = (text) => ({ role: C.roleOf(cat), mood: C.moodOf(cat), text });
-        if (!/\{/.test(tpl)) { out.push(clip(C.fill(tpl, {}))); continue; }
-        if (/\{team\}/.test(tpl)) for (const team of ['Blue', 'Orange']) out.push(clip(C.fill(tpl, { team })));
-      }
+      list.forEach((tpl, i) => {
+        const clip = (vars) => {
+          const c = { role: C.roleOf(cat), mood: C.moodOf(cat), text: C.fill(tpl, vars) };
+          const say = C.sayOf(cat, i, vars);
+          if (say) c.say = say;
+          return c;
+        };
+        if (!/\{/.test(tpl)) { out.push(clip({})); return; }
+        if (/\{team\}/.test(tpl)) for (const team of ['Blue', 'Orange']) out.push(clip({ team }));
+      });
     }
     return out;
   }

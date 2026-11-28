@@ -1,0 +1,466 @@
+## t30_close
+0	Trente secondes à jouer. Est-ce que {team} peut tenir ?
+1	Trente secondes à jouer, et {team} est tout près de conclure !
+2	Trente secondes. {team} doit juste survivre.
+3	Une demi-minute à jouer, et {team} y goûte déjà.
+## t10_tie
+0	Dix secondes à jouer ! On pourrait filer en prolongation !
+1	Dix secondes, toujours l'égalité ! La prolongation nous tend les bras !
+2	Dix secondes ! Est-ce que quelqu'un va trouver un but à zéro seconde ?
+3	Dix secondes, à égalité !
+4	Dix secondes, et c'est l'égalité !
+5	Dix secondes pour le gagner !
+## t10_close
+0	Dix secondes à jouer ! Est-ce que {team} va trouver un miracle ?
+1	Dix secondes ! {team} a besoin d'un exploit, et vite !
+2	Dix secondes à jouer, et {team} jette toutes ses forces vers l'avant !
+## ot
+0	On part en prolongation ! Le prochain but est décisif !
+1	Prolongation ! C'est la mort subite, et tout peut arriver !
+2	Prolongation ! Le premier but l'emporte !
+3	Prolongation en mort subite ! Un seul but met fin au match !
+4	Il nous faut encore du Rocket League ! C'est la prolongation !
+5	On part en prolongation !
+6	Prolongation ! Le prochain but l'emporte !
+7	Du temps additionnel !
+8	C'est la mort subite !
+9	Prolongation, c'est parti !
+10	Le prochain but l'emporte !
+## ot_color
+0	Les nerfs vont être mis à rude épreuve. Une erreur, et tout est fini.
+1	C'est là que les légendes se créent. Qui veut être le héros ?
+2	La prolongation, c'est une question de sang-froid. Ne leur offrez rien.
+3	Celui qui reste patient ici gagne en général.
+4	L'engagement compte encore plus maintenant. Une mauvaise touche, et c'est fini.
+5	Prolongation. Tout peut arriver maintenant.
+6	Les deux équipes ont mérité ça.
+7	Ça va se jouer sur un seul moment.
+8	Personne ne méritait de perdre dans le temps réglementaire.
+## end
+0	Et c'est la fin du match ! {team} l'emporte !
+1	Voilà la sirène finale ! {team} remporte la victoire !
+2	C'est terminé ! {team} s'impose !
+3	C'est fini ! {team} gagne !
+4	La sirène retentit, et {team} l'a fait !
+5	Fin du match ! {team} décroche la victoire !
+## end_close
+0	Quelle fin ! {team} tient bon et l'emporte !
+1	{team} survit ! Quel suspense !
+2	{team} s'accroche jusqu'au bout ! Quel match !
+3	{team} va au bout ! C'était tendu jusqu'à la dernière seconde !
+## end_blowout
+0	Une démonstration de {team} ! Victoire tranquille.
+1	C'était à sens unique. {team} gagne facilement.
+2	{team} était tout simplement d'un autre niveau aujourd'hui.
+3	Contrôle total pour {team}, du début à la fin.
+## end_ot
+0	{team} l'emporte en prolongation ! Quel match !
+1	{team} s'impose en prolongation ! On n'aurait pas pu mieux l'écrire !
+2	Victoire en prolongation pour {team} ! Quelle façon de gagner !
+## end_score
+0	Score final, {score}.
+1	Ça se termine sur le score de {score}.
+2	Celui-là se termine {score}.
+## end_mvp
+0	{name} a été le joueur du match pour moi. Impliqué dans absolument tout.
+1	Le titre de joueur du match revient à {name}. Quelle performance.
+2	{name} est mon joueur du match. Décisif quand ça comptait le plus.
+3	Pour moi, c'est forcément {name}. Chaque grand moment semblait passer par cette voiture.
+4	{name} a été exceptionnel aujourd'hui, des deux côtés du terrain.
+5	Une performance de haut niveau signée {name}. C'est comme ça qu'on prend un match en main.
+## end_winner
+0	Chapeau à {team}. Plus précis avec le ballon, et plus malins dans les rotations.
+1	{team} a bien fait les choses simples et a profité de ses occasions.
+2	C'est une performance très mature de {team}. Ils ont maîtrisé les grands moments.
+3	{team} a gagné les cinquante-cinquante, et ça a fait toute la différence.
+## end_loser
+0	{team} sera déçu, mais il y a du positif à retenir.
+1	Un match difficile pour {team}. Ils vont revoir les replays pour comprendre ce qui n'a pas marché.
+2	{team} a eu ses occasions. Il a juste manqué la touche finale aujourd'hui.
+3	Ce n'était pas le jour de {team}, mais il y a de quoi construire.
+## signoff
+0	C'est tout pour nous sur ce match. Merci à tous de nous avoir suivis !
+1	Quel match. On se retrouve la prochaine fois !
+2	Ce sera tout pour nous. Merci à tous d'avoir été là !
+3	Quel match à vivre. À la prochaine, tout le monde !
+4	Merci à tous de nous avoir suivis. Prenez soin de vous, et à très bientôt !
+5	Merci à tous d'avoir été là.
+6	On se retrouve la prochaine fois.
+7	C'est terminé pour nous.
+8	Merci de nous avoir rejoints. Prenez soin de vous !
+9	À la prochaine, tout le monde !
+10	C'est la fin de l'émission. À bientôt !
+11	C'est tout pour nous. Merci de nous avoir suivis !
+12	C'est tout pour aujourd'hui. Merci d'avoir été là.
+## filler_color
+0	Les deux équipes sont patientes, en attendant que quelqu'un fasse une erreur.
+1	On voit la défense bien tourner. Personne ne se fait surprendre.
+2	C'est une vraie bataille au milieu en ce moment. Aucune équipe n'arrive à prendre le contrôle.
+3	La gestion du boost est tellement importante à ce niveau. Tombez à sec au mauvais moment, et vous êtes puni.
+4	J'aime la façon dont ils utilisent les murs. Ça éloigne le ballon du danger.
+5	Beaucoup de pression, mais pas encore d'occasion franche. Il faut que quelqu'un provoque quelque chose.
+6	Le rythme de ce match est incroyable. Personne ne veut céder un centimètre.
+7	Regardez le dernier défenseur. C'est lui qui décide si cette attaque va marcher.
+8	De bons duels intelligents. Personne ne se jette tête baissée.
+9	Regardez comment ils utilisent les petites pastilles. Personne ne gaspille son boost.
+10	Ces cinquante-cinquante comptent plus qu'on ne le croit. Gagnez-les, et vous contrôlez le rythme.
+11	La défense temporise bien, en attendant que l'attaquant prenne une décision.
+12	On voit le dernier joueur rester en retrait. Personne ne veut laisser un but vide.
+13	Beaucoup de contacts dans ce match. Le côté physique du jeu se voit vraiment.
+14	La vitesse, c'est tout à ce niveau. Celui qui arrive le premier gagne la touche.
+15	Les deux équipes se battent pour les grosses pastilles de boost. C'est la bataille cachée de ce match.
+16	Le jeu aérien est tellement fort à ce niveau. Chaque ballon qui sort du mur est dangereux.
+17	Les engagements ont été très équilibrés. Personne n'obtient rien gratuitement.
+18	C'est une partie d'échecs en ce moment. Tout le monde attend que l'autre camp s'engage trop.
+19	Attention au double engagement. Une mauvaise décision derrière, et le but est grand ouvert.
+20	Ce que j'adore chez cette équipe, c'est qu'elle ne panique jamais. Même sous pression, les touches restent calmes.
+21	On voit qu'ils ont travaillé ces rotations. Personne n'est jamais à plus d'une seconde de sa position.
+22	Ce qui n'apparaît pas dans les stats, c'est tout le boost qu'ils volent de l'autre côté.
+23	À ce niveau, ce ne sont pas les gestes spectaculaires qui gagnent. Ce sont des dizaines de petites bonnes décisions.
+24	Regardez le troisième joueur. Il touche rarement le ballon, mais il est toujours exactement là où il faut.
+25	Quand une équipe est aussi patiente, l'autre commence à s'impatienter. C'est là que les erreurs arrivent.
+26	Il y a un vrai calme dans leur façon de jouer. Ils savent que les occasions vont venir.
+27	Ils poussent l'autre équipe vers les murs, et ça enlève tout le danger.
+28	À chaque fois que le ballon monte, quelqu'un est là pour le cueillir. Superbe anticipation.
+29	On voit très peu de touches gâchées. Chaque frappe a un but.
+30	Les deux équipes essaient d'imposer leur rythme, et pour l'instant personne ne gagne cette bataille.
+31	J'en reviens toujours au placement. C'est tellement dur de trouver un but vide face à ça.
+32	Si vous regardez pour apprendre, observez comment ils se replacent après un gros duel.
+33	Les meilleures équipes rendent le terrain minuscule en défense et immense en attaque.
+34	Il y a beaucoup de confiance entre eux. Ils se laissent mutuellement faire le jeu.
+35	Remarquez à quel point le double engagement est rare. C'est ça qui sépare les bonnes équipes des grandes.
+36	C'est un jeu mental autant que technique. Celui qui garde son calme gagne ce match.
+37	C'est la vitesse des décisions qui frappe. Aucune hésitation.
+38	Ils ne se contentent pas de frapper le ballon, ils le placent. Ça fait une vraie différence.
+39	Petites pastilles, trajectoires malines, replacements rapides. C'est le travail de l'ombre qui gagne en ce moment.
+40	On sent presque les deux équipes attendre que l'autre craque.
+41	Ce qui m'impressionne, c'est la remise à zéro après chaque action. Personne ne ressasse une erreur.
+## filler_pbp
+0	Le ballon rebondit dans tous les sens dans l'arène. Personne n'arrive à le contrôler.
+1	Ça va d'un côté à l'autre. C'est du jeu d'un bout à l'autre du terrain.
+2	Beaucoup d'action dans les coins en ce moment, les deux équipes se battent pour le contrôle.
+3	Grosse bataille pour le ballon au milieu en ce moment.
+4	Les deux équipes se battent pour chaque touche.
+5	De l'action d'un but à l'autre. Personne n'arrive à poser le jeu.
+6	La pression monte. Quelqu'un va craquer.
+7	Beaucoup de contacts et de duels. C'est une phase de jeu hachée.
+8	Tout le monde court après le boost en ce moment.
+9	Personne n'arrive à prendre le contrôle. C'est le chaos, dans le bon sens.
+## filler_ot
+0	Chaque touche compte maintenant. Une erreur, et c'est fini.
+1	Personne ne veut être celui qui offre la victoire en prolongation.
+2	Chaque cinquante-cinquante paraît énorme en prolongation.
+3	Personne ne veut trop s'engager maintenant. Tout est une question de patience.
+4	C'est une ambiance à couper le souffle. Personne ne peut se permettre une mauvaise touche.
+5	Il faudra bien que quelqu'un soit courageux. Qui va le faire ?
+6	C'est là que la nervosité se voit vraiment.
+7	La tension est irréelle en ce moment.
+8	Il suffit d'une touche.
+9	Celui qui reste calme gagne ce match.
+10	La prochaine erreur met fin au match.
+11	En prolongation, une seule erreur suffit.
+12	Personne ne veut être celui qui craque.
+13	Chaque duel paraît deux fois plus important maintenant.
+14	On voit à quel point tout le monde est prudent.
+15	La prolongation change la façon de jouer. Personne ne prend de risque.
+16	Je n'aimerais pas être en défense en ce moment.
+## filler_pressure
+0	{team} maintient la pression. L'autre camp n'arrive pas à sortir de sa moitié de terrain.
+1	{team} campe dans le camp adverse. Quelque chose va finir par céder.
+2	Vague après vague pour {team} en ce moment. Ils n'arrêtent pas de revenir.
+3	{team} étouffe l'adversaire en ce moment.
+4	{team} garde le ballon dans le camp adverse, et la défense est aux abois.
+5	Pression constante de {team}. Ils volent tout le boost qu'ils trouvent.
+## filler_saves
+0	{name} est un mur en défense aujourd'hui. Arrêt après arrêt après arrêt.
+1	{name} est un véritable mur aujourd'hui. L'attaque n'arrive pas à trouver la faille.
+2	Encore un gros travail défensif de {name}. Ces arrêts commencent à compter.
+3	Si vous vous demandez pourquoi le score est aussi serré, regardez {name} en défense.
+## filler_goals
+0	{name} a déjà marqué deux fois. Laissez-le seul à vos risques et périls.
+1	{name} trouve le filet avec une facilité déconcertante aujourd'hui. La défense doit trouver une réponse.
+2	Déjà plusieurs buts pour {name}, et il a l'air d'en vouloir encore.
+3	{name} n'arrête pas de se retrouver en position de marquer. Ce n'est pas un hasard.
+## filler_demos
+0	{name} joue avec beaucoup d'agressivité aujourd'hui. Les démos s'enchaînent.
+1	{name} est une vraie menace aujourd'hui. Ces démos cassent le jeu à chaque fois.
+2	Personne ne veut être près de {name} en ce moment. Les démos s'enchaînent.
+3	Ce style physique de {name} agace vraiment ses adversaires.
+## filler_shots
+0	{team} domine au nombre de tirs. Il faut maintenant concrétiser.
+1	{team} se crée beaucoup d'occasions. Ce n'est qu'une question de temps.
+2	Le nombre de tirs est en faveur de {team}, mais il faut commencer à marquer.
+## filler_trailing
+0	{team} a besoin d'un but rapidement. Le chrono n'est pas son ami en ce moment.
+1	{team} manque de temps. Il faut prendre des risques maintenant.
+2	{team} doit trouver quelque chose. Un but ici changerait tout.
+3	Quelque chose doit changer pour {team}.
+4	{team} a besoin d'une étincelle.
+5	{team} doit ralentir le jeu et se réorganiser.
+6	{team} doit trouver une façon de rentrer dans ce match.
+7	{team} ne peut pas continuer à concéder des occasions comme ça.
+## filler_leading
+0	{team} a l'air à l'aise avec cette avance. Il faut juste rester discipliné.
+1	{team} peut se permettre de ralentir le jeu et de gérer le chrono.
+2	{team} est dans une excellente position. Inutile de forcer quoi que ce soit.
+3	{team} a trouvé son rythme.
+4	Tout fonctionne pour {team}.
+5	{team} dicte absolument tout en ce moment.
+6	{team} a l'air tellement à l'aise avec le ballon.
+7	{team} joue avec beaucoup de confiance.
+## goal_rout
+0	{name} en ajoute un autre.
+1	{name} en remet une couche.
+2	{name} se met aussi de la partie.
+3	Et {name} fait paraître ça facile, encore une fois.
+4	{name} alourdit la note.
+## goal_rout_generic
+0	Et encore un qui rentre.
+1	Ça rentre encore. Le match leur échappe.
+2	Un but de plus, et l'avance ne cesse de grandir.
+## score_rout
+0	{team} continue d'en rajouter.
+1	{team} ne fait preuve d'aucune pitié.
+2	Il n'y en a que pour {team} en ce moment.
+## goal_consolation
+0	{name} en récupère un, pour l'honneur.
+1	{name} réduit l'écart, mais c'est peut-être trop tard.
+2	Un but pour {name}, mais la montagne reste immense.
+3	{name} marque au moins son but.
+## goal_consolation_generic
+0	Un but pour l'honneur.
+1	Ils en récupèrent un, pour ce que ça vaut.
+2	Un de plus, mais c'est trop peu, trop tard.
+## score_consolation
+0	{team} en récupère un, mais le mal est fait.
+1	{team} ne lâche rien, mais le temps presse.
+## intro_game
+0	Bienvenue pour la manche {a}.
+1	Place à la manche {a}. Voyons qui en veut le plus.
+2	C'est parti pour la manche {a}.
+## series_lead
+0	{team} mène la série.
+1	{team} a l'avantage dans cette série pour l'instant.
+2	C'est {team} qui est devant dans la série.
+## series_score
+0	C'est {score} dans la série.
+1	La série en est à {score}.
+## series_level
+0	La série est à égalité, {a} partout.
+1	On est à {a} partout dans la série.
+## series_tied
+0	Rien ne sépare ces deux équipes dans la série pour l'instant.
+1	Cette série est à égalité parfaite.
+## stat_goals
+0	Ça fait {goals} buts ce soir.
+1	But numéro {goals} ce soir !
+2	Déjà {goals} buts. Quelle soirée ça devient.
+## stat_saves
+0	Ça fait déjà {saves} arrêts ce soir.
+1	Arrêt numéro {saves} de la soirée.
+2	{saves} arrêts maintenant. Un vrai mur dans ce but.
+## stat_demos
+0	Ça fait {demos} démos ce soir.
+1	Démo numéro {demos}. Personne n'est en sécurité sur ce terrain.
+## stat_assists
+0	Ça fait {assists} passes décisives ce soir.
+1	Passe décisive numéro {assists} de la soirée. Toujours dans les bons coups.
+## season_goals
+0	C'est le but numéro {season} cette saison.
+1	{season} buts sur la saison maintenant. Quelle saison.
+## season_saves
+0	C'est l'arrêt numéro {season} cette saison.
+1	{season} arrêts sur la saison maintenant.
+## season_top_scorer
+0	Personne dans la ligue n'a marqué plus cette saison.
+1	Ça le garde en tête du classement des buteurs.
+## intro_event
+0	Bienvenue à {city} !
+1	On est en direct de {city}, et quel public ce soir.
+## intro_worlds
+0	Bienvenue au Championnat du monde !
+1	Ce sont les Mondiaux. On ne fait pas plus grand.
+## intro_major
+0	Bienvenue au Major !
+1	C'est l'heure du Major, et les meilleures équipes du monde sont là.
+## intro_open
+0	C'est la phase qualificative de l'Open, et seuls les meilleurs passent.
+1	Bienvenue à l'Open. Chaque équipe ici se bat pour une place.
+## intro_regional
+0	C'est soirée de ligue régionale.
+1	Bienvenue pour cette journée de ligue régionale.
+## stage_group
+0	On est en phase de groupes, et chaque victoire compte.
+1	Phase de groupes, et il y a beaucoup en jeu sur ce match.
+## stage_playoffs
+0	Ce sont les playoffs. Une défaite, et c'est le retour à la maison.
+1	Bienvenue en playoffs. C'est là que ça devient sérieux.
+## stage_quarter
+0	Ce sont les quarts de finale !
+1	L'heure des quarts de finale. Une place en demie est en jeu.
+## stage_semi
+0	On est en demi-finale !
+1	L'heure des demi-finales. À un pas de la grande finale.
+## stage_final
+0	C'est la grande finale !
+1	Tout se joue maintenant. La grande finale !
+## intro_bestof
+0	C'est au meilleur des {bestof} manches.
+1	Cette série se joue au meilleur des {bestof} manches.
+## series_matchpoint
+0	Encore une victoire, et cette série est terminée.
+1	Balle de match. Est-ce qu'ils peuvent conclure ?
+2	Gagnez celle-ci, et ils passent au tour suivant.
+## series_decider
+0	Tout se joue sur une seule manche. Le vainqueur remporte la série !
+1	Une manche décisive ! Personne ne veut rentrer à la maison maintenant.
+## table_top
+0	C'est un choc au sommet du classement.
+1	Le premier contre le deuxième ce soir. Un énorme match en haut du classement.
+## table_close
+0	Seulement quelques points séparent ces deux équipes au classement.
+1	C'est serré au classement, alors ce match compte vraiment.
+## form_unbeaten
+0	Ils arrivent invaincus cette saison.
+1	Toujours invaincus cette saison. Est-ce que quelqu'un peut les arrêter ?
+## form_streak
+0	Ils ont gagné {streak} matchs de suite.
+1	{streak} victoires de suite avant ce match.
+## form_slump
+0	Ils ont perdu leurs {streak} derniers matchs.
+1	{streak} défaites de suite. Il leur faut un résultat ce soir.
+## h2h_revenge
+0	Ces deux équipes se sont déjà affrontées cette saison, il y a donc une revanche dans l'air.
+1	Un match retour ce soir. L'une de ces équipes a des comptes à régler.
+## kickoff_go
+0	Et c'est parti !
+1	C'est parti !
+2	On y va !
+3	Engagement !
+4	On est en direct !
+5	Et c'est lancé !
+6	Voici l'engagement !
+7	Allez !
+8	Et c'est parti pour de bon !
+9	En avant !
+10	La course vers le ballon !
+11	C'est lancé !
+12	On joue !
+13	Et ils foncent !
+14	Le ballon est en jeu !
+15	Les voilà partis !
+16	Et c'est lancé, ils y vont !
+## kickoff_ready
+0	Voici la reprise.
+1	Retour au milieu.
+2	Prêts à repartir.
+3	Engagement à venir.
+4	On remet tout à zéro, et c'est reparti.
+5	En place pour l'engagement.
+6	En ligne, et prêts.
+7	Tout le monde est en position.
+8	L'engagement arrive.
+9	Les voitures sont sur la ligne.
+10	Tout le monde est prêt.
+11	Ballon au centre, et c'est reparti.
+12	Retour au centre.
+## kickoff_won
+0	L'engagement est pour {team}.
+1	{team} gagne l'engagement.
+2	Bon engagement pour {team}.
+3	{team} récupère le ballon à l'engagement.
+## kickoff_won_name
+0	{name} gagne l'engagement.
+1	Bon engagement signé {name}.
+2	{name} remporte l'engagement.
+3	Engagement solide de {name}.
+## pbp_touch
+0	{name} avec le ballon.
+1	{name} au ballon.
+2	{name} le prend.
+3	Voici {name}.
+4	{name} le récupère.
+5	{name} l'a maintenant.
+6	{name} sur le ballon.
+## pbp_touch_g
+0	Bonne touche.
+1	Joli contrôle.
+2	Il le récupère.
+3	Il le contrôle.
+4	Il le pose.
+5	Superbe première touche.
+6	Jolie petite touche.
+7	Il le calme.
+8	Bonne première touche.
+9	Il amortit.
+10	Il le met dans l'espace.
+11	Il le pousse.
+12	Juste une petite poussée.
+13	Il le soulève.
+14	Touche douce pour le contrôler.
+15	Direction le coin.
+16	Il le fait avancer.
+17	Il en touche un bout.
+18	Il le renvoie vers l'avant.
+19	Il le redescend joliment.
+20	Il le lobe par-dessus.
+21	Il l'écarte.
+22	Il l'éloigne.
+23	Il le pousse vers l'avant.
+24	Il le remet en retrait.
+25	Il le dépose au centre.
+26	Il le garde près de lui.
+27	Il le pousse au-delà.
+28	Il le dévie.
+29	Il le maîtrise.
+30	Il le pique vers l'avant.
+## pbp_wall
+0	{name} monte sur le mur.
+1	{name} le prend sur le mur.
+2	{name} grimpe sur le mur.
+## pbp_wall_g
+0	Sur le mur.
+1	Hors du mur.
+2	Jeu au mur.
+3	Le long du mur.
+4	Il le monte sur le mur.
+5	Il roule sur le mur.
+6	Il le porte le long du mur.
+7	Sur le mur latéral.
+8	Haut sur le mur.
+9	Touche au mur pour le garder vivant.
+10	Il saute du mur pour aller le chercher.
+11	Il utilise le mur.
+12	Il le joue au mur.
+## pbp_aerial_g
+0	En l'air !
+1	Aérien !
+2	Il monte !
+3	Il décolle !
+4	Dans les airs !
+5	Il s'envole !
+6	Il monte le chercher !
+7	Il décolle tôt !
+8	Il le cueille en l'air !
+9	Il saute pour aller le chercher !
+10	Il monte à sa rencontre !
+11	Saut précoce !
+12	Il arrive là-haut !
+13	Il le prend en l'air !
+14	Aérien rapide !
+15	Encore en l'air !
+16	Il monte au duel !
+17	Il l'attrape en l'air !
+## pbp_ceiling_g
+0	Depuis le plafond !
+1	Direction le plafond !
+2	Jeu au plafond !
+3	Il se laisse tomber du plafond !
+4	Il monte tout en haut.
+5	Touche au plafond !
+6	Préparation au plafond !
+## pbp_pass
+0	Jolie passe signée {name}.
+1	{name} trouve un coéquipier.
+2	{name} le remet.
+3	Bon ballon de {name}.

@@ -498,6 +498,55 @@ test('a line re-recorded in a newer add-on (a name fixed) wins over the old take
   assert.strictEqual(set.info.name, 'My casters + 1 add-on');
 });
 
+// ---------------------------------------------------------------- French (2.4)
+test('the French lines match the English bank line for line, and every one fills in', () => {
+  try {
+    assert.strictEqual(C.setLanguage('fr'), 'fr');
+    const V = { team: 'Karmine Corp', name: 'Atow', a: 'two', score: 'three to one', speed: 'one hundred and forty kilometers an hour', goals: 'three', saves: 'four',
+      demos: 'two', assists: 'two', season: 'twenty', city: 'London', bestof: 'five', streak: 'three', run: 'three', pos: 'third', caster: 'explosivegopher' };
+    for (const [cat, list] of Object.entries(C.LINES)) list.forEach((t, i) => {
+      const say = C.sayOf(cat, i, V);
+      assert.ok(say && !/[{}]/.test(say), `${cat} ${i}: ${say}`);
+      assert.ok(/^\p{Lu}|^[0-9]/u.test(say), `${cat} ${i} starts with a capital: ${say}`);
+    });
+  } finally { C.setLanguage('en'); }
+});
+test('French numbers, scores, speeds and places', () => {
+  const F = require(path.join(APP, 'engine/lang'));
+  const want = { 0: 'zéro', 1: 'un', 16: 'seize', 21: 'vingt et un', 22: 'vingt-deux', 70: 'soixante-dix', 71: 'soixante et onze', 77: 'soixante-dix-sept',
+    80: 'quatre-vingts', 81: 'quatre-vingt-un', 90: 'quatre-vingt-dix', 99: 'quatre-vingt-dix-neuf', 100: 'cent', 140: 'cent quarante', 180: 'cent quatre-vingts', 200: 'deux cents', 201: 'deux cent un' };
+  for (const [n, w] of Object.entries(want)) assert.strictEqual(F.num(Number(n)), w, n);
+  assert.strictEqual(F.value('score', 'three to nothing'), 'trois à zéro');
+  assert.strictEqual(F.value('score', 'four to two'), 'quatre à deux');
+  assert.strictEqual(F.value('speed', 'one hundred and eighty kilometers an hour'), 'cent quatre-vingts kilomètres-heure');
+  assert.strictEqual(F.value('speed', 'seventy-five miles an hour'), "soixante-quinze miles à l'heure");
+  assert.strictEqual(F.value('pos', 'first'), 'première');
+  assert.strictEqual(F.value('city', 'London'), 'Londres');
+  assert.strictEqual(F.fill('Quelle réponse de {team} !', { team: 'Oxygen' }), "Quelle réponse d'Oxygen !");
+  assert.strictEqual(F.fill('Quelle réponse de {team} !', { team: 'Blue' }), "Quelle réponse de l'équipe bleue !");
+  assert.strictEqual(F.fill('{team} mène.', { team: 'Orange' }), "L'équipe orange mène.");
+  assert.strictEqual(F.fill('{name} pour {team}.', { name: 'Atow' }), null, 'a missing fill-in means no line');
+});
+test('in French a whole match is called in French, chosen by the same rules', async () => {
+  C.setLanguage('fr');
+  try {
+    const { c, said } = await engine();
+    for (let i = 0; i < 30; i++) { const [n, t] = players[i % 6]; c.handle('BallHit', hit(n, t, ((i * 977) % 6000) - 3000, ((i * 1543) % 8000) - 4000)); c.handle('UpdateState', state([0, 0], 297 - i)); await advance(1000); }
+    c.handle('GoalScored', { Scorer: P('A1', 0), ImpactLocation: { Y: 5200 } }); c.handle('UpdateState', state([1, 0], 266)); await advance(8000);
+    for (let i = 0; i < 20; i++) { const [n, t] = players[i % 6]; c.handle('BallHit', hit(n, t, 0, ((i * 1543) % 8000) - 4000)); c.handle('UpdateState', state([1, 0], 258 - i)); await advance(1000); }
+    c.close();
+    assert.ok(said.length > 10, `${said.length} lines`);
+    for (const x of said) {
+      assert.ok(x.say && !/[{}]/.test(x.say), `French for "${x.text}": ${x.say}`);
+      assert.ok(!/\b(the|what a|he's|they're|and the|nothing|kilometers)\b/i.test(x.say), `no English left in "${x.say}"`);
+    }
+    assert.ok(said.some((x) => /goal/.test(x.cat)), 'the goal is called');
+  } finally { C.setLanguage('en'); }
+  const { c, said } = await engine();
+  await advance(5000); c.close();
+  assert.ok(said.length && said.every((x) => !x.say), 'back in English: no French text');
+});
+
 (async () => {
   let failed = 0;
   for (const [name, fn] of tests) {

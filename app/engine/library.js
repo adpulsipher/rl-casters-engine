@@ -44,7 +44,12 @@ class Library {
   newSeries() { this.seriesUsed = new Map(); }
 
   // a clip is { role, mood, text }; the pack (or live voice) tells us if it exists
-  clipOf(cat, text, tpl) { return { role: C.roleOf(cat), mood: C.moodOf(cat), text, cat, tpl }; }
+  // say: what is actually spoken, when that isn't the English text (French, 2.4)
+  clipOf(cat, text, tpl, say) {
+    const c = { role: C.roleOf(cat), mood: C.moodOf(cat), text, cat, tpl };
+    if (say) c.say = say;
+    return c;
+  }
   recorded(clip) { return this.tts.strict ? this.tts.has(clip) : true; }
   ready(clip) { return this.tts.has(clip); }
 
@@ -52,6 +57,8 @@ class Library {
   ms(clip) {
     const d = this.tts.durationOf ? this.tts.durationOf(clip) : 0;
     if (d > 0) return d;
+    // French (2.4): the live French voices say about 19 characters a second (fitted on 124 lines)
+    if (clip.say) return Math.round(150 + 54 * String(clip.say).length);
     // the pack voice is unhurried: about a second, plus ~0.1 s a character (fitted on real recordings)
     const c = String(clip.text).length;
     return Math.round(470 + 97.5 * Math.min(c, 40) + 42.6 * Math.max(c - 40, 0));
@@ -62,10 +69,12 @@ class Library {
     const out = [];
     for (const entry of cats) {
       const [cat, v] = Array.isArray(entry) ? entry : [entry, vars];
-      for (const tpl of C.LINES[cat] || []) {
+      const list = C.LINES[cat] || [];
+      for (let i = 0; i < list.length; i++) {
+        const tpl = list[i];
         const text = C.fill(tpl, v);
         if (!text) continue;
-        const clip = this.clipOf(cat, text, tpl);
+        const clip = this.clipOf(cat, text, tpl, C.sayOf(cat, i, v));
         if (this.recorded(clip)) out.push(clip);
       }
     }
@@ -173,7 +182,7 @@ class Library {
   // live voices: get these lines rendered for next time
   warm(cats, vars) {
     if (this.tts.strict || !this.tts.prefetch) return;
-    for (const c of this.options(cats, vars).slice(0, 3)) this.tts.prefetch({ role: c.role, mood: c.mood, text: c.text }, 1);
+    for (const c of this.options(cats, vars).slice(0, 3)) this.tts.prefetch(c.say ? { role: c.role, mood: c.mood, text: c.text, say: c.say } : { role: c.role, mood: c.mood, text: c.text }, 1);
   }
 
   // series memory on disk: the lines said in this series (most recent 3000)

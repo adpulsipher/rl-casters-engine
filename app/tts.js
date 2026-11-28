@@ -297,4 +297,70 @@ class TTS {
   }
 }
 
-module.exports = { TTS, processVoice, wavBuffer, MOODS, words };
+// ------------------------------------------------------- French (2.4)
+// Piper "upmc" voices (CC BY-SA 4.0), via sherpa-onnx: Jessica (female) and Pierre (male).
+// They say each clip's French text (clip.say). Piper has no reference clips: the mood sets
+// the pace instead, quicker for goals, steadier for analysis.
+const FR_SPEAKER = { female: 0, male: 1 };
+const FR_SPEED = { hype: 1.1, lively: 1, calm: 0.9 };
+const FR_ENGINE = 'piper-fr-1';
+
+// a cached line's length, from its WAV header (the French voices are 22,050 Hz, Pocket 24,000)
+function wavMs(file, size) {
+  let sr = 24000;
+  try { const fd = fs.openSync(file, 'r'); const b = Buffer.alloc(4); fs.readSync(fd, b, 0, 4, 24); fs.closeSync(fd); sr = b.readUInt32LE(0) || sr; } catch (e) {}
+  return ((size - 44) / 2 / sr) * 1000;
+}
+
+class FrenchTTS extends TTS {
+  async init() {
+    const t0 = Date.now();
+    const M = this.modelDir;
+    this.engine = await this.sherpa.OfflineTts.createAsync({
+      model: {
+        vits: { model: path.join(M, 'fr_FR-upmc-medium.onnx'), tokens: path.join(M, 'tokens.txt'), dataDir: path.join(M, 'espeak-ng-data') },
+        numThreads: this.threads, debug: false, provider: 'cpu',
+      },
+      maxNumSentences: 1,
+    });
+    this.log(`French voices loaded in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    this.sig = {};
+    for (const role of ['pbp', 'color']) {
+      for (const mood of MOODS) {
+        const sid = FR_SPEAKER[this.roles[role].voice];
+        const sig = sha(JSON.stringify({ e: FR_ENGINE, sid, speed: FR_SPEED[mood] })).slice(0, 12);
+        this.sig[`${role}-${mood}`] = sig;
+        const dir = path.join(this.cacheDir, sig);
+        fs.mkdirSync(dir, { recursive: true });
+        for (const file of fs.readdirSync(dir)) {
+          if (!file.endsWith('.wav')) continue;
+          const full = path.join(dir, file);
+          const size = fs.statSync(full).size;
+          if (size > 44) this.ready.set(`${sig}/${file.slice(0, -4)}`, { file: full, ms: wavMs(full, size) });
+        }
+      }
+    }
+    this.log(`${this.ready.size} French lines already rendered in the cache`);
+  }
+
+  key(c) { return `${this.sig[`${c.role}-${c.mood || 'lively'}`]}/${sha(c.say || c.text)}`; }
+  // a line that's already rendered: its real length
+  durationOf(c) { const r = this.ready.get(this.key(c)); return r ? r.ms : 0; }
+
+  async render(job) {
+    const c = job.clip;
+    const t0 = Date.now();
+    const mood = c.mood || 'lively';
+    const audio = await this.engine.generateAsync({
+      text: c.say || c.text, sid: FR_SPEAKER[this.roles[c.role].voice], speed: FR_SPEED[mood] || 1, enableExternalBuffer: false,
+    });
+    this.renderMs.push(Date.now() - t0); if (this.renderMs.length > 30) this.renderMs.shift();
+    const x = processVoice(audio.samples, audio.sampleRate);
+    const file = path.join(this.cacheDir, job.key + '.wav');
+    fs.writeFileSync(file + '.tmp', wavBuffer(x, audio.sampleRate));
+    fs.renameSync(file + '.tmp', file);
+    return { file, ms: (x.length / audio.sampleRate) * 1000 };
+  }
+}
+
+module.exports = { TTS, FrenchTTS, processVoice, wavBuffer, MOODS, words };

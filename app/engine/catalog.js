@@ -78,4 +78,17 @@ function studioSpec() {
   };
 }
 
-module.exports = { LINES, META, roleOf, moodOf, fill, tidy, fillOf, studioSpec, SEASON_MARKS };
+// 2.4: the language the casters speak. Lines are always chosen by their English text;
+// in French, sayOf gives the French line at the same place (see lang.js).
+let FR = null;
+function setLanguage(lang) {
+  FR = lang === 'fr' ? require('./lang').load(LINES) : null;
+  return FR ? 'fr' : 'en';
+}
+const language = () => (FR ? 'fr' : 'en');
+function sayOf(cat, i, vars) {
+  if (!FR) return null;
+  return require('./lang').fill(FR[cat] && FR[cat][i], vars);
+}
+
+module.exports = { LINES, META, roleOf, moodOf, fill, tidy, fillOf, studioSpec, SEASON_MARKS, setLanguage, language, sayOf };

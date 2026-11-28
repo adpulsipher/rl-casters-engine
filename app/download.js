@@ -1,5 +1,6 @@
 'use strict';
-// First-run downloads: the Pocket TTS voice model and the small speech recognizer that checks each line.
+// First-run downloads: the Pocket TTS voice model and the small speech recognizer that checks each line
+// (and, in French, the Piper French voices).
 
 const fs = require('fs');
 const path = require('path');
@@ -13,6 +14,13 @@ const MODELS = {
     keep: /^[^/]+\/(lm_flow\.int8\.onnx|lm_main\.int8\.onnx|encoder\.onnx|decoder\.int8\.onnx|text_conditioner\.onnx|vocab\.json|token_scores\.json|LICENSE|README\.md)$/,
     needed: ['lm_flow.int8.onnx', 'lm_main.int8.onnx', 'encoder.onnx', 'decoder.int8.onnx', 'text_conditioner.onnx', 'vocab.json', 'token_scores.json'],
     label: 'the voice model',
+  },
+  // 2.4: French live voices, Piper "upmc" (Jessica and Pierre), CC BY-SA 4.0 (only the French and English pronunciation data is kept: French spelling sends some words to English)
+  voice_fr: {
+    name: 'vits-piper-fr_FR-upmc-medium', url: `${BASE}/tts-models/vits-piper-fr_FR-upmc-medium.tar.bz2`, mb: 92,
+    keep: /^[^/]+\/(fr_FR-upmc-medium\.onnx|tokens\.txt|MODEL_CARD|espeak-ng-data\/(?:fr_dict|en_dict|phontab|phonindex|phondata|phondata-manifest|intonations|(?:lang|voices)\/.+))$/,
+    needed: ['fr_FR-upmc-medium.onnx', 'tokens.txt', 'espeak-ng-data/fr_dict', 'espeak-ng-data/en_dict', 'espeak-ng-data/phontab', 'espeak-ng-data/phondata'],
+    label: 'the French voices',
   },
   checker: {
     name: 'sherpa-onnx-nemo-ctc-en-conformer-small', url: `${BASE}/asr-models/sherpa-onnx-nemo-ctc-en-conformer-small.tar.bz2`, mb: 76,

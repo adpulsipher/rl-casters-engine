@@ -1,0 +1,470 @@
+## intro
+0	Bonsoir à toutes et à tous, et bienvenue ! Le coup d'envoi approche, et ce match s'annonce explosif.
+1	Bonsoir et bienvenue ! Les voitures sont en place, et on est prêts à démarrer.
+2	Bienvenue dans l'arène ! Quelle affiche on vous a préparée aujourd'hui.
+3	C'est l'heure du match ! Accrochez-vous, parce que ça risque de faire du bruit.
+4	Bienvenue à tous ! Les voitures sont sur le terrain, et le lobby est prêt.
+5	Bonjour à tous, et bienvenue sur la diffusion ! Ce match a tout d'un grand classique.
+6	C'est jour de match ! Installez-vous, on est sur le point de commencer.
+7	Bienvenue à tous ! On sent déjà l'énergie dans la salle.
+8	Bienvenue à tous !
+9	Bonjour à tous, et bienvenue !
+10	Content de vous retrouver !
+11	Bienvenue, c'est l'heure du match !
+12	Salut tout le monde. On est prêts !
+13	Bienvenue à tous pour un gros match !
+14	On est en direct, et on est prêts !
+15	Merci de nous rejoindre, tout le monde !
+## intro_blue
+0	Côté bleu ce soir, voici {team}.
+1	En bleu, on a {team}.
+2	On commence côté bleu, avec {team}.
+3	Pour les couleurs bleues ce soir, {team}.
+## intro_orange
+0	Et en orange, voici {team}. C'est parti !
+1	Et côté orange, {team}. Allez, on y va !
+2	Et de l'autre côté, en orange, {team}. Lançons ce match !
+3	Et face à eux, en orange, {team}. C'est parti !
+## intro_color
+0	J'attends un début rapide des deux côtés. Le premier but pourrait peser très lourd.
+1	Les rotations vont faire la différence. L'équipe la plus disciplinée derrière va gagner.
+2	Pour moi, tout passe par le contrôle du boost. Privez l'adversaire de boost, et les buts viendront.
+3	Deux équipes qui adorent jouer vite et prendre des risques. On pourrait voir beaucoup de buts.
+4	Regardez bien les engagements. Gagnez les premières touches, et vous imposez le rythme du match.
+5	Je veux voir qui contrôle le boost au milieu. En général, ça dit qui commande.
+6	Ces deux équipes adorent le jeu aérien. J'attends des double taps et beaucoup de pression sur le mur du fond.
+7	La patience face à la pression. Celui qui fera le moins d'erreurs derrière l'emportera.
+8	J'attendais ce match avec impatience.
+9	Je pense qu'on va avoir un match serré.
+10	Il y a de la vraie qualité des deux côtés.
+11	Attendez-vous à du jeu rapide et agressif.
+12	Ça devrait être un super spectacle.
+13	Deux styles très différents aujourd'hui.
+14	Ce match a tout pour être grand.
+15	Les deux équipes ont beaucoup à prouver.
+16	Ça va être passionnant sur le plan tactique.
+17	J'ai hâte de voir comment ça va tourner.
+## intro_star
+0	Surveillez {name} aujourd'hui. Je pense qu'une grosse partie de l'attaque va passer par cette voiture.
+1	{name}, c'est le joueur que je surveille. Laissez-lui le moindre espace, et vous allez le payer.
+2	{name} a la technique pour gagner un match à lui seul. Laissez-lui du temps avec le ballon, et il se passe quelque chose.
+3	Si {name} récupère le ballon sur le mur, la défense est en grand danger.
+4	Pour moi, {name} est celui qui peut faire basculer ce match. Tout ce qui est bon semble partir de là.
+5	{name} arrive avec beaucoup de confiance. Ne soyez pas surpris de le voir partout dans les temps forts.
+## kickoff
+0	Retour au centre, et voici l'engagement.
+1	Tout le monde se replace. Voyons qui gagne cet engagement.
+2	On se remet en ligne. Ces engagements ont été tellement importants aujourd'hui.
+3	Voici la reprise. Il reste largement le temps pour que tout arrive.
+4	Les voitures sont de retour sur la ligne. Gros engagement à venir.
+5	Retour au centre, les speed flips sont prêts.
+6	C'est l'heure de l'engagement. Première touche capitale.
+7	On remet tout à zéro, et c'est reparti.
+8	Voici l'engagement. Qui gagne ce cinquante-cinquante ?
+## kickoff_lead
+0	{team} est devant au moment de revenir à l'engagement.
+1	Retour au centre avec {team} devant. Est-ce que ça va continuer ?
+2	{team} garde l'avantage pendant qu'on se replace.
+3	Engagement à venir, et {team} a le nez devant.
+## kickoff_tie
+0	On est à égalité, {a} partout, et voici l'engagement.
+1	Tout est à égalité, {a} partout. Gros engagement à venir.
+2	C'est {a} partout au moment de revenir au milieu.
+## goal
+0	But signé {name} ! Quelle finition, en pleine lucarne !
+1	Et c'est dedans ! {name} trouve le fond des filets !
+2	{name} l'enterre au fond ! Le public est debout !
+3	But ! {name} conclut, et l'arène explose !
+4	Oh, {name} ne tremble pas ! Quel but magnifique !
+5	Le voilà ! {name} le met au fond, et l'arène devient folle !
+6	{name} décoche, et c'est au fond des filets !
+7	Quel but, signé {name} ! La défense n'avait aucune chance sur celui-là !
+8	Au fond des filets ! {name} conclut tout en sang-froid !
+9	Oh, c'est clinique, signé {name} ! Quel but !
+10	{name} ! Il le claque au fond ! Quelle frappe, la défense n'a rien pu faire !
+11	{name} termine le travail ! C'est un coup de poignard !
+12	{name} les fait payer ! C'est dedans !
+13	{name} encaisse le jackpot, et la salle explose !
+14	But de {name} ! Personne ne pouvait arrêter celui-là !
+15	{name} le glisse au fond ! Quel moment !
+16	{name} ! En plein dans le filet !
+17	Oh, {name} l'envoie au fond ! La salle tremble !
+18	Et {name} marque ! Absolument clinique !
+19	{name} conclut ! Celui-là file direct dans les temps forts !
+20	Voilà le but ! {name} avec la touche qui compte !
+21	{name} le glisse au fond ! La défense est restée plantée !
+22	{name} trouve le filet ! Quelle façon de finir l'action !
+23	Boum ! {name} marque, et le public adore !
+24	{name} fait le travail ! Une finition glaciale !
+25	But ! {name} trompe le dernier défenseur !
+## goal_generic
+0	Et c'est au fond des filets ! Quel but !
+1	But ! Oh, ils n'allaient jamais arrêter celui-là !
+2	C'est dedans ! Le public devient fou dans l'arène !
+3	Oh, c'est un but, et quelle finition !
+4	Au fond des filets ! C'est une pure merveille !
+5	But ! On le voyait venir à des kilomètres !
+6	Au fond des filets ! Quelle finition !
+7	C'est dedans ! La salle tremble !
+8	But ! C'est un coup de poignard !
+9	Ils marquent ! On adore voir ça !
+10	Personne n'arrête celui-là ! But !
+11	Et c'est dedans ! Finition clinique !
+12	Au fond des filets !
+13	Et c'est un but !
+14	Conclu !
+15	C'est un but !
+16	Ils trouvent le filet !
+17	Personne n'arrête celui-là !
+18	Glissé au fond !
+19	Rangé au fond !
+20	Pas d'erreur !
+21	C'est dans le filet !
+22	C'est un but, et quel but !
+23	Bien placé !
+## goal_ot
+0	{name} le gagne en prolongation ! Des scènes incroyables dans l'arène !
+1	C'est fini ! {name} avec le but en or, quelle façon de conclure !
+2	{name} met fin au match ! Quelle façon de gagner !
+3	{name} avec le but en or ! La prolongation est terminée !
+4	{name} renvoie tout le monde à la maison ! Quel but en prolongation !
+5	{name} ! Fin du match en prolongation !
+6	La prolongation appartient à {name} ! C'est dedans, et c'est fini !
+7	{name} avec le coup de grâce en or ! Quelle façon de finir !
+## goal_ot_generic
+0	C'est fini ! Le but en or, quelle façon de conclure !
+1	Le but de la victoire en prolongation ! Des scènes incroyables dans l'arène !
+2	C'est le but en or ! Fin du match !
+3	La prolongation est terminée ! Quelle conclusion !
+4	But en or ! Place à la fête !
+5	Le but de la victoire en prolongation !
+6	C'est fini en prolongation !
+7	But en or !
+8	Et c'est terminé !
+9	Fin du match en prolongation !
+10	Mort subite, et c'est fini !
+11	C'est le but de la victoire !
+12	Prolongation, et ils l'ont gagnée !
+## score_first
+0	{team} frappe le premier !
+1	Et {team} ouvre le score ! Premier coup porté dans ce match.
+2	Le premier but du match est pour {team} !
+3	{team} marque en premier !
+4	Le premier but est pour {team}, et c'est un énorme départ !
+## score_take_lead
+0	{team} prend l'avantage !
+1	{team} passe devant, quel moment pour eux !
+2	Ça met {team} devant !
+3	{team} passe devant !
+4	{team} prend les commandes !
+5	{team} a l'avantage, et l'élan !
+## score_extend
+0	{team} creuse l'écart, et contrôle le match !
+1	{team} s'envole maintenant !
+2	{team} en ajoute un autre !
+3	{team} déroule, et l'avance ne cesse de grandir !
+4	{team} est en train de s'échapper !
+## score_equalize
+0	{team} égalise ! Quelle réponse !
+1	Le match est relancé ! {team} égalise, on a un vrai match !
+2	{team} revient à égalité !
+3	{team} recolle au score !
+4	{team} répond aussitôt ! Tout est à égalité !
+5	Et comme ça, {team} est de retour dans le match !
+## score_pull_back
+0	{team} réduit l'écart, et le match est relancé !
+1	C'est une bouée de sauvetage pour {team} !
+2	{team} n'a pas dit son dernier mot !
+3	{team} en récupère un !
+4	{team} réduit l'avance !
+## score_late_lead
+0	{team} prend l'avantage dans les dernières secondes !
+1	Énorme but ! {team} passe devant alors que le temps file !
+2	{team} passe devant sur le tard ! Quel timing !
+3	{team} frappe alors que l'horloge est presque à zéro !
+## score_late_tie
+0	{team} égalise à quelques secondes de la fin ! Vous y croyez ?
+1	Égalité dans les dernières secondes ! {team} l'a fait !
+2	{team} arrache l'égalisation sur le fil !
+3	Du drame sur la fin ! {team} égalise !
+## score_now
+0	C'est {score} maintenant.
+1	Ça fait {score}.
+2	Le score est de {score}.
+3	On en est à {score}.
+## score_tie
+0	Tout est à égalité, {a} partout !
+1	C'est {a} partout !
+2	On est à égalité, {a} partout !
+## an_aerial
+0	Superbe aérien signé {name}. Il a lu le rebond tôt et l'a cueilli au point le plus haut.
+1	Regardez le contrôle aérien de {name}. Un timing parfait sur le saut.
+2	Regardez {name} s'engager tôt. Aucune hésitation, il monte directement.
+3	{name} lit l'action avant tout le monde, et il est déjà en l'air quand la défense réagit.
+4	Voilà ce que donnent des heures en free play. Magnifique finition aérienne signée {name}.
+## an_bicycle
+0	Un retourné ! On ne voit pas ça souvent. Absolument incroyable, signé {name}.
+1	Retourné acrobatique ! {name} se prend pour un acrobate, et c'est dedans !
+2	Regardez-moi ça, {name} ! Un retourné dans un match pareil, il faut du cran !
+## an_long
+0	De vraiment très loin ! {name} a vu le but vide et n'a pas hésité une seconde.
+1	C'est une tentative de loin, et {name} a parfaitement visé le but vide.
+2	{name} a vu la défense mal placée et l'a punie de loin.
+3	C'est de très loin. Chapeau à {name} d'avoir eu le culot de tenter.
+4	{name} l'a lâchée de loin, et il n'y avait personne pour l'arrêter.
+## an_backwards
+0	{name} marque en reculant ! Certains joueurs sentent simplement où est le but.
+1	Dos au but, et {name} trouve quand même le filet. C'est du pur instinct.
+2	La finition à l'envers, signée {name} ! La défense ne l'a jamais vue venir.
+## an_turtle
+0	À l'envers ! {name} marque sur le toit. C'est du pur spectacle, et j'adore ça.
+1	{name} est sur le toit, et ça rentre quand même ! Ça ne s'apprend pas !
+2	Un but sur le toit, signé {name} ! Ça va être dans tous les résumés !
+## an_hattrick
+0	C'est un triplé pour {name} ! Trois buts, et il en veut encore.
+1	Triplé ! {name} fait le show aujourd'hui, et personne ne peut l'arrêter.
+2	Trois pour {name} ! C'est un triplé, et c'est une vraie leçon !
+3	{name} complète son triplé ! Quelle performance !
+4	Triplé ! Il faut que quelqu'un trouve une réponse face à {name} !
+## an_speed
+0	Celui-là est parti à {speed}. Personne n'arrête ça.
+1	Regardez la puissance sur cette frappe. {speed} ! La défense l'a à peine vue.
+2	{speed} en sortie de voiture. Bon courage pour arrêter ça.
+3	Ce ballon est parti à {speed}. Un véritable missile.
+## an_assist
+0	Regardez la passe de {name}. De la patience, puis un ballon parfait dans la zone dangereuse.
+1	Il faut rendre hommage à {name}. Ce service a rendu le but facile.
+2	La clé, c'est {name} qui garde le ballon jusqu'à ce que la frappe soit possible. Superbe vision.
+3	C'est un geste altruiste signé {name}. Il pouvait tirer, il a choisi la passe.
+4	Regardez la passe de {name}. Pile dans l'espace, parfaitement dosée.
+5	{name} attire le défenseur, et ça ouvre toute l'action.
+6	Le vrai moment fort, c'est le service de {name}. La tête levée, il a trouvé la bonne option.
+7	Superbe lucidité signée {name}, qui trouve son coéquipier démarqué au moment parfait.
+## an_named
+0	Tout se joue sur la première touche. {name} contrôle, et la défense est déjà battue.
+1	Superbe lucidité signée {name}. Il a vu l'ouverture et s'y est engouffré aussitôt.
+2	On ne peut pas laisser autant d'espace à {name}. Voilà la punition d'une défense approximative.
+3	Regardez le boost en défense. Ils étaient à sec, et {name} le savait.
+4	{name} est resté patient et a attendu que le défenseur s'engage en premier.
+5	Regardez {name} ici. Une petite hésitation, et la défense est complètement figée.
+6	C'est {name} qui lit le jeu deux touches avant tout le monde.
+7	Remarquez la vitesse que {name} garde sur cette touche. C'est ça qui bat une rotation.
+8	Regardez {name} ramasser les petites pastilles en chemin. Il arrive avec assez de boost pour conclure.
+9	Simple et efficace, signé {name}. Rien de compliqué, juste la bonne touche au bon moment.
+10	La défense a hésité, et {name} a puni cette hésitation.
+11	{name} était au bon endroit avant même que le ballon arrive. Ça, c'est du placement.
+## an_generic
+0	Regardez la défense ici. Un joueur s'engage trop, et soudain tout le but est ouvert.
+1	Au ralenti, on voit la rotation s'effondrer. Personne ne couvrait le second poteau.
+2	Propre et simple. Les plus beaux buts sont souvent ceux qui paraissent faciles.
+3	Ça venait. La pression montait depuis un moment, et ça a fini par payer.
+4	Regardez le double engagement ici. Deux défenseurs vont sur le même ballon, et le but s'ouvre.
+5	Regardez le boost en défense. Les réservoirs vides, et c'est exactement ce qui se paie.
+6	Superbe rotation sur cette action. Tout le monde était placé pour la deuxième touche.
+7	C'est un but bien construit. De la pression, un vol de boost, puis une finition propre.
+8	Au ralenti, on voit l'hésitation. Une seconde de doute, et c'est au fond.
+9	La pression a forcé un dégagement faible, et ils n'ont pas gâché la deuxième occasion.
+10	Regardez la construction ici. C'est la passe qui fait toute l'action.
+11	Regardez comment la défense se fait désorganiser.
+12	Tout part d'une touche simple, et tout s'ouvre à partir de là.
+13	Regardez à quelle vitesse ils réagissent sur le ballon libre. C'est ça la différence.
+14	Voilà le moment. Un défenseur s'engage, et le couloir est ouvert.
+15	La vitesse de ce ballon ne laisse aucune chance à la défense de revenir.
+16	Remarquez l'angle. La frappe vient d'un endroit où la défense ne l'attendait pas.
+17	Superbe lucidité pour voir l'ouverture avant tout le monde.
+18	Regardez le duel juste avant. C'est là que le but naît vraiment.
+19	La défense avait un temps de retard tout du long. On ne peut pas laisser faire ça.
+20	Regardez l'espace au milieu. Personne ne l'a couvert.
+21	Tout est allé vite. Touche rapide, décision rapide, finition rapide.
+22	Regardez la rotation s'écrouler. Un joueur trop haut, et c'est puni.
+23	C'est une construction patiente. Ils attendent, attendent, puis frappent.
+24	La première touche prépare tout parfaitement. Après, il n'y a plus qu'à finir.
+25	C'est un ballon qu'il faut dégager, et la défense n'y arrive tout simplement pas.
+26	Regardez le boost. Le défenseur roule à sec, et c'est pour ça qu'il arrive en retard.
+27	Superbe lecture sur le mur. Ils savaient exactement où ça allait.
+28	C'est l'hésitation derrière qui leur coûte cher. On s'engage ou pas, mais il faut décider.
+29	La pression, encore la pression, et la défense finit par craquer.
+30	C'est un ballon parfaitement dosé. Il se présente idéalement pour la frappe.
+31	La défense couvre l'option évidente, et ils partent de l'autre côté.
+32	On voit le dernier défenseur pris à contre-pied.
+33	Ce n'est pas compliqué. Gagner le duel, trouver l'espace, conclure.
+34	Regardez le peu de touches qu'il faut. Ça, c'est de l'efficacité.
+35	La finition est superbe, mais la lecture juste avant est encore meilleure.
+## save
+0	Arrêt de {name} ! Superbes réflexes pour repousser celui-là.
+1	{name} en touche un bout ! Repoussé !
+2	Gros arrêt signé {name} pour garder ça dehors !
+3	{name} avec l'arrêt ! Rien à faire pour l'attaque.
+4	Repoussé par {name} ! Quel blocage devant le but !
+5	{name} répond présent en défense ! Celui-là allait rentrer, c'est sûr.
+6	{name} se met en travers ! Arrêté !
+7	{name} lit parfaitement l'action et le repousse !
+8	{name} tient bon dans le but !
+9	{name} avec l'arrêt décisif !
+10	{name} en touche juste assez !
+11	{name} le repousse !
+12	{name} ferme la porte !
+13	Pas aujourd'hui ! {name} avec l'arrêt !
+## save_generic
+0	Et c'est arrêté ! Superbe défense pour stopper ça.
+1	Repoussé ! Quel arrêt de la défense !
+2	Bloqué sur la ligne ! Il faudra réessayer.
+3	Arrêté ! Quel arrêt !
+4	Refusé ! Pas cette fois !
+5	Repoussé ! Superbe lecture défensive !
+6	Ils se mettent en travers ! Arrêté !
+7	Arrêté, et ils survivent !
+8	Quel blocage de la défense !
+9	Bel arrêt, et le danger est écarté !
+10	La défense tient bon !
+11	C'est un arrêt de grande qualité !
+12	Refusé grâce à une superbe lecture !
+13	Arrêt superbe !
+14	Il a tout lu !
+15	Au bon endroit, au bon moment pour l'arrêt !
+## save_again
+0	Encore un arrêt ! La pression monte vraiment maintenant.
+1	Ils continuent de frapper à la porte, mais la défense répond à chaque fois !
+2	Encore arrêté ! Combien de temps vont-ils tenir ?
+3	Et encore un ! Cette défense ne veut pas céder !
+4	Encore arrêté ! L'attaque n'arrête pas de revenir !
+5	Encore un arrêt ! C'est un siège devant le but !
+6	Encore un arrêt !
+7	Et encore !
+8	Encore refusé !
+9	Deux de suite !
+10	Arrêts consécutifs !
+11	Toujours impossible de passer !
+12	Ils l'arrêtent encore !
+13	Encore un de repoussé !
+14	Arrêté une fois de plus !
+## epicsave
+0	Oh mon dieu, quel arrêt de {name} ! Comment c'est resté dehors ?
+1	Incroyable, {name} ! C'est un candidat à l'arrêt de la saison !
+2	{name} avec un véritable miracle ! Ça aurait dû être un but !
+3	Arrêtez tout ! {name} réussit l'arrêt impossible !
+4	{name} en pleine extension ! Je ne sais pas comment c'est resté dehors !
+5	Irréel, {name} ! Toute la salle le voyait rentrer !
+6	{name} avec le sauvetage à la dernière seconde ! Quel arrêt !
+7	Comment {name} est arrivé là ? C'est un arrêt pour les temps forts !
+8	{name} vole un but tout fait ! Incroyable !
+9	Oh, {name} ! Ça devait être au fond, et pourtant non !
+## epicsave_generic
+0	Quel arrêt ! Je n'ai aucune idée de comment c'est resté dehors !
+1	Arrêt incroyable ! Celui-là sentait le but à plein nez !
+2	Comment ce n'est pas un but ? Arrêt incroyable !
+3	Incroyable ! Quel arrêt sous la pression !
+4	Oh, quel arrêt ! Toute l'arène le voyait rentrer !
+5	C'est un arrêt pour les temps forts ! Complètement fou !
+6	Comment c'est resté dehors ?
+7	Arrêt incroyable !
+8	Ça aurait dû être un but !
+9	Sorti de nulle part, arrêté !
+10	Réflexe incroyable !
+11	Je ne sais pas comment c'est arrêté !
+12	C'est un arrêt de classe mondiale !
+## demo
+0	{name} avec une démolition énorme ! Quelqu'un repart au point de réapparition.
+1	Boum ! {name} sort quelqu'un, et c'est une énorme démolition !
+2	Grosse démo signée {name} ! Ça change tout dans cette attaque.
+3	{name} place la démo, et maintenant c'est un jeu de surnombre !
+4	{name} part à la chasse, et en attrape un !
+5	Démo propre signée {name} ! Supériorité numérique pour l'instant.
+6	{name} avec la démo, et ça ouvre tout le terrain !
+7	{name} surprend quelqu'un qui dormait ! Grosse démolition !
+## demo_victim
+0	{name} explose ! Renvoyé au point de réapparition !
+1	Oh, {name} se fait démolir. Ça va faire mal.
+2	{name} se fait prendre, et le chemin du retour est long.
+3	{name} est sorti de l'action ! Démoli !
+4	{name} repart au point de réapparition, et ça pourrait coûter cher !
+5	{name} ne l'a jamais vu venir !
+## demo_generic
+0	Oh, grosse démolition ! Quelqu'un repart au point de réapparition.
+1	Boum ! Quelqu'un vient de se faire démolir, et ça change tout.
+2	Démo ! Et maintenant il y a de l'espace pour travailler !
+3	Grosse démolition ! Ça ouvre le terrain.
+4	Quelqu'un explose, et toute l'action change !
+5	Boum, démo !
+6	Éliminé !
+7	Grosse démo !
+8	Et c'est une démo !
+## crossbar
+0	{name} fait trembler la barre ! À quelques centimètres du but !
+1	Sur la barre, frappe signée {name} ! Si près du but !
+2	{name} touche la barre ! Toute la salle a retenu son souffle !
+3	Si près pour {name} ! Sur la barre !
+4	{name} la fait sonner sur la barre !
+5	La barre ! {name} n'était pas loin du tout !
+## crossbar_generic
+0	Bong ! Ça touche la barre et ça reste dehors !
+1	La barre les sauve ! Quel soulagement !
+2	Sur la barre ! Si près !
+3	La barre ! À quelques centimètres !
+4	Ça frôle la barre et ça reste dehors !
+5	Sur la barre !
+6	La barre tremble !
+7	Sur le dessus de la barre !
+8	Ça effleure la barre !
+9	Sur le cadre !
+## bighit_clear
+0	Énorme dégagement signé {name} ! Envoyé jusqu'à l'autre bout du terrain !
+1	{name} le dégage avec force ! Danger écarté pour l'instant.
+2	{name} l'envoie en orbite ! C'est le dégagement !
+3	{name} le dégage, et la pression retombe !
+4	{name} l'envoie sur toute la longueur du terrain !
+5	{name} écarte le danger avec autorité !
+## bighit_attack
+0	{name} en lâche une ! Quelle puissance sur cette frappe !
+1	Oh, {name} frappe ça de toutes ses forces !
+2	Quelle frappe signée {name} ! Ce ballon vole !
+3	{name} l'arme absolument !
+4	{name} l'envoie en direction du but !
+5	{name} met tout dans cette frappe !
+6	Quel missile signé {name} !
+## aerial
+0	{name} monte dans les airs pour la reprendre, et quelle touche !
+1	{name} s'envole, en cherchant à faire quelque chose !
+2	{name} monte pour l'aérien, et c'est une grosse touche !
+3	{name} monte tôt, et c'est une superbe lecture !
+4	{name} gagne la touche en hauteur, et ça pourrait devenir dangereux !
+5	Regardez {name} dans les airs, qui maintient l'attaque en vie !
+6	{name} arrive le premier là-haut ! Est-ce qu'on a un double tap ?
+7	{name} la prend en l'air ! La pression monte !
+## shot
+0	{name} tente sa chance, et ça part vers le but !
+1	{name} a une occasion ici. Est-ce que ça va rentrer ?
+2	Voici {name}, qui cherche le but de loin !
+3	{name} en lâche une ! Est-ce que c'est cadré ?
+4	{name} tente le but !
+5	{name} avec la frappe ! Il faut que quelqu'un se mette en travers !
+6	{name} en envoie une vers le filet !
+7	{name} veut ce but !
+## t60_tie
+0	Une minute à jouer, et c'est {a} partout ! Qui le veut ?
+1	Soixante secondes à jouer, et c'est {a} partout. Le prochain but pourrait être le bon.
+2	Soixante secondes à jouer, {a} partout. Tout est encore possible.
+## t60_nil
+0	Une minute à jouer et toujours pas de but ! Il faut que quelqu'un débloque la situation.
+1	Une minute à jouer, et personne n'a encore trouvé le filet. Il faut que quelqu'un se montre.
+2	Soixante secondes à jouer, toujours vierge. Le prochain but devrait être décisif.
+3	Soixante secondes, et toujours pas de but.
+4	Une minute pour faire la différence.
+5	Toujours zéro à zéro à une minute de la fin.
+6	Une minute à jouer, et toujours rien.
+## t60_close
+0	Soixante secondes à jouer, et {team} ne mène que d'un but. Est-ce qu'ils vont tenir ?
+1	Une minute à jouer, et {team} s'accroche à un but d'avance !
+2	Une minute à jouer, et {team} protège un but d'avance.
+3	Soixante secondes à jouer. {team} y est presque, mais ce n'est qu'un but.
+## t60_big
+0	Une minute à jouer, et {team} est tranquille.
+1	Soixante secondes à jouer, et {team} contrôle totalement.
+2	Une minute à jouer, et {team} a plié ce match, sauf miracle.
+## t30_tie
+0	Trente secondes à jouer, et toujours l'égalité ! Ça devient tendu !
+1	Trente secondes à jouer, et on est toujours à égalité ! Qui veut être le héros ?
+2	Une demi-minute à jouer, à égalité. Chaque touche compte maintenant.
+3	Trente secondes, et c'est l'égalité !
+4	Une demi-minute, toujours à égalité !
+5	Trente secondes, et rien ne les sépare !

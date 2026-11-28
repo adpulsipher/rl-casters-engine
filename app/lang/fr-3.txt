@@ -1,0 +1,471 @@
+## pbp_pass_g
+0	Superbe passe.
+1	Bon ballon.
+2	Jolie passe.
+3	Il trouve son coéquipier.
+4	Ça fait tourner.
+5	Superbe vision.
+6	Au centre.
+7	Il le remet.
+8	Il le glisse dans l'intervalle.
+9	Il le sert.
+10	Il prépare l'action.
+11	Il centre.
+12	Il renverse le jeu.
+13	Il cherche la passe.
+14	Il le faufile.
+15	Il le remet en retrait.
+16	Passe rapide.
+17	Passe intérieure.
+18	Il lance son coéquipier.
+## pbp_fifty_g
+0	Cinquante-cinquante !
+1	Gros duel !
+2	Ils se rencontrent au milieu !
+3	Cinquante-cinquante, et le ballon est libre !
+4	Duel sur le ballon !
+5	Disputé !
+6	Duel au milieu !
+7	Aucun ne recule !
+8	Duel équilibré !
+9	Les deux y vont fort !
+10	Ils se retrouvent sur le ballon !
+11	Duel musclé !
+## pbp_clear
+0	{name} dégage.
+1	{name} l'envoie loin.
+2	{name} l'éloigne.
+3	Gros dégagement signé {name}.
+## pbp_clear_g
+0	Dégagé.
+1	Et il part.
+2	Envoyé loin.
+3	Dégagé vers l'avant.
+4	Il le sort.
+5	Et c'est dégagé.
+6	Soulagement pour la défense.
+7	Il le sort de là !
+8	Loin du danger.
+9	Gros dégagement !
+10	Il dégage la zone.
+11	Hors de la surface.
+12	Il soulage la pression.
+13	Long ballon vers l'avant.
+14	Danger écarté, pour l'instant.
+15	Il s'en débarrasse.
+16	Ça leur fait gagner du temps.
+## pbp_turnover_g
+0	Ballon perdu.
+1	Ballon récupéré.
+2	Intercepté !
+3	Belle lecture.
+4	Volé !
+5	Ils le récupèrent.
+6	Perdu.
+7	Intercepté au vol !
+8	Chipé !
+9	Il le rend.
+10	Il le récupère.
+11	La possession change.
+12	Pris avec le ballon.
+13	Il a lu ça et l'a volé.
+14	Coupé !
+## pbp_dribble
+0	{name} en dribble.
+1	{name} le porte.
+2	{name} part en dribble.
+3	{name} remonte le terrain.
+## pbp_flick_g
+0	Flick !
+1	Quel flick !
+2	Sur le flick !
+3	Gros flick !
+4	Il le flicke !
+5	Il tente le flick !
+6	Flick vers le but !
+7	Joli flick !
+8	Il le flicke au-delà !
+9	Tentative de flick !
+10	Flické !
+## pbp_pressure
+0	{team} le garde dans la zone.
+1	{team} ne le laisse pas sortir.
+2	{team} presse.
+3	{team} met la pression.
+## pbp_pressure_g
+0	Toujours dans la zone.
+1	Gardé dans la zone !
+2	Ça ne s'en va pas.
+3	Ils n'arrivent pas à dégager.
+4	Vague après vague.
+5	Toujours la pression.
+6	Ils le gardent dans la zone.
+7	Pression continue.
+8	Ils ne les laissent pas sortir.
+9	Acculés !
+10	Bloqués dans leur camp.
+11	Impossible de le sortir !
+12	Encore une attaque.
+13	Beaucoup de monde devant le but.
+14	Ils poussent pour en avoir plus.
+15	Encore une occasion.
+16	La défense est aux abois.
+## pbp_transition
+0	{team} se projette vers l'avant.
+1	{team} repart dans l'autre sens.
+2	Retour en attaque pour {team}.
+## pbp_transition_g
+0	Ça repart dans l'autre sens !
+1	Direction l'autre côté maintenant.
+2	Retour en attaque.
+3	Transition rapide !
+4	Et maintenant ils se projettent.
+5	Voici le contre !
+6	En contre !
+7	La défense devient attaque.
+8	Contre éclair !
+9	Ils remontent le terrain à toute vitesse !
+10	Contre-attaque lancée !
+11	Ils se projettent vers l'avant !
+12	Ils sont pris haut sur le terrain !
+13	Retour dans l'autre sens !
+14	L'élan change de camp !
+15	Il le porte en contre !
+## pbp_defend_g
+0	Bonne défense.
+1	Superbe duel.
+2	Bien défendu.
+3	Bloqué.
+4	Bien lu.
+5	Bonne défense en accompagnement.
+6	Il accompagne en reculant.
+7	Il couvre le but.
+8	Retour en défense.
+9	Il se replie vers le but.
+10	Il se place entre le ballon et le but.
+11	Il tient la ligne.
+12	Il bloque le couloir.
+13	Défense patiente.
+14	Il reste devant.
+15	Il recule avec l'action.
+16	Il réduit l'espace.
+17	Il attend la touche.
+18	En position.
+19	Bonne lecture défensive.
+20	Il ferme l'angle.
+21	La défense se met en place.
+22	Il reste en retrait.
+23	Ils ne cèdent pas de terrain.
+## pbp_flow_g
+0	Retour au milieu.
+1	Ça se calme maintenant.
+2	On repart de zéro.
+3	Retour en défense.
+4	Ça fait tourner.
+5	Ils cherchent une ouverture.
+6	Ballon libre.
+7	Le ballon remonte le terrain.
+8	Dans le coin.
+9	Sur le mur du fond.
+10	Toujours à la recherche d'une ouverture.
+11	Personne n'est encore installé.
+12	Le ballon rebondit partout.
+13	Beaucoup de mouvement.
+14	Ils construisent par le milieu.
+15	Ils conservent la possession.
+16	Ils sondent la défense.
+17	De la patience avec le ballon.
+18	Le rythme s'accélère.
+19	Ça ralentit maintenant.
+20	Ils construisent depuis l'arrière.
+21	Ils écartent le jeu.
+22	Ils cherchent la faille.
+23	Ils testent la défense.
+24	Tout le monde tourne.
+25	Beaucoup de monde au milieu.
+26	Ils travaillent les angles.
+27	Le ballon va d'un côté à l'autre.
+28	Ils attendent le bon moment.
+29	Petit temps faible ici.
+## shot_g
+0	Frappe !
+1	Cadré !
+2	Voici la frappe !
+3	Il tente le but !
+4	Il tire !
+5	Il prend sa chance !
+6	Frappe cadrée !
+7	Il frappe !
+8	Il déclenche !
+9	Vers le but !
+10	Il l'enroule !
+11	Il cadre !
+12	Il teste la défense !
+13	Une frappe arrive !
+14	Frappe rapide !
+15	Il le pousse vers le filet !
+## save_g_short
+0	Arrêté !
+1	Stoppé !
+2	Refusé !
+3	Bloqué !
+4	Repoussé !
+5	Gros arrêt !
+6	Écarté !
+7	Gros arrêt !
+8	Impossible de passer !
+9	Il en touche un bout !
+10	Sur le défenseur !
+11	Superbe blocage !
+## save_late
+0	Bel arrêt signé {name}.
+1	{name} avec l'arrêt.
+2	Joli arrêt de {name}.
+## save_react_g
+0	C'était un énorme arrêt.
+1	Superbe arrêt.
+2	Quels réflexes !
+3	Ils étaient si près de marquer.
+4	Bel arrêt. Rien de spectaculaire, juste ce qu'il fallait.
+5	Un bon placement a rendu ça facile.
+6	On attend cet arrêt à ce niveau.
+7	Calme et serein derrière.
+8	Bien lu tôt, arrêté facilement.
+9	Superbe anticipation sur celui-là.
+10	Ils rendent ça banal.
+11	Jamais en doute.
+12	Exactement là où il fallait être.
+13	Bon repli pour revenir sur celui-là.
+14	C'est la défense qui fait son travail.
+15	Simple, mais efficace.
+16	Rien ne passe en ce moment.
+17	Ils ont la situation en main.
+18	Encore un de géré.
+19	C'est réglé.
+20	Tranquille pour la défense.
+21	Aucune panique derrière.
+## rebound_g
+0	Le rebond !
+1	Deuxième chance !
+2	Le suivi !
+3	Encore !
+4	Sur le rebond !
+5	Toujours vivant !
+6	Ballon libre dans la surface !
+7	Ils foncent sur le rebond !
+8	Ça rebondit dans tous les sens là-dedans !
+9	Cafouillage devant le but !
+10	Encore une occasion sur le rebond !
+11	Ils foncent sur le but !
+12	Une deuxième occasion !
+## close_g
+0	Si près !
+1	Oh, si près !
+2	À quelques centimètres !
+3	Presque !
+4	Pas loin !
+5	Refusé par les montants !
+6	Juste à côté !
+7	Pas cadré, mais pas loin !
+8	Juste au-dessus !
+9	C'était presque dedans !
+10	Presque un but !
+11	Juste manqué !
+12	C'était tout près !
+## close_react_g
+0	Ils doivent se demander comment c'est resté dehors.
+1	C'était une grosse occasion.
+2	Celui-là était presque dedans.
+3	À quelques centimètres d'un but.
+4	Ils doivent s'en vouloir.
+5	La défense a eu de la chance.
+6	C'est un signal d'alarme pour la défense.
+7	Si près d'un superbe but.
+8	Un peu plus de puissance, et c'était dedans.
+9	Ils aimeraient bien la rejouer, celle-là.
+10	Tout le monde a retenu son souffle.
+11	Ça se joue à rien, encore une fois.
+## demo_g_short
+0	Démo !
+1	Boum !
+2	Explosé !
+3	Démoli !
+4	Prends ça !
+## demo_numbers_g
+0	Ils sont en infériorité.
+1	Supériorité numérique maintenant.
+2	Un joueur en moins pour un moment.
+3	Avantage numérique !
+4	C'est un avantage numérique maintenant.
+5	Ils ont un joueur en moins pour un moment.
+6	Une voiture en moins pendant quelques secondes.
+7	Un joueur en moins pour l'instant.
+8	Ça ouvre le jeu.
+9	C'est le moment de pousser.
+10	En infériorité pour un moment.
+11	Avantage en attaque.
+## goal_g_short
+0	But !
+1	C'est dedans !
+2	Au fond !
+3	Marqué !
+4	Et ça rentre !
+5	Ils marquent !
+## goal_own_g
+0	Oh, c'est rentré sur un défenseur !
+1	But contre son camp ! C'est cruel !
+2	Sur leur propre joueur, et c'est dedans !
+3	Oh non, but contre son camp !
+4	Dans leur propre but !
+5	Pas de chance ! But contre son camp !
+6	C'est rentré sur le défenseur !
+7	Un cauchemar pour la défense !
+8	Oh, c'est cruel !
+## goal_celebrate_g
+0	Quel moment !
+1	Écoutez-moi ça !
+2	La salle devient folle !
+3	Énorme but !
+4	Quel moment pour marquer !
+5	Allez !
+6	Ils adorent ça !
+7	C'est un gros but !
+8	C'est celui-là !
+9	Ils en avaient besoin !
+10	Quel but !
+11	Ça va les relancer !
+## goal_counter_g
+0	Ça vient de nulle part. Un dégagement, et c'est au fond.
+1	La contre-attaque dans toute sa splendeur.
+2	Pris en contre, et punis.
+3	Un dégagement, un sprint, un but.
+4	Voilà comment on punit une équipe qui s'engage trop.
+5	De la défense à l'attaque en quelques secondes. Brillant.
+6	Ils les ont pris mal placés et les ont fait payer.
+7	Le contre est mortel quand il va aussi vite.
+8	C'est le danger quand on monte trop de joueurs.
+## goal_pressure_g
+0	Cette pression finit par payer.
+1	Ils ont continué de frapper à la porte, et elle a fini par s'ouvrir.
+2	Une pression constante, et ils sont récompensés.
+3	Toute cette pression paie enfin.
+4	Ils n'ont jamais arrêté de frapper à la porte.
+5	La défense devait finir par craquer.
+6	Ce but se préparait.
+7	Implacables, et récompensés.
+8	Ils l'ont mérité à force de persévérance.
+## goal_solo_g
+0	C'est du pur talent individuel.
+1	Un effort en solo, du début à la fin.
+2	Il a fait tout le chemin tout seul.
+3	Il s'en est chargé tout seul.
+4	Pas besoin d'aide là-dessus.
+5	Du pur talent, du début à la fin.
+6	Parfois, un seul joueur fait la différence.
+7	Celui-là est pour les temps forts.
+8	C'est un éclair de génie individuel.
+## goal_team_g
+0	Superbe but collectif.
+1	De superbes passes, et une finition clinique.
+2	C'est comme ça qu'on joue en équipe.
+3	C'est un vrai but collectif.
+4	Superbe mouvement de passes.
+5	Voilà à quoi ressemble une équipe soudée.
+6	Tout le monde sur la même longueur d'onde.
+7	C'est un but construit ensemble.
+## an_replay_g
+0	Revoyons celui-là.
+1	Regardez la construction ici.
+2	Le revoilà.
+3	Regardez l'espace qu'ils ont trouvé.
+4	Regardez la rotation sur cette action.
+5	Voici comment c'est arrivé.
+6	Encore une fois.
+7	Décortiquons ça.
+8	Regardez ça encore.
+9	Voici le ralenti.
+10	Jetez un œil à ça.
+11	Ralentissons un instant.
+12	Voyons comment c'est arrivé.
+13	Regardez la construction de l'action.
+## t120_g
+0	Deux minutes à jouer.
+1	On entre dans les deux dernières minutes.
+2	Deux minutes à jouer.
+3	Deux minutes au chrono.
+4	Plus que deux minutes.
+## t120_tie
+0	Deux minutes à jouer, et c'est l'égalité.
+1	Deux minutes à jouer, et rien ne les sépare.
+2	Deux minutes à jouer, à égalité.
+3	À égalité à deux minutes de la fin.
+4	Deux minutes, et rien ne les sépare.
+## t120_close
+0	Deux minutes à jouer, et {team} a une courte avance.
+1	Plus que deux minutes. {team} est devant, mais de justesse.
+## t5_g
+0	Cinq secondes !
+1	Dernières secondes !
+2	Dernière chance !
+3	Plus que quelques secondes !
+4	Cinq secondes à jouer !
+5	Les cinq dernières !
+6	Le temps presse !
+7	Les dernières secondes !
+8	Voici le dernier rush !
+## zero_g
+0	Zéro au chrono !
+1	Zéro au chrono ! Le ballon doit toucher le sol !
+2	Zéro seconde ! Ce n'est pas fini tant qu'il n'a pas touché le sol !
+3	Le chrono est à zéro, mais le ballon est toujours en jeu !
+4	Zéro !
+5	Le chrono est fini !
+6	Temps écoulé, ballon en jeu !
+7	Plus de temps !
+## ot_1min
+0	On est à une minute de prolongation.
+1	Une minute de prolongation de passée.
+2	Une minute dans la prolongation.
+3	La prolongation continue, une minute de jouée.
+## ot_2min
+0	Deux minutes de prolongation, et toujours rien.
+1	Deux minutes de prolongation maintenant.
+2	Deux minutes de prolongation déjà.
+3	Ça continue, deux minutes de jouées.
+4	Deux minutes de temps additionnel.
+## ot_long
+0	Cette prolongation n'en finit plus !
+1	Aucune équipe n'arrive à trouver le but de la victoire.
+2	C'est un marathon, cette prolongation.
+3	Cette prolongation ne veut pas finir !
+4	Il faudra bien que quelqu'un craque.
+5	La plus longue prolongation depuis un moment.
+6	Les nerfs commencent à lâcher.
+7	Chaque touche pourrait y mettre fin.
+8	Toujours rien.
+## momentum_run
+0	{team} a marqué les deux derniers buts.
+1	Ça fait deux buts de suite pour {team}.
+2	{team} a tout l'élan maintenant.
+3	{team} est sur une bonne lancée.
+## unanswered
+0	Ça fait {run} buts sans réponse.
+1	{run} buts de suite maintenant.
+## comeback
+0	Et voilà {team} !
+1	{team} revient dans le match !
+2	Le match est relancé ! {team} est de retour !
+## need_something
+0	{team} doit trouver quelque chose, sinon l'écart risque d'être trop grand à combler.
+## series_clinch
+0	{team} est à une victoire de remporter la série, et ce match est presque plié.
+1	{team} est sur le point de conclure cette série.
+2	Cette série est presque bouclée. {team} déroule.
+## series_won
+0	Et c'est la série ! {team} l'emporte !
+1	{team} remporte la série !
+2	{team} conclut, et la série est à eux !
+## need_goal
+0	{team} a besoin d'un but.
+1	{team} doit trouver quelque chose rapidement.
+2	Le temps presse pour {team}.

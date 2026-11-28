@@ -65,7 +65,14 @@ npm install
 npm test             # engine tests (fake clock, runs in seconds)
 node run.js --demo   # the opening minutes of a real match, no game needed
 node run.js          # the real thing: start this, then Rocket League
+node run.js --demo --language fr   # the same in French (or "language": "fr" in config.json)
 ```
+
+**French** (2.4): `app/lang/fr-*.txt` is a line-for-line twin of the English bank (same
+categories, same order, same `{fill-ins}`). Lines are still chosen by their English text, so every
+rule in the director works unchanged; the caster says the French line at the same place, with
+numbers, scores and speeds in French (`app/engine/lang.js`). The French bank is checked against the
+English one when it loads, so a new English line needs its French twin.
 
 Voice packs go in this folder when running from source. Audio playback uses Windows (PowerShell);
 on other systems use `--silent` to see the lines without sound.
@@ -94,7 +101,10 @@ ball's real path). On 76 sample replays, 2.0 grades **99.6/100** with its full l
 
 Cloud studio voice packs are recorded with Fish Audio Drama 3 (Fish Audio Community License: free
 for personal, non-commercial use) and checked with Whisper (MIT); live voices use Kyutai Pocket TTS
-through sherpa-onnx (Apache 2.0). The demo match (`app/demo_match.json.gz`) and the test replays
+through sherpa-onnx (Apache 2.0). French live voices (`"language": "fr"`, 2.4) are Piper "upmc"
+(Pierre and Jessica, trained on the [UPMC Pierre](https://github.com/marytts/upmc-pierre-data) data,
+CC BY-SA 4.0) with espeak-ng pronunciation data (GPL-3.0), downloaded on first use from the
+sherpa-onnx releases; the French line bank is in `app/lang/`. The demo match (`app/demo_match.json.gz`) and the test replays
 are sample replays from the [boxcars](https://github.com/nickbabcock/boxcars) project (MIT),
 parsed with [subtr-actor](https://github.com/rlrml/subtr-actor). Not affiliated with Psyonix or
 Epic Games; Rocket League is their trademark.
