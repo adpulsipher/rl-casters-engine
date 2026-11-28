@@ -87,6 +87,13 @@ pack and RL Career Casters 2.0 plays both; "Combine voice packs.bat" makes them 
   single caster. Set it to `false` for two casters from six clips (`pbp-hype` … `analyst-calm`).
 - `clip_texts`: the exact words in each clip. These are already filled in from your clips.
   Check them by ear, especially the player names.
+- `caster_name` (optional): the caster's name or handle, such as `"explosivegopher"`. The pack
+  then has lines where he says who he is at the start of a broadcast ("Hey everyone,
+  explosivegopher here."), used by RL Career Casters 2.3 or newer. `caster_say` sets how the name
+  is said (`"Explosive Gopher"`). Leave both out for a pack without them.
+- A names-only add-on (say, every player in a custom RL Career Hub world): copy settings.json,
+  point `players_file` and `teams_file` at the new lists, set `"already_in"` to the full pack's
+  zip, and run `record --addon --settings <that file>`. Only those names' lines are recorded.
 
 ## 2. Rent the GPU (RunPod)
 
@@ -137,7 +144,12 @@ python studio_cloud.py preview --names
 It records "What a save from ...!" for each player and "... take the lead!" for each team
 into `preview/names/`. If one sounds wrong, change what comes after `=` for it and run
 `preview --names` again. You can also fix a name after the big recording: change it and run
-`record`, and only that name's lines are recorded again.
+```
+python studio_cloud.py record --addon --redo "Rw9"
+```
+Only that name's lines are recorded again (about 150 for a player, 210 for a team; several
+names: `--redo "Rw9, Atow"`). They come as an add-on whose takes replace the old ones in
+RL Career Casters 2.2.1 or newer. On 2.2.0, run "Combine voice packs.bat" after adding it.
 
 ## 5. Record the whole pack
 

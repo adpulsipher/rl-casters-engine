@@ -238,17 +238,19 @@ class PackVoice {
 }
 
 // Several packs at once (say, the main pack and a later add-on with new lines):
-// a line is played from whichever pack has it. The biggest pack describes the voice.
+// a line is played from the newest pack that has it, so an add-on that re-records
+// lines (a name said the right way) wins over the old take. The biggest pack describes the voice.
 class PackSet {
   constructor(voices) {
     this.voices = voices.slice().sort((a, b) => b.size - a.size);
+    this.newest = voices.slice().sort((a, b) => String(b.info.created || '').localeCompare(String(a.info.created || '')));
     const main = this.voices[0].info;
     const uniq = (k) => [...new Set(this.voices.flatMap((v) => v.info[k] || []))];
     const extra = this.voices.length - 1;
     this.info = { ...main, name: `${main.name}${extra ? ` + ${extra} add-on${extra > 1 ? 's' : ''}` : ''}`, players: uniq('players'), teams: uniq('teams') };
     this.strict = true;
   }
-  owner(c) { return this.voices.find((v) => v.has(c)) || null; }
+  owner(c) { return this.newest.find((v) => v.has(c)) || null; }
   find(c) { const v = this.owner(c); return v ? v.find(c) : null; }
   has(c) { return !!this.owner(c); }
   request(c) { const v = this.owner(c); return v ? v.request(c) : Promise.reject(new Error('not in the voice pack')); }

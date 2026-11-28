@@ -89,6 +89,12 @@ async function combinePacks({ dirs, log, outDir }) {
   // every line goes to the newest source that has it
   const owner = new Map();
   sources.forEach((s, i) => { for (const l of s.man.lines || []) owner.set(pack.keyOf(l.role, l.mood, l.text), i); });
+  // a plain zip holds at most 65,535 files: a pack with a big name add-on (say, a whole custom
+  // world) stays as the pack plus its add-on, which the casters use together anyway
+  if (owner.size > 65000) {
+    log(`That's ${owner.size.toLocaleString('en-US')} lines, too many for one zip. Keep the pack and its add-ons next to RL Career Casters.exe: the casters use them together.`);
+    return null;
+  }
 
   const name = String(main.man.name || 'Voice pack');
   const now = new Date();

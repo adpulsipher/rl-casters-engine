@@ -6,21 +6,21 @@
 # One team per line:   name as RL Career Hub shows it = how to say it
 Gentle Mates
 Team Vitality
-Karmine Corp
+Karmine Corp = Kar-meen Core
 All Gamers Global
 Ninjas in Pyjamas
 Man City Esports
 Team Heretics
 Geekay Esports = Gee-kay Esports
 Shopify Rebellion
-Gen.G Mobil1 Racing = Gen G Mobil One Racing
+Gen.G Mobil1 Racing = Gen G
 Spacestation Gaming = Space Station Gaming
-FUT Esports = F U T Esports
+FUT Esports = Foot
 NRG = N R G
 M80 = M Eighty
 Team Falcons
 Twisted Minds
-NOT = N O T
+NOT = Not
 FURIA = Furia
 FaZe Clan = Faze Clan
 PCS Stride = P C S Stride

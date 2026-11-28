@@ -4,6 +4,11 @@ node_modules/
 Casters/
 # your voice: never commit recordings or reference clips
 studio/clips/
+studio/clips-*/
+*.m4a
+*.flac
+*.ogg
+*.aac
 studio/already_in.json
 studio/studio-output/
 app/voices/*.wav

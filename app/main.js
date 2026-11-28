@@ -161,7 +161,9 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   // one caster doing both jobs: a voice pack recorded in one voice (or casters: "one" in config.json)
   const oneVoice = !!tts.strict && (cfg.casters === 'one' || (cfg.casters === 'auto' && !!(tts.info && tts.info.oneVoice)));
   if (oneVoice) log('One caster: play-by-play and analysis in one voice.');
-  const label = oneVoice ? { pbp: 'Caster', color: 'Caster' }
+  const named = tts.strict && tts.info && tts.info.casters && String(tts.info.casters.pbp || '');
+  const own = named && !/^(caster|play-by-play|analyst)$/i.test(named) ? named : null;
+  const label = oneVoice ? { pbp: own || 'Caster', color: own || 'Caster' }
     : tts.strict ? { pbp: 'Play-by-play', color: 'Analyst     ' }
     : { pbp: cfg.playByPlay === 'male' ? 'Male caster ' : 'Female caster', color: cfg.playByPlay === 'male' ? 'Female caster' : 'Male caster ' };
   const speaker = new Speaker({ tts, player, log, oneVoice, onLine: (c) => { log(`  ${label[c.role]}: ${c.text}`); if (capture) capture.note('say', { role: c.role, mood: c.mood, text: c.text }); },

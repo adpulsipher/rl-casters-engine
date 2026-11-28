@@ -465,6 +465,39 @@ test('a team that answers straight back gets a "what a response" line; the team 
   c.close();
 });
 
+test('a pack recorded with a caster name opens the first broadcast with it; other packs never do', async () => {
+  const run = async (casters) => {
+    const tts = { ...voice(), info: { casters } };
+    const said = [];
+    const speaker = new Speaker({ tts, player: new FakePlayer(), log: () => {}, oneVoice: true, onLine: (x) => said.push(x) });
+    const c = new Commentary({ tts, speaker, config: { chatter: 'normal', pronunciations: {} }, log: () => {}, statePath: null });
+    c.handle('MatchCreated');
+    for (let i = 0; i < 12; i++) { c.handle('UpdateState', state()); await advance(500); }
+    c.close();
+    return said;
+  };
+  const mine = await run({ pbp: 'explosivegopher', color: 'explosivegopher' });
+  const first = mine.find((x) => /^intro|^stage_/.test(x.cat));
+  assert.ok(first && first.cat === 'intro_self' && /explosivegopher/i.test(first.text), `opens with his name (${first && first.text})`);
+  const plain = await run({ pbp: 'Caster', color: 'Caster' });
+  assert.ok(plain.some((x) => x.cat === 'intro') && !plain.some((x) => x.cat === 'intro_self'), 'a pack without a caster name keeps the usual welcome');
+});
+
+test('a line re-recorded in a newer add-on (a name fixed) wins over the old take', async () => {
+  const { PackSet } = require('../app/pack');
+  const fake = (created, lines, tag) => ({
+    info: { name: 'My casters', created, players: [], teams: [] }, size: lines.length,
+    has: (c) => lines.includes(c.text), find: (c) => (lines.includes(c.text) ? { tag } : null),
+    request: () => Promise.resolve({ file: tag, ms: 1000 }), durationOf: () => 1000, prefetch() {}, close() {},
+  });
+  const main = fake('2026-11-20T10:00:00+00:00', ['What a save from Rw9!', 'Saved!', 'Big touch.'], 'main');
+  const fix = fake('2026-11-27T10:00:00+00:00', ['What a save from Rw9!'], 'fix');
+  const set = new PackSet([main, fix]);
+  assert.strictEqual((await set.request({ role: 'pbp', text: 'What a save from Rw9!' })).file, 'fix');
+  assert.strictEqual((await set.request({ role: 'pbp', text: 'Saved!' })).file, 'main');
+  assert.strictEqual(set.info.name, 'My casters + 1 add-on');
+});
+
 (async () => {
   let failed = 0;
   for (const [name, fn] of tests) {

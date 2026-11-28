@@ -90,7 +90,7 @@ def clean_list(v):
 
 
 def split_say(items):
-    """'Rw9 = R W nine' -> written 'Rw9' (what the casters match on) and how to say it.
+    """'Rw9 = Roh-wahs' -> written 'Rw9' (what the casters match on) and how to say it.
     Lines starting with # are notes and are skipped."""
     written, say = [], {}
     for it in items:
@@ -122,6 +122,7 @@ def load_settings(path):
     s['say'] = {**say_t, **say_p}
     s.setdefault('pack_name', 'My casters')
     s.setdefault('lines_per_player', 5)
+    s.setdefault('lines_per_team', 'all')
     s.setdefault('concurrency', 8)
     s.setdefault('output_dir', '/workspace/studio-output' if os.path.isdir('/workspace') else os.path.join(HERE, 'output'))
     s.setdefault('server_args', [])
@@ -160,10 +161,14 @@ def per_player_counts(setting):
     return {'*': max(1, int(setting))}
 
 
-def expand(spec, players, teams, per_player, seed=7, say=None):
+def expand(spec, players, teams, per_player, seed=7, say=None, caster=None, per_team=None):
     """Every line the pack should contain: [{cat, role, mood, text, say?}].
-    text is what the casters match on; say (when a name has a spoken form) is what gets recorded."""
-    say = say or {}
+    text is what the casters match on; say (when a name has a spoken form) is what gets recorded.
+    caster: (name, how to say it) for the lines where the caster says who he is; None skips them.
+    per_team: like per_player, for team calls (None: every version, as before)."""
+    say = dict(say or {})
+    if caster and caster[1] != caster[0]:
+        say[caster[0]] = caster[1]
     teams = list(dict.fromkeys(['Blue', 'Orange'] + list(teams)))
     lines, seen = [], set()
     for cat, c in spec['categories'].items():
@@ -174,21 +179,29 @@ def expand(spec, players, teams, per_player, seed=7, say=None):
             values = teams
         elif f == 'name':
             values = list(players)
+        elif f == 'caster':
+            values = [caster[0]] if caster else []
         else:
             values = spec['domains'].get(f, [])
         for v in values:
             tpls = c['templates']
-            if f == 'name':
-                k = per_player.get(cat, per_player.get('*', 1))
+            if f == 'name' or (f == 'team' and per_team):
+                counts = per_player if f == 'name' else per_team
+                k = counts.get(cat, counts.get('*', 1))
+                # the same seed picks the same first versions, so a later run with a higher
+                # number only records the versions added
                 tpls = random.Random(f'{seed}|{cat}|{v}').sample(tpls, min(k, len(tpls)))
-            for tpl in tpls:
+            for ver, tpl in enumerate(tpls):
                 text = tidy(tpl.replace('{' + f + '}', v) if f else tpl)
                 k2 = key_of(c['role'], c['mood'], text)
                 if k2 in seen:
                     continue
                 seen.add(k2)
                 line = {'cat': cat, 'role': c['role'], 'mood': c['mood'], 'text': text}
-                if f in ('name', 'team') and v in say:
+                if f in ('name', 'team'):
+                    line['who'] = v
+                    line['ver'] = ver
+                if f in ('name', 'team', 'caster') and v in say:
                     line['say'] = tidy(tpl.replace('{' + f + '}', say[v]))
                 lines.append(line)
     return lines
@@ -673,7 +686,9 @@ def record_all(lines, engine, checker, d, concurrency, limit=None, two_takes=lam
     def done_ok(l):
         v = prog.get(key_of(l['role'], l['mood'], l['text']))
         return bool(v) and os.path.exists(os.path.join(d, v['file'])) and (v.get('say') or v['text']) == spoken(l)
-    todo = [l for l in lines if not done_ok(l)]
+    # every name's first version of each call before anyone's second, so a run cut short
+    # still covers every name (a stable sort keeps the order within a version)
+    todo = sorted((l for l in lines if not done_ok(l)), key=lambda l: l.get('ver', 0))
     resay = sum(1 for l in todo if key_of(l['role'], l['mood'], l['text']) in prog)
     log(f'{len(lines)} lines in the pack, {len(lines) - len(todo)} already recorded, {len(todo)} to go'
         + (f' ({resay} of them because a name is now said differently)' if resay else '') + '.')
@@ -786,13 +801,15 @@ def export_pack(d, s, lines, addon=False):
         have = pack_keys(full_zip) if os.path.exists(full_zip) else (already_have(s) or set())
         if not have:
             raise SystemExit(f'No full pack to add to ({full_zip}), and no "already_in" list in settings.json.')
-        entries = [e for e in entries if key_of(e['role'], e['mood'], e['text']) not in have]
+        redo = {key_of(l['role'], l['mood'], l['text']) for l in lines if redoing(s, l)}
+        entries = [e for e in entries if key_of(e['role'], e['mood'], e['text']) not in have or key_of(e['role'], e['mood'], e['text']) in redo]
         if not entries:
             log('Nothing new since the full pack: no add-on needed.')
             return None
     manifest = {
         'type': PACK_TYPE, 'version': 2, 'name': name, 'created': datetime.now(timezone.utc).isoformat(timespec='seconds'),
-        'casters': {'pbp': 'Caster', 'color': 'Caster'} if s.get('one_voice') else {'pbp': 'Play-by-play', 'color': 'Analyst'},
+        'casters': ({'pbp': caster_of(s)[0], 'color': caster_of(s)[0]} if caster_of(s) else {'pbp': 'Caster', 'color': 'Caster'}) if s.get('one_voice')
+        else {'pbp': caster_of(s)[0] if caster_of(s) else 'Play-by-play', 'color': 'Analyst'},
         'oneVoice': bool(s.get('one_voice')), 'players': s['players'], 'teams': s['teams'],
         'studio': 'cloud', 'model': MODEL,
         'lines': [{'role': e['role'], 'mood': e['mood'], 'text': e['text'], 'file': e['file']} for e in entries],
@@ -835,11 +852,35 @@ def already_have(s):
 def build_lines(s, skip_had=True):
     with open(os.path.join(HERE, 'spec.json'), encoding='utf-8') as f:
         spec = json.load(f)
-    lines = expand(spec, s['players'], s['teams'], per_player_counts(s['lines_per_player']), say=s.get('say'))
+    per_team = per_player_counts(s['lines_per_team']) if s.get('lines_per_team') not in (None, '', 'all') else None
+    lines = expand(spec, s['players'], s['teams'], per_player_counts(s['lines_per_player']), say=s.get('say'), caster=caster_of(s), per_team=per_team)
     had = already_have(s) if skip_had else None
     if had:
-        lines = [l for l in lines if key_of(l['role'], l['mood'], l['text']) not in had]
+        # --redo: the lines for these names are recorded again even though the pack has them
+        lines = [l for l in lines if key_of(l['role'], l['mood'], l['text']) not in had or redoing(s, l)]
     return spec, lines
+
+
+def caster_of(s):
+    """settings "caster_name" (and "caster_say", how to say it): the caster introduces himself by name."""
+    n = (s.get('caster_name') or '').strip()
+    return (n, (s.get('caster_say') or '').strip() or n) if n else None
+
+
+def redoing(s, l):
+    return (l.get('who') or '').lower() in {n.lower() for n in s.get('redo') or []}
+
+
+def check_redo(s):
+    """--redo "Rw9, Atow": names as written before = in players.txt / teams.txt."""
+    names = [n.strip() for n in (s.get('redo') or '').split(',') if n.strip()] if isinstance(s.get('redo'), str) else list(s.get('redo') or [])
+    known = {n.lower(): n for n in s['players'] + s['teams']}
+    bad = [n for n in names if n.lower() not in known]
+    if bad:
+        raise SystemExit('--redo: not in players.txt or teams.txt: ' + ', '.join(bad) + '. Use the name as written before "=".')
+    s['redo'] = [known[n.lower()] for n in names]
+    for n in s['redo']:
+        log(f'Re-recording every line with {n}, said as "{s["say"].get(n, n)}".')
 
 
 def estimate(lines, concurrency):
@@ -1071,7 +1112,20 @@ def cmd_dryrun(s, args):
     assert man['type'] == PACK_TYPE and man['version'] == 2
     assert all(l['file'] in names for l in man['lines'])
     assert len({l['file'] for l in man['lines']}) == len(man['lines'])
-    log(f'Dry run OK: {len(man["lines"])} lines in {z}')
+    log('--- part 3: fix how a name is said, re-record it as an add-on (--redo)')
+    who = s['players'][0]
+    s['say'] = {**s['say'], who: 'Fixed ' + who}
+    s['redo'] = [who]
+    a.addon = True
+    za = cmd_record(s, a, fake=True)
+    with zipfile.ZipFile(za) as zf:
+        add = json.loads(zf.read('manifest.json'))
+    theirs = {key_of(l['role'], l['mood'], l['text']) for l in build_lines(s, skip_had=False)[1] if redoing(s, l)}
+    got = {key_of(l['role'], l['mood'], l['text']) for l in add['lines']}
+    assert add.get('addon') and theirs and got == theirs, (len(got), len(theirs))
+    prog = load_progress(out_dir(s))
+    assert all(('Fixed ' + who) in prog[k].get('say', '') for k in theirs)
+    log(f'Dry run OK: {len(man["lines"])} lines in {z}; the add-on re-recorded all {len(got)} lines for {who}')
 
 
 def main():
@@ -1086,11 +1140,23 @@ def main():
     ap.add_argument('--verbose', action='store_true')
     ap.add_argument('--names', action='store_true', help='for preview: say every player and team name once, to check them')
     ap.add_argument('--addon', action='store_true', help='for record/export: zip only the lines the full pack does not have yet')
+    ap.add_argument('--redo', default=None, help='with --addon: record the lines for these names again (comma-separated, as written before "="), '
+                    'after fixing how they are said. The add-on\'s takes replace the old ones.')
     args = ap.parse_args()
     if not ffmpeg_ok():
         raise SystemExit('ffmpeg is missing. Run `bash setup.sh` (or apt-get install -y ffmpeg).')
     os.environ.setdefault('HF_HOME', '/workspace/hf' if os.path.isdir('/workspace') else os.path.join(HERE, 'hf'))
     s = load_settings(args.settings)
+    if args.redo:
+        if not args.addon and args.command != 'count':
+            raise SystemExit('--redo goes with --addon: the fixed lines come as an add-on that replaces the old takes.')
+        s['redo'] = args.redo
+        check_redo(s)
+    if args.addon:
+        safe = re.sub(r'[\\/:*?"<>|]+', '_', s['pack_name'])
+        full = os.path.join(s['output_dir'], 'RL Career Casters Voice Pack - ' + safe + '.zip')
+        if not os.path.exists(full) and not s.get('already_in'):
+            raise SystemExit(f'--addon: no full pack to add to ({full}), and no "already_in" list in settings.json.')
     {'count': cmd_count, 'preview': cmd_preview, 'record': cmd_record, 'review': cmd_review, 'apply': cmd_apply,
      'export': cmd_export, 'dryrun': cmd_dryrun}[args.command](s, args)
 

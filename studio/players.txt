@@ -18,7 +18,7 @@ Oski
 diaz = Dee-az
 # EU - Karmine Corp
 M0nkey M00n = Monkey Moon
-bibbaba = Bibbaba
+bibbaba = Bih-bah-bah
 reyyn = Rain
 # EU - All Gamers Global
 Archie
@@ -26,7 +26,7 @@ Joyo = Joy-oh
 oaly = Oh-lee
 # EU - Ninjas in Pyjamas
 crr = C R R
-prozy = Prozzy
+prozy = Pro-zee
 stizzy
 # EU - Man City Esports
 accro = Acro
@@ -37,7 +37,7 @@ AtomiK = Atomic
 ajg = A J G
 Dorito
 # EU - Geekay Esports (qualified)
-Seikoo = Say-koo
+Seikoo = Say-ko
 juicy
 mtzr = M T Z R
 # NA - Shopify Rebellion
@@ -65,19 +65,19 @@ Joreuz = Yor-ooze
 Motta
 DRUFINHO = Drufeen-yo
 # MENA - Team Falcons
-Rw9 = R W nine
+Rw9 = Roh-wahs
 Kiileerrz = Killers
 dralii = Drah-lee
 # MENA - Twisted Minds
-Nwpo = N W P O
-trk511 = T R K five eleven
+Nwpo = New-po
+trk511 = T R K
 Ghaazi = Gah-zee
 # MENA - NOT (qualified)
-Trook
-Nush
+Trook = Truk
+Nush = Nuhsh
 ops = Ops
 # SAM - FURIA
-yANXNZ = Yan
+yANXNZ = Yanks
 swiftt = Swift
 kv1 = K V one
 # SAM - FaZe Clan

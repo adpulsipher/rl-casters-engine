@@ -3119,6 +3119,27 @@
     "{team} have to shake off that last game.",
     "{team} come in riding the momentum from the last game."
    ]
+  },
+  "intro_self": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": "caster",
+   "templates": [
+    "Hey everyone, {caster} here.",
+    "{caster} here, welcome in.",
+    "Welcome in, everyone. {caster} on the call.",
+    "What's up, everyone, it's {caster}.",
+    "Hello and welcome. I'm {caster}.",
+    "{caster} with you on the call.",
+    "Good to have you here. I'm {caster}.",
+    "It's {caster}, and we are live.",
+    "Welcome back, everyone. {caster} with you.",
+    "Alright, {caster} here. Let's get into it.",
+    "Hey everyone, welcome in. I'm {caster}, and I'll be on the call for this one.",
+    "Welcome to the broadcast, everybody. My name is {caster}, and this should be a good one.",
+    "What's going on, everyone? {caster} here, and we've got a match to get through.",
+    "Hello, hello. {caster} on the mic, and we're just about ready to go."
+   ]
   }
  },
  "domains": {

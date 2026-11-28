@@ -1,10 +1,20 @@
-RL CAREER CASTERS  v2.2.0
+RL CAREER CASTERS  v2.3.0
 =========================
 
 Two AI casters for your Rocket League / RL Career Hub matches: a male
 play-by-play caster who calls the action and a female analyst who breaks
 down goals on the replay. Both run on your own PC, so there's no account,
 no internet needed after setup, and nothing to pay for.
+
+New in 2.3: a voice pack recorded with the caster's name (a real person's pack) has
+him say who he is at the start of a broadcast ("Hey everyone, explosivegopher here."),
+and the window shows his name next to each line. A very big add-on, such as every
+player in a custom world, stays next to the pack: "Combine voice packs" only joins
+packs up to about 65,000 lines, and the casters use the pack and add-ons together anyway.
+
+New in 2.2.1: names said the right way. When a name is fixed and its lines are
+recorded again, they come as a small add-on zip; put it next to your pack and the
+casters play the new takes instead of the old ones (no combining needed).
 
 New in 2.2: the casters follow the story of the game. Needs the voice pack
 add-on from 2026-11-26 23:41 (3,226 new lines) next to your pack.
@@ -338,6 +348,10 @@ VOICE PACKS (best quality)
   ("What a save!" instead of "What a save from Vortex!").
 - To add players later, run the notebook again with the same pack name; only
   the new lines are recorded. Replace the old zip with the new one.
+- A name said wrong: change what comes after "=" for it in the studio's
+  players.txt (or teams.txt) and record again with
+  `record --addon --redo "Rw9"`. Only that name's lines are recorded, into an
+  add-on whose takes replace the old ones.
 - Add-on packs ("... (add-on ...).zip") go next to the pack and are used
   automatically. "Combine voice packs.bat" turns the pack and its add-ons
   into one zip. "Combine all 3 voice packs.bat" does the same, but first

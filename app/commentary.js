@@ -105,6 +105,12 @@ class Commentary {
   }
 
   name(n) { return n ? W.speakName(n, this.config.pronunciations) : null; }
+  // the voice pack's own caster name (a real one, not "Caster"), for the lines where he says who he is
+  casterName() {
+    const t = this.tts, c = t && t.strict && t.info && t.info.casters;
+    const n = c && String(c.pbp || '').trim();
+    return n && !/^(caster|play-by-play|analyst)$/i.test(n) ? n : null;
+  }
   teamName(t) {
     const def = t === 1 ? 'Orange' : 'Blue';
     const n = W.cleanTeamName(this.model.m.teams[t], t);
@@ -289,11 +295,23 @@ class Commentary {
     // were left for a lull, and two lines that long never fit one in live play)
     // "On the blue side tonight, it's Blue" says nothing: only name real teams
     const named = [0, 1].some((t) => this.teamName(t) !== (t === 1 ? 'Orange' : 'Blue'));
-    const welcome = (first) => D.call('intro', 90, () => [first(named ? 4200 : 6500), ...(named ? teams() : [])], { within: 8000 });
+    // 2.3: a pack recorded with a caster name opens the first broadcast with it ("Hey everyone,
+    // explosivegopher here."), and a regular match now and then; a knockout keeps its stage line
+    const knockout = !!(H && H.stage && H.stage !== 'group');
+    const me = this.casterName();
+    const selfIntro = (ms) => {
+      if (!me || (this.selfSaid && (knockout || !chance(0.25)))) return null;
+      const l = L([['intro_self', { caster: me }]], {}, { maxMs: ms });
+      if (l) this.selfSaid = true;
+      return l;
+    };
+    const welcome = (first) => D.call('intro', 90, () => {
+      const ms = named ? 4200 : 6500;
+      return [selfIntro(ms) || first(ms), ...(named ? teams() : [])];
+    }, { within: 8000 });
     const O = (maxMs) => ({ maxMs, fallbackMs: 7000 });
     if (H) {
       const ev = { worlds: 'intro_worlds', major: 'intro_major', open: 'intro_open', regional: 'intro_regional' }[H.kind];
-      const knockout = H.stage && H.stage !== 'group';
       welcome((ms) => (knockout ? L([`stage_${H.stage}`], {}, O(ms)) : H.city && chance(0.5) ? L([['intro_event', { city: H.city }]], {}, O(ms)) : ev ? L([ev], {}, O(ms)) : H.stage ? L([`stage_${H.stage}`], {}, O(ms)) : L(['intro'], {}, O(ms))));
       const form = (f, t) => {
         if (!f) return null;

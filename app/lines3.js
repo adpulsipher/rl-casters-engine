@@ -402,6 +402,26 @@ const LINES = {
     "{team} have to shake off that last game.",
     "{team} come in riding the momentum from the last game.",
   ],
+
+  // 2.3: the caster says who he is at the start of a broadcast. {caster} is the caster name
+  // the pack was recorded with (studio setting "caster_name"); a pack without one has none.
+  // The first ten fit before the team names (about 4 seconds); the rest are for a lone welcome.
+  intro_self: [
+    "Hey everyone, {caster} here.",
+    "{caster} here, welcome in.",
+    "Welcome in, everyone. {caster} on the call.",
+    "What's up, everyone, it's {caster}.",
+    "Hello and welcome. I'm {caster}.",
+    "{caster} with you on the call.",
+    "Good to have you here. I'm {caster}.",
+    "It's {caster}, and we are live.",
+    "Welcome back, everyone. {caster} with you.",
+    "Alright, {caster} here. Let's get into it.",
+    "Hey everyone, welcome in. I'm {caster}, and I'll be on the call for this one.",
+    "Welcome to the broadcast, everybody. My name is {caster}, and this should be a good one.",
+    "What's going on, everyone? {caster} here, and we've got a match to get through.",
+    "Hello, hello. {caster} on the mic, and we're just about ready to go.",
+  ],
 };
 
 const EXTRA = {
@@ -1091,6 +1111,7 @@ const META = {
   momentum_team: { role: 'color', mood: 'calm' },
   response_team: { role: 'pbp', mood: 'hype' },
   series_momentum_team: { role: 'color', mood: 'calm' },
+  intro_self: { role: 'pbp', mood: 'lively' },
 };
 for (const c of Object.keys(LINES)) if (!META[c]) throw new Error(`lines3: no caster/mood for ${c}`);
 
