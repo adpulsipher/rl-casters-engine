@@ -85,10 +85,10 @@ two voice packs, a settings window, and the crowd.
   Hub on or off, and your version.
 - Two casters: pick a different voice pack for the second caster and you
   have a two-person booth. Both call the game: one has the mic for a stretch
-  of play, a few lines, then hands over at a break (a clear, a save, a
-  kickoff) and the other picks up. When something big happens while one is
-  talking, the other calls it over the top, and the first trails off under
-  them, the way real casters do. Each caster only says the lines their own
+  of play, and the other comes in with a reply, their take on what was just
+  called, and carries on from there. When a play one of them is calling ends
+  in a goal or a big save, the other calls it over the top and the first
+  trails off under them, the way real casters do. Each caster only says the lines their own
   pack recorded. A pack can also share the booth with a live voice, and the
   live voices on their own are two casters too. To have one on play-by-play
   and one on analysis instead, set "Two casters" in the settings.
@@ -97,7 +97,8 @@ two voice packs, a settings window, and the crowd.
 - LAN events sound like LAN events. At RL Career Hub's Worlds and Majors
   (and any event held in a city) the crowd roars when a goal goes in: small
   in a blowout, bigger when it takes the lead or levels it, huge late in a
-  close game and in overtime, and it cheers the final whistle of a close one.
+  close game and in overtime, lifts for a big save that matters, and cheers
+  the final whistle of a close one.
   It dips while the casters talk. The casters get the arena's reverb too:
   their mics go through the PA and ring round the room, the way they do at a
   LAN. Both can be set to every match, or off, in the settings, with a level

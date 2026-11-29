@@ -409,7 +409,7 @@ class Commentary {
     }
     // 2.5: the calls that must land on time get made first (the welcome, kickoffs, goals, saves,
     // the result), then a shuffle of the rest, so every kind of line has some ready soon
-    const first = /^(intro$|kickoff|goal_generic|goal_g_short|save_generic|save_g_short|epicsave_generic|end$|end_|signoff|t60|t30|t10|ot$)/;
+    const first = /^(intro$|kickoff|goal_generic|goal_g_short|save_generic|save_g_short|epicsave_generic|end$|end_|signoff|t60|t30|t10|ot$|ot_|filler_ot|goal_ot_generic)/;
     const cats = new Map();
     for (const [cat, list] of Object.entries(C.LINES)) for (const tpl of list) cats.set(C.fill(tpl, {}) || tpl, cat);
     const key = (c) => cats.get(c.text) || '';

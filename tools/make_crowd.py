@@ -54,5 +54,9 @@ save('goal-huge-2', level(fade(b, 0.015, 4.0)))
 # small: a short cheer that doesn't last
 save('goal-small-1', level(fade(S(3.0, 7.2), 0.04, 2.6), -18))
 save('goal-small-2', level(fade(S(14.5, 19.5), 0.05, 2.8), -18))
+# a big save (2.5): the crowd lifts for a moment and settles, no roar
+save('save-1', level(fade(S(4.0, 7.2), 0.12, 2.0), -19))
+save('save-2', level(fade(S(15.0, 18.4), 0.12, 2.0), -19))
+save('save-3', level(fade(S(25.6, 28.9), 0.10, 2.0), -19))
 # the final whistle: a cheer that rings on
 save('end-1', level(fade(xfade(S(1.0, 8.4), S(12.4, 22.0), 0.8), 0.25, 4.0)))

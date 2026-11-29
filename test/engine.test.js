@@ -698,6 +698,15 @@ test('two casters: chunks of lines each, handed over at breaks; a cut-in is the 
   for (let i = 1; i < seats.length; i++) { if (seats[i] === seats[i - 1]) r++; else { runs.push(r); r = 1; } }
   assert.ok(runs.length >= 6, `handed over ${runs.length} times`);
   assert.ok(runs.slice(0, -1).every((n) => n >= 2 && n <= 6), runs.join(','));
+  // the other caster comes in with a reply (their take, straight after a call), not a fresh line
+  now += 2000; const on = d.seat('pbp_flow', [L('pbp', 'Spreading it wide.')], null)[0].seat;
+  now += 2000; d.seat('pbp_clear', [L('pbp', 'Away it goes.')], null);
+  now += 30000; assert.strictEqual(d.seat('pbp_flow', [L('pbp', 'Back to work.')], null)[0].seat, on, 'no reply: same caster');
+  now += 1500; const reply = d.seat('color', [L('color', 'They are reading it well.')], null)[0].seat;
+  assert.notStrictEqual(reply, on, 'a reply: the other caster');
+  now += 2000; assert.strictEqual(d.seat('pbp_flow', [L('pbp', 'Testing the defense.')], null)[0].seat, reply, 'and they have the mic');
+  // in the middle of something that isn't a play, the one talking calls it themselves
+  now += 2000; assert.strictEqual(d.seat('goal', [L('pbp', 'Goal!')], null, reply)[0].seat, reply);
   // a reaction inside one call is the other caster's
   const call = d.seat('goal', [L('pbp', 'Goal!'), L('color', 'What a start!')], null);
   assert.notStrictEqual(call[0].seat, call[1].seat);
@@ -726,6 +735,15 @@ test('every caster line is levelled to the same loudness, never pushed into clip
   // a line with spikes is only raised until its loudest sample would clip
   const spiky = make('spiky.wav', 0.05, true);
   assert.ok(measure(spiky).peak * levelGain(spiky) <= 0.94);
+});
+
+test('the crowd lifts for a big save that matters, quieter than a goal (2.5)', () => {
+  const { Crowd } = require('../app/crowd');
+  const played = [];
+  const c = new Crowd({ player: { canCrowd: true, crowd: (f, g) => played.push([path.basename(f), g]) }, config: { crowd: 'always', crowdVolume: 100 } });
+  assert.ok(c.sounds.save && c.sounds.save.length >= 2, 'save cheers');
+  c.play('save'); c.play('goal-big');
+  assert.ok(/^save-/.test(played[0][0]) && played[0][1] < played[1][1], JSON.stringify(played));
 });
 
 // ---------------------------------------------------------------- French (2.4)

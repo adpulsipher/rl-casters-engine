@@ -7,9 +7,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const KINDS = ['goal-small', 'goal-big', 'goal-huge', 'ooh', 'end'];
+const KINDS = ['goal-small', 'goal-big', 'goal-huge', 'save', 'ooh', 'end'];
 // how loud each kind is next to the others, before the crowd volume setting
-const LEVEL = { 'goal-small': 0.55, 'goal-big': 0.8, 'goal-huge': 1, ooh: 0.6, end: 0.7 };
+const LEVEL = { 'goal-small': 0.55, 'goal-big': 0.8, 'goal-huge': 1, save: 0.5, ooh: 0.6, end: 0.7 };
 
 class Crowd {
   constructor({ player, config = {}, dirs = [path.join(__dirname, 'crowd')], log = () => {} }) {
@@ -33,8 +33,8 @@ class Crowd {
   get live() { return this.on && (this.mode === 'always' || this.lan); }
   get volume() { return Math.max(0, Math.min(100, Number(this.config.crowdVolume === undefined ? 60 : this.config.crowdVolume))) / 100; }
 
-  // kind: goal-small | goal-big | goal-huge | ooh | end
-  play(kind) {
+  // kind: goal-small | goal-big | goal-huge | save | ooh | end; louder: a little more of it (0.5-1.5)
+  play(kind, louder = 1) {
     if (!this.live) return null;
     const list = this.sounds[kind] || (kind.startsWith('goal-') ? this.sounds['goal-big'] : null);
     if (!list || !list.length) return null;
@@ -42,7 +42,7 @@ class Crowd {
     let pick = list[Math.floor(Math.random() * list.length)];
     if (list.length > 1 && pick === this.last[kind]) pick = list[(list.indexOf(pick) + 1) % list.length];
     this.last[kind] = pick;
-    this.player.crowd(pick, (LEVEL[kind] || 0.8) * this.volume);
+    this.player.crowd(pick, Math.min(1, (LEVEL[kind] || 0.8) * louder) * this.volume);
     return pick;
   }
   stop(ms = 600) { if (this.live) this.player.crowdFade(ms); }
