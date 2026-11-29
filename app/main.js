@@ -231,7 +231,11 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   if (cfg.careerHub !== 'off' && !play) {
     try { hub = new (require('./hub').CareerHub)({ log }); if (!hub.available()) hub = null; else log(`RL Career Hub found: ${hub.where()}`); } catch (e) { hub = null; }
   }
-  const commentary = new Commentary({ tts, speaker, config: cfg, log, statePath: play ? null : path.join(dataDir, 'series.json'), hub });
+  // 2.5: the crowd, under the casters (your own sounds in Casters\crowd take the place of ours)
+  const crowd = new (require('./crowd').Crowd)({ player, config: cfg, dirs: [path.join(dataDir, 'crowd'), path.join(__dirname, 'crowd')], log });
+  if (crowd.on) log(`Crowd: on (volume ${Math.round(crowd.volume * 100)}).`);
+  else if (cfg.crowd !== 'off' && !player.canCrowd && process.platform === 'win32') log('Crowd: off (it needs the steady audio stream, and this PC is using the basic player).');
+  const commentary = new Commentary({ tts, speaker, config: cfg, log, statePath: play ? null : path.join(dataDir, 'series.json'), hub, crowd });
 
   // render the lines that never change, in the background (first run only)
   const generic = tts.strict ? [] : Commentary.genericLines().filter((c) => !(tts.isPack && tts.isPack(c.role)) && !tts.has(c));

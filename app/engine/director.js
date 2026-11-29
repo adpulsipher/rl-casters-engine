@@ -72,8 +72,8 @@ const FLOW_WHEN = {
 };
 
 class Director {
-  constructor({ model, lib, speaker, config, log, now = () => Date.now(), trace = null }) {
-    Object.assign(this, { model, lib, speaker, config: config || {}, log, now, trace });
+  constructor({ model, lib, speaker, config, log, now = () => Date.now(), trace = null, crowd = null }) {
+    Object.assign(this, { model, lib, speaker, config: config || {}, log, now, trace, crowd });
     this.pace = PACE[this.config.chatter] || PACE.normal;
     this.reset();
   }
@@ -215,6 +215,7 @@ class Director {
     switch (mo.type) {
       case 'match_created': case 'joined_late': break;
       case 'countdown': {
+        if (this.crowd) this.crowd.stop(900); // the arena settles for the kickoff
         this.queue = this.queue.filter((c) => c.prio >= 90); // nothing from the last play is worth saying now
         { const cur = this.speaker.current; if (cur && ['replay', 'topic', 'color', 'celebrate'].includes(cur.utt.kind)) cur.utt.trim = true; } // finish the sentence, then stop
         if (mo.overtime && !m.otCalled) { m.otCalled = true; return this.call('overtime', 90, () => [this.line(['ot']), this.line(['ot_color'], {}, { maxMs: 5000 })], { within: 4000, protect: true }); }
@@ -274,6 +275,7 @@ class Director {
       case 'shot': this.onShot(mo); break;
       case 'save': this.onSave(mo); break;
       case 'crossbar':
+        if (this.crowd) this.crowd.play('ooh');
         if (this.since('crossbar') < 6000) break;
         this.call('crossbar', 72, () => [this.line(chance(0.7) ? [['crossbar', { name: this.name(mo.name) }], 'crossbar_generic', 'close_g'] : ['close_g', 'crossbar_generic'], {}, { maxMs: 3200, fallbackMs: 5200 })], { within: 1500 });
         this.topic('close_react', 24, () => [this.line(['close_react_g'])], { forMs: 7000 });
@@ -504,8 +506,24 @@ class Director {
     return left !== null && left <= 60 && lb < 0 && la >= -1; // under a minute left: back within one, or level
   }
 
+  // 2.5: how big the crowd goes for a goal: small in a blowout, bigger when it changes the
+  // game, huge late in a close one and in overtime
+  crowdFor(g) {
+    const st = this.stakes(g);
+    if (st === 'rout' || st === 'consolation') return 'goal-small';
+    if (g.overtime) return 'goal-huge';
+    const left = this.model.m.time === null || this.model.m.time === undefined || this.model.m.countsUp ? null : this.model.m.time;
+    const la = g.after[g.team] - g.after[1 - g.team];
+    const late = left !== null && left <= 60;
+    if (this.decisive(g) && late) return 'goal-huge'; // late: takes the lead, or back within one
+    if (la === 0 && left !== null && left <= 90) return 'goal-huge'; // late equaliser
+    if (this.decisive(g) || la === 0) return 'goal-big';
+    return left !== null && left <= 120 && Math.abs(la) <= 2 ? 'goal-big' : 'goal-small';
+  }
+
   onGoal(g) {
     const M = this.model;
+    if (this.crowd) { const k = this.crowdFor(g); g.crowd = k; this.crowd.play(k); this.crowdAt = this.now(); }
     this.queue = [];
     this.topics = this.topics.filter((t) => !/^(save|close|stat_demos)/.test(t.key));
     const scorer = this.name(g.scorer);
@@ -712,6 +730,8 @@ class Director {
     const s = M.m.score;
     const w = e.winner;
     const diff = Math.abs(s[0] - s[1]);
+    // the arena at the final whistle (not over the roar for a goal that just ended it)
+    if (this.crowd && diff <= 2 && this.now() - (this.crowdAt || 0) > 8000) this.crowd.play('end');
     const players = [...M.m.players.values()].filter((p) => p.team === w).sort((a, b) => b.score - a.score);
     const T = { team: this.teamName(w) };
     const g = this.goalCtx;

@@ -18,11 +18,11 @@ const rand = (a) => a[Math.floor(Math.random() * a.length)];
 const SERIES_GAP = 30 * 60 * 1000;
 
 class Commentary {
-  constructor({ tts, speaker, config, log, statePath, hub, trace }) {
+  constructor({ tts, speaker, config, log, statePath, hub, trace, crowd = null }) {
     Object.assign(this, { tts, speaker, config: config || {}, log, statePath, hub: hub || null });
     this.model = new GameModel({ log });
     this.lib = new Library({ tts, log });
-    this.director = new Director({ model: this.model, lib: this.lib, speaker, config: this.config, log, trace });
+    this.director = new Director({ model: this.model, lib: this.lib, speaker, config: this.config, log, trace, crowd });
     this.director.ctx.teamName = (t) => this.teamName(t);
     this.director.ctx.onEnd = (w) => this.recordResult(w);
     this.series = null;

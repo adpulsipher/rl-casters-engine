@@ -602,6 +602,48 @@ test('settings: a pack recorded from the current bank is missing nothing', () =>
   assert.strictEqual(S.repoOf('https://github.com/adpulsipher/explosivegopher-voicepack'), 'adpulsipher/explosivegopher-voicepack');
 });
 
+test('the crowd roars on goals, bigger for the goals that matter (2.5)', async () => {
+  const calls = [];
+  const crowd = { play: (k) => { calls.push(k); return k; }, stop: () => calls.push('stop') };
+  const player = new FakePlayer();
+  const speaker = new Speaker({ tts: voice(), player, log: () => {}, oneVoice: true });
+  const c = new Commentary({ tts: voice(), speaker, config: { chatter: 'normal', pronunciations: {} }, log: () => {}, statePath: null, crowd });
+  c.handle('MatchCreated'); c.handle('UpdateState', state()); c.handle('MatchInitialized'); c.handle('CountdownBegin');
+  await advance(3000); c.handle('RoundStarted'); await advance(2000);
+  const goal = async (team, score, time) => {
+    c.handle('GoalScored', { Scorer: P(team ? 'B1' : 'A1', team), ImpactLocation: { Y: team ? -5200 : 5200 } });
+    c.handle('UpdateState', state(score, time)); await advance(9000);
+  };
+  await goal(0, [1, 0], 250); // takes the lead: big
+  assert.strictEqual(calls.filter((k) => k !== 'stop').pop(), 'goal-big');
+  await goal(0, [2, 0], 240); await goal(0, [3, 0], 230);
+  await goal(0, [4, 0], 220); // four up: small
+  assert.strictEqual(calls.filter((k) => k !== 'stop').pop(), 'goal-small');
+  c.close();
+  // late and level: huge
+  const D = c.director;
+  D.model.m.time = 40;
+  assert.strictEqual(D.crowdFor({ team: 1, before: [2, 1], after: [2, 2], overtime: false }), 'goal-huge');
+  assert.strictEqual(D.crowdFor({ team: 0, before: [1, 1], after: [2, 1], overtime: true }), 'goal-huge');
+});
+test('the crowd: sounds are found by kind, your own folder first, and it stays off without a stream', () => {
+  const { Crowd } = require(path.join(APP, 'crowd'));
+  const fs = require('fs'), os = require('os');
+  const ours = fs.mkdtempSync(path.join(os.tmpdir(), 'crowd-')), mine = fs.mkdtempSync(path.join(os.tmpdir(), 'mine-'));
+  for (const n of ['goal-small-1.wav', 'goal-big-1.wav', 'goal-big-2.wav', 'goal-huge-1.wav']) fs.writeFileSync(path.join(ours, n), 'x');
+  fs.writeFileSync(path.join(mine, 'goal-huge.wav'), 'x');
+  const played = [];
+  const player = { canCrowd: true, crowd: (f, g) => played.push([path.basename(f), g]), crowdFade() {} };
+  const cr = new Crowd({ player, config: { crowd: 'on', crowdVolume: 50 }, dirs: [mine, ours] });
+  assert.ok(cr.on);
+  cr.play('goal-huge'); assert.strictEqual(played.pop()[0], 'goal-huge.wav', 'your own sound wins');
+  const a = cr.play('goal-big'), b = cr.play('goal-big');
+  assert.notStrictEqual(a, b, 'not the same take twice running');
+  assert.ok(played.every(([, g]) => g > 0 && g <= 0.5));
+  assert.ok(!new Crowd({ player: { canCrowd: false }, config: {}, dirs: [ours] }).on, 'no stream, no crowd');
+  assert.ok(!new Crowd({ player, config: { crowd: 'off' }, dirs: [ours] }).on, 'off is off');
+});
+
 // ---------------------------------------------------------------- French (2.4)
 test('the French lines match the English bank line for line, and every one fills in', () => {
   try {

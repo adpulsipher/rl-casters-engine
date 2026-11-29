@@ -34,6 +34,8 @@ namespace Casters {
 
     static readonly object lk = new object();
     static short[] clip; static int pos; static float vol = 1f; static int fadeLeft, fadeLen;
+    // 2.5: the crowd, a second sound under the casters (its own level; it dips while they talk)
+    static short[] bed; static int bedPos; static float bedGain, duck = 1f; static int bedFadeLeft, bedFadeLen;
     static uint seed = 22222;
     static IntPtr dev = IntPtr.Zero;
     static readonly IntPtr[] hdrs = new IntPtr[NBUF];
@@ -61,6 +63,13 @@ namespace Casters {
       lock (lk) { if (clip != null && fadeLen == 0) { fadeLen = fadeLeft = Math.Max(1, ms * RATE / 1000); } }
     }
     public static void Volume(uint v) { lock (lk) { vol = (v & 0xFFFF) / 65535f; } }
+    public static void Bed(string file, float gain) {
+      short[] x = Load(file);
+      lock (lk) { bed = x.Length > 0 ? x : null; bedPos = 0; bedGain = gain; bedFadeLen = 0; }
+    }
+    public static void BedFade(int ms) {
+      lock (lk) { if (bed != null && bedFadeLen == 0) { bedFadeLen = bedFadeLeft = Math.Max(1, ms * RATE / 1000); } }
+    }
     public static bool Busy { get { lock (lk) { return clip != null; } } }
 
     static bool Open() {
@@ -138,6 +147,19 @@ namespace Casters {
             if (clip != null) {
               s = (int)(clip[pos] * g);
               if (++pos >= clip.Length) clip = null;
+            }
+          }
+          // the crowd: down to 60% while a caster talks, back up in about a twentieth of a second
+          duck += ((clip != null ? 0.6f : 1f) - duck) * 0.0008f;
+          if (bed != null) {
+            float bg = bedGain * duck;
+            if (bedFadeLen > 0) {
+              bg *= (float)bedFadeLeft / bedFadeLen;
+              if (--bedFadeLeft <= 0) { bed = null; bedFadeLen = 0; }
+            }
+            if (bed != null) {
+              s += (int)(bed[bedPos] * bg);
+              if (++bedPos >= bed.Length) bed = null;
             }
           }
           seed = seed * 1664525u + 1013904223u;
@@ -222,6 +244,13 @@ while ($true) {
       }
     } elseif ($line.StartsWith('VOL ')) {
       if ($stream) { [Casters.Audio]::Volume([uint32]$line.Substring(4)) } else { [void][Casters.WinMM]::waveOutSetVolume([IntPtr]::Zero, [uint32]$line.Substring(4)) }
+    } elseif ($line.StartsWith('BED ')) {
+      # BED <gain 0-1000> <base64 path>: the crowd, under the casters (the steady stream only)
+      $a = $line.Substring(4).Split(' ')
+      $f = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a[1]))
+      if ($stream) { [Casters.Audio]::Bed($f, [float]([int]$a[0] / 1000.0)) }
+    } elseif ($line.StartsWith('BEDFADE ')) {
+      if ($stream) { [Casters.Audio]::BedFade([int]$line.Substring(8)) }
     } elseif ($line.StartsWith('PLAY ')) {
       $f = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line.Substring(5)))
       if ($stream) { [Casters.Audio]::Play($f) } else { $p.SoundLocation = $f; $p.Load(); $p.Play() }
@@ -270,6 +299,10 @@ class WindowsPlayer {
   fade(ms, pct) { this.send(`FADE ${Math.round(ms)} ${this.level(pct)}`); }
   play(file) { this.send('PLAY ' + Buffer.from(file, 'utf8').toString('base64')); }
   stop() { this.send('STOP'); }
+  // the crowd (2.5): only the steady stream can play it under the casters
+  get canBed() { return this.mode === 'stream'; }
+  bed(file, gain) { this.send(`BED ${Math.round(Math.max(0, Math.min(1, gain)) * 1000)} ` + Buffer.from(file, 'utf8').toString('base64')); }
+  bedFade(ms) { this.send(`BEDFADE ${Math.round(ms)}`); }
   close() { try { this.ps && this.ps.kill(); } catch (e) {} }
 }
 
@@ -311,6 +344,20 @@ class Player {
     return ok;
   }
   setVolume(v) { this.volume = v; this.dev.setVolume(v); }
+
+  // 2.5: the crowd, under the casters. gain: 0-1 of the casters' own volume
+  get canCrowd() { return !!(this.dev && this.dev.canBed) || !!this.recordFile; }
+  crowd(file, gain) {
+    const g = Math.max(0, Math.min(1, gain)) * (this.volume / 100);
+    if (this.dev && this.dev.canBed) this.dev.bed(file, g);
+    this.beds = this.beds || [];
+    this.beds.push({ file, at: Date.now() - this.t0, gain: Math.max(0, Math.min(1, gain)) });
+  }
+  crowdFade(ms) {
+    if (this.dev && this.dev.canBed) this.dev.bedFade(ms);
+    const b = this.beds && this.beds[this.beds.length - 1];
+    if (b && !b.fadeAt) { b.fadeAt = Date.now() - this.t0; b.fadeMs = ms; }
+  }
 
   // resolves when the clip has finished (or was stopped). Waits for a fade-out to finish first.
   play(clip) {
@@ -376,6 +423,31 @@ class Player {
       for (let i = 0; i < n && off + i < mix.length; i++) {
         const f = fadeN && i > n - fadeN ? (n - i) / fadeN : 1;
         mix[off + i] += (buf.readInt16LE(44 + i * 2) / 32768) * g * f;
+      }
+    }
+    // the crowd, ducked under the casters the way the live stream does it (2.5)
+    if (this.beds && this.beds.length) {
+      const talking = new Uint8Array(mix.length);
+      for (const c of this.clips) {
+        const a = Math.round((c.at / 1000) * sr), b = Math.min(mix.length, a + Math.round((c.ms / 1000) * sr));
+        for (let i = a; i < b; i++) talking[i] = 1;
+      }
+      for (const [k, bd] of this.beds.entries()) {
+        let x;
+        try { x = fs.readFileSync(bd.file); } catch (e) { continue; }
+        const off = Math.round((bd.at / 1000) * sr);
+        const next = this.beds[k + 1];
+        const stopAt = next ? Math.round((next.at / 1000) * sr) : Infinity; // a new crowd sound replaces this one
+        const fadeA = bd.fadeAt ? Math.round((bd.fadeAt / 1000) * sr) : Infinity, fadeN = bd.fadeMs ? Math.round((bd.fadeMs / 1000) * sr) : 1;
+        const n = (x.length - 44) / 2;
+        let duck = 1;
+        for (let i = 0; i < n && off + i < mix.length && off + i < stopAt; i++) {
+          const t = off + i;
+          duck += ((talking[t] ? 0.6 : 1) - duck) * 0.0008;
+          const f = t >= fadeA ? Math.max(0, 1 - (t - fadeA) / fadeN) : 1;
+          if (!f) break;
+          mix[t] += (x.readInt16LE(44 + i * 2) / 32768) * bd.gain * duck * f;
+        }
       }
     }
     const { wavBuffer } = require('./tts');
