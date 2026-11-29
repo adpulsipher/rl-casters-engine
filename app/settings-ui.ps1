@@ -462,8 +462,8 @@ try {
     try { Send @{ cmd = 'ready' } } catch {}
   })
 
-  # messages from the casters, read without holding up the window
-  $script:task = $stdin.ReadLineAsync()
+  # messages from the casters, read without holding up the window (from after the first one)
+  $script:task = $null
   $timer = New-Object System.Windows.Forms.Timer
   $timer.Interval = 120
   $timer.Add_Tick({
@@ -480,6 +480,7 @@ try {
   $first = $stdin.ReadLine()
   if (-not $first) { exit 1 }
   $script:S = ConvertFrom-Json $first
+  $script:task = $stdin.ReadLineAsync()
   $lVer.Text = "RL Career Casters $($S.version)"
   foreach ($pair in @(@($vol, $S.config.volume), @($crowdVol, $S.config.crowdVolume), @($reverbAmt, $S.config.reverbLevel))) {
     $pair[0].bar.Value = [Math]::Max(0, [Math]::Min(100, [int]$pair[1]))
