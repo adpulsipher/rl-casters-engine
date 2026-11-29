@@ -47,6 +47,7 @@ def main():
         shutil.copyfile(a.exe, os.path.join(src, 'RL Career Casters.exe'))
         guide = open(os.path.join(ROOT, 'docs', 'USER-GUIDE.txt'), encoding='utf-8').read()
         open(os.path.join(src, 'README.txt'), 'w', encoding='utf-8', newline='\r\n').write(guide)
+        shutil.copyfile(os.path.join(WIN, 'installer', 'casters.ico'), os.path.join(src, 'RL Career Casters.ico'))
         bats = sorted(f for f in os.listdir(WIN) if f.endswith('.bat') and f not in SKIP_BATS)
         for f in bats:
             shutil.copyfile(os.path.join(WIN, f), os.path.join(src, f))

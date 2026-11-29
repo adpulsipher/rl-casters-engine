@@ -573,6 +573,35 @@ test('voice packs say which language they are in; packs from before 2.5 are Engl
   assert.strictEqual(languageOf({ language: 'en' }), 'en');
 });
 
+test('settings: saving keeps everything else in config.json, and bad values are cleaned', () => {
+  const S = require(path.join(APP, 'settings'));
+  const fs = require('fs');
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cfg-'));
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ pronunciations: { Rw9: 'Roh wahs' }, rocketLeagueDir: 'D:\\RL', volume: 70 }));
+  const back = S.saveConfig(dir, { language: 'fr', playByPlayPack: 'explosivegopher', analystPack: 'live', crowdVolume: 140, chatter: 'loud' });
+  const raw = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
+  assert.deepStrictEqual(raw.pronunciations, { Rw9: 'Roh wahs' });
+  assert.strictEqual(raw.rocketLeagueDir, 'D:\\RL');
+  assert.strictEqual(raw.volume, 70);
+  assert.ok(Array.isArray(raw._help) && raw._help.some((l) => /analystPack/.test(l)));
+  assert.strictEqual(back.language, 'fr');
+  assert.strictEqual(back.playByPlayPack, 'explosivegopher');
+  assert.strictEqual(back.analystPack, 'live');
+  assert.strictEqual(back.crowdVolume, 100);
+  assert.strictEqual(back.chatter, 'normal');
+});
+test('settings: a pack recorded from the current bank is missing nothing', () => {
+  const S = require(path.join(APP, 'settings'));
+  const all = S.generalLines(C.studioSpec());
+  const keys = new Set(all.keys());
+  assert.strictEqual(S.missingFrom(C.studioSpec(), keys), 0);
+  const some = [...keys].slice(0, 3);
+  for (const k of some) keys.delete(k);
+  assert.strictEqual(S.missingFrom(C.studioSpec(), keys), 3);
+  assert.ok(S.newer('2.5.0', '2.4.9') && !S.newer('2.4.0', '2.4.0') && S.newer('v3.0', '2.9.9'));
+  assert.strictEqual(S.repoOf('https://github.com/adpulsipher/explosivegopher-voicepack'), 'adpulsipher/explosivegopher-voicepack');
+});
+
 // ---------------------------------------------------------------- French (2.4)
 test('the French lines match the English bank line for line, and every one fills in', () => {
   try {

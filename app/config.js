@@ -23,6 +23,8 @@ const DEFAULTS = {
   cutIn: 'deciding',
   pronunciations: {},
   language: 'en',
+  crowd: 'on',
+  crowdVolume: 60,
 };
 
 const HELP = {
@@ -41,7 +43,8 @@ const HELP = {
     'cutIn: deciding = only a game-deciding goal (takes the lead, overtime, or late and back within one) breaks into a line, at a pause between words; saves = saves can too.',
     'audio: auto = one steady audio stream that keeps Bluetooth headphones and TV audio awake, so no line loses its first word; basic = the old player (one sound per line), only if auto gives you trouble.',
     'pronunciations: fix how names are said, e.g. {"Kaydop": "Kay dop"}.',
-    'language: en | fr. fr = live commentary in French (French voices, downloaded once, about 92 MB). Voice packs are English, so they are not used in French.',
+    'language: en | fr. fr = live commentary in French (French voices, downloaded once, about 92 MB). Only voice packs recorded in that language are used.',
+    'crowd: on | off. The crowd roars when a goal goes in, louder for bigger goals. crowdVolume: 0-100 (how loud the crowd is next to the casters).',
   ],
 };
 
@@ -70,6 +73,8 @@ function loadConfig(dataDir, log) {
   cfg.cutIn = cfg.cutIn === 'saves' ? 'saves' : 'deciding';
   if (!cfg.pronunciations || typeof cfg.pronunciations !== 'object') cfg.pronunciations = {};
   cfg.language = /^(fr|french|fran[cç]ais)$/i.test(String(cfg.language || '').trim()) ? 'fr' : 'en';
+  cfg.crowd = String(cfg.crowd).toLowerCase() === 'off' || cfg.crowd === false ? 'off' : 'on';
+  cfg.crowdVolume = Math.max(0, Math.min(100, Number.isFinite(Number(cfg.crowdVolume)) ? Number(cfg.crowdVolume) : 60));
   const seat = (v, d) => { const t = String(v === undefined || v === null ? d : v).trim(); return t || d; };
   cfg.playByPlayPack = seat(cfg.playByPlayPack, 'auto');
   if (/^(same|auto)$/i.test(cfg.playByPlayPack)) cfg.playByPlayPack = 'auto';
@@ -79,4 +84,4 @@ function loadConfig(dataDir, log) {
   return cfg;
 }
 
-module.exports = { loadConfig, DEFAULTS };
+module.exports = { loadConfig, DEFAULTS, HELP };

@@ -71,9 +71,10 @@ function union(lists) {
   return out;
 }
 
-async function combinePacks({ dirs, log, outDir }) {
+async function combinePacks({ dirs, log, outDir, name: want = null }) {
   const zips = await pack.findPackZips(dirs);
-  const main = zips.find((z) => !z.man.addon);
+  // (2.5: a pack by name - the settings window - or the newest one)
+  const main = zips.find((z) => !z.man.addon && (!want || pack.norm(z.man.name || '') === pack.norm(want)));
   if (!main) { log('No voice pack found. Put the pack zip and its add-on zips next to RL Career Casters.exe, then run this again.'); return null; }
   const addons = pack.addonsFor(main, zips).sort((a, b) => String(a.man.created).localeCompare(String(b.man.created)));
   if (!addons.length) {

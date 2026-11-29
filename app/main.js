@@ -55,8 +55,9 @@ function waitForEnter() {
 
 async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   const combine = argv.includes('--combine');
+  const settings = argv.includes('--settings');
   console.log(`RL Career Casters v${version}  -  live commentary for Rocket League`);
-  console.log(combine ? 'Combining your voice pack and its add-ons into one pack.\n' : 'Keep this window open while you play. Close it to stop the casters.\n');
+  console.log(settings ? 'Opening the settings. This window closes with them.\n' : combine ? 'Combining your voice pack and its add-ons into one pack.\n' : 'Keep this window open while you play. Close it to stop the casters.\n');
 
   const dataDir = pickDataDir(exeDir, argValue(argv, '--data'));
   if (!dataDir) { console.log('Could not create the Casters folder. Move the exe somewhere you can save files.'); await waitForEnter(); return 1; }
@@ -64,6 +65,12 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   // --capture: the match recorder (everything the game sends, and what the casters said)
   let capture = null;
   const log = (msg) => { baseLog(msg); if (capture) capture.note('log', { m: String(msg) }); };
+
+  // 2.5: RL Career Casters Settings, a window instead of editing config.json
+  if (settings) {
+    try { return await require('./settings').runSettings({ exeDir, dataDir, version, log, headless: argv.includes('--headless') }); }
+    catch (e) { log(`Could not open the settings: ${e.message}`); await waitForEnter(); return 1; }
+  }
 
   if (combine) {
     try { await require('./combine').combinePacks({ dirs: [exeDir, dataDir], log }); }

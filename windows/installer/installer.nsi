@@ -14,6 +14,7 @@ ManifestDPIAware true
 
 !define APP "RL Career Casters"
 !define EXE "RL Career Casters.exe"
+!define ICO "RL Career Casters.ico"
 !define REGKEY "Software\RL Career Casters"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\RLCareerCasters"
 
@@ -104,8 +105,10 @@ Var pkBar
 !define MUI_FINISHPAGE_TEXT "Start the casters, then Rocket League. They call your matches while their window is open.$\r$\n$\r$\nThe first start takes a minute to set up."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Start RL Career Casters now"
-!define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\README.txt"
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "Open the user guide"
+; 2.5: the second box opens the settings (the user guide is in the Start menu)
+!define MUI_FINISHPAGE_SHOWREADME ""
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "Choose your casters (settings)"
+!define MUI_FINISHPAGE_SHOWREADME_FUNCTION OpenSettings
 !define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW Look.Finish
 !insertmacro MUI_PAGE_FINISH
@@ -132,6 +135,7 @@ Section "RL Career Casters" SecApp
   Call CloseCasters
   File "${SRC}\${EXE}"
   File "${SRC}\README.txt"
+  File "${SRC}\RL Career Casters.ico"
   File "${SRC}\*.bat"
   SetOutPath "$INSTDIR\converter"
   File "${SRC}\converter\replay2stream.py"
@@ -142,7 +146,7 @@ Section "RL Career Casters" SecApp
   WriteRegStr HKCU "${UNKEY}" "DisplayName" "${APP}"
   WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNKEY}" "Publisher" "Alex Pulsipher"
-  WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\${EXE}"
+  WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\RL Career Casters.ico"
   WriteRegStr HKCU "${UNKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNKEY}" "UninstallString" "$\"$INSTDIR\Uninstall.exe$\""
   WriteRegStr HKCU "${UNKEY}" "URLInfoAbout" "https://github.com/adpulsipher/rl-casters-engine"
@@ -151,9 +155,11 @@ Section "RL Career Casters" SecApp
   WriteRegDWORD HKCU "${UNKEY}" "EstimatedSize" ${APPKB}
 
   CreateDirectory "$SMPROGRAMS\${APP}"
-  CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
-  CreateShortcut "$SMPROGRAMS\${APP}\Demo.lnk" "$INSTDIR\Demo.bat" "" "$INSTDIR\${EXE}" 0
-  CreateShortcut "$SMPROGRAMS\${APP}\Demo in French.lnk" "$INSTDIR\Demo in French.bat" "" "$INSTDIR\${EXE}" 0
+  CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${ICO}" 0
+  ; 2.5: the settings window (its console stays minimized behind it)
+  CreateShortcut "$SMPROGRAMS\${APP}\${APP} Settings.lnk" "$INSTDIR\${EXE}" "--settings" "$INSTDIR\${ICO}" 0 SW_SHOWMINIMIZED
+  CreateShortcut "$SMPROGRAMS\${APP}\Demo.lnk" "$INSTDIR\Demo.bat" "" "$INSTDIR\${ICO}" 0
+  CreateShortcut "$SMPROGRAMS\${APP}\Demo in French.lnk" "$INSTDIR\Demo in French.bat" "" "$INSTDIR\${ICO}" 0
   CreateShortcut "$SMPROGRAMS\${APP}\User guide.lnk" "$INSTDIR\README.txt"
   CreateShortcut "$SMPROGRAMS\${APP}\Open the casters folder.lnk" "$INSTDIR"
   CreateShortcut "$SMPROGRAMS\${APP}\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
@@ -161,7 +167,7 @@ SectionEnd
 
 Section "Desktop shortcut" SecDesktop
   SetOutPath "$INSTDIR"
-  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0
+  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${ICO}" 0
 SectionEnd
 
 SectionGroup /e "Voice packs" SecPacks
@@ -176,6 +182,10 @@ SectionGroupEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; ------------------------------------------------------------------ helpers
+Function OpenSettings
+  ExecShell "" "$INSTDIR\${EXE}" "--settings" SW_SHOWMINIMIZED
+FunctionEnd
+
 ; the exe can't be replaced while the casters are running
 Function CloseCasters
   retry:
@@ -358,6 +368,7 @@ Section "Uninstall"
 
   Delete "$INSTDIR\${EXE}"
   Delete "$INSTDIR\README.txt"
+  Delete "$INSTDIR\${ICO}"
   !insertmacro DELETE_BATS
   Delete "$INSTDIR\converter\replay2stream.py"
   RMDir "$INSTDIR\converter"
