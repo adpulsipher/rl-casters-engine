@@ -356,4 +356,4 @@ function showProblem(why, logFile) {
   } catch (e) {}
 }
 
-module.exports = { runSettings, Settings, scanPacks, generalLines, missingFrom, check, saveConfig, newer, repoOf, KEYS };
+module.exports = { runSettings, Settings, showProblem, scanPacks, generalLines, missingFrom, check, saveConfig, newer, repoOf, KEYS };

@@ -69,7 +69,8 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   // 2.5: RL Career Casters Settings, a window instead of editing config.json
   if (settings) {
     try { return await require('./settings').runSettings({ exeDir, dataDir, version, log, headless: argv.includes('--headless') }); }
-    catch (e) { log(`Could not open the settings: ${e.message}`); await waitForEnter(); return 1; }
+    // (no waiting for Enter: the settings window hides this console)
+    catch (e) { log(`Could not open the settings: ${e.message}`); try { require('./settings').showProblem(e.message, path.join(dataDir, 'casters.log')); } catch (e2) {} return 1; }
   }
 
   if (combine) {

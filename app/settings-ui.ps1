@@ -3,12 +3,33 @@
 # see settings.js). It only shows things and asks: nothing here changes a file itself.
 param([string]$Icon = '')
 $ErrorActionPreference = 'Stop'
+# a few Windows calls, declared directly (Add-Type would compile C# every time: a second or two)
+$script:native = $null
+try {
+  $asm = [AppDomain]::CurrentDomain.DefineDynamicAssembly((New-Object System.Reflection.AssemblyName 'CastersNative'), [System.Reflection.Emit.AssemblyBuilderAccess]::Run)
+  $tb = $asm.DefineDynamicModule('CastersNative').DefineType('CastersNative.Win', 'Public, Class')
+  foreach ($f in @(
+      @('SetProcessDPIAware', 'user32.dll', [bool], [Type[]]@()),
+      @('GetConsoleWindow', 'kernel32.dll', [IntPtr], [Type[]]@()),
+      @('ShowWindow', 'user32.dll', [bool], [Type[]]@([IntPtr], [int])),
+      @('GetConsoleProcessList', 'kernel32.dll', [uint32], [Type[]]@([uint32[]], [uint32])))) {
+    $m = $tb.DefinePInvokeMethod($f[0], $f[1], [System.Reflection.MethodAttributes]'Public, Static, PinvokeImpl',
+      [System.Reflection.CallingConventions]::Standard, $f[2], $f[3],
+      [System.Runtime.InteropServices.CallingConvention]::Winapi, [System.Runtime.InteropServices.CharSet]::Auto)
+    $m.SetImplementationFlags([System.Reflection.MethodImplAttributes]::PreserveSig)
+  }
+  $script:native = $tb.CreateType()
+} catch {}
+# the console this shares with the exe (opened by the Settings shortcut) has nothing to show:
+# hide it, unless someone else is using it too (started from a Command Prompt)
+try {
+  $h = $script:native::GetConsoleWindow()
+  $list = New-Object 'uint32[]' 8
+  if ($h -ne [IntPtr]::Zero -and $script:native::GetConsoleProcessList($list, 8) -le 2) { [void]$script:native::ShowWindow($h, 0) }
+} catch {}
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
-try {
-  Add-Type -Namespace Casters -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
-  [void][Casters.Dpi]::SetProcessDPIAware()
-} catch {}
+try { [void]$script:native::SetProcessDPIAware() } catch {}
 [System.Windows.Forms.Application]::EnableVisualStyles()
 try { [System.Windows.Forms.Application]::SetCompatibleTextRenderingDefault($false) } catch {}
 
@@ -22,9 +43,8 @@ $stdout = New-Object System.IO.StreamWriter([Console]::OpenStandardOutput(), $ut
 $stdout.AutoFlush = $true
 function Send($o) { $stdout.WriteLine((ConvertTo-Json $o -Compress -Depth 6)) }
 
-$first = $stdin.ReadLine()
-if (-not $first) { exit 1 }
-$script:S = ConvertFrom-Json $first
+# (what the exe sends first is read once the window is built: the two get ready side by side)
+$script:S = $null
 $script:check = $null
 $script:saved = $false
 
@@ -124,13 +144,13 @@ try {
   $cLive = New-Combo @('Male play-by-play, female analyst', 'Female play-by-play, male analyst')
   $cChat = New-Combo @('Big moments only', 'Quiet', 'Normal (broadcast pace)', 'Chatty')
   $chatValues = @('sparse', 'quiet', 'normal', 'chatty')
-  $vol = New-Slider ([int]$S.config.volume)
+  $vol = New-Slider 0
   $venueItems = @('At LAN events (Worlds, Majors)', 'Every match', 'Off')
   $venueValues = @('lan', 'always', 'off')
   $cCrowd = New-Combo $venueItems
-  $crowdVol = New-Slider ([int]$S.config.crowdVolume)
+  $crowdVol = New-Slider 0
   $cReverb = New-Combo $venueItems
-  $reverbAmt = New-Slider ([int]$S.config.reverbLevel)
+  $reverbAmt = New-Slider 0
   $cUnits = New-Combo @('km/h', 'mph')
   $cDuo = New-Combo @('Both call the game, taking turns', 'One on play-by-play, one on analysis')
   $duoValues = @('both', 'roles')
@@ -205,7 +225,7 @@ try {
   $chCheck.Text = 'Re-record live lines that come out garbled'; $chCheck.AutoSize = $true; $chCheck.Margin = (& $pad 3 9 3 3)
   Add-Row $gM $null $chHub
   Add-Row $gM $null $chCheck
-  $lVer = New-Label "RL Career Casters $($S.version)" $head
+  $lVer = New-Label "RL Career Casters" $head
   $lVer.Margin = (& $pad 3 22 3 3)
   Add-Row $gM $null $lVer
   $lNew = New-Object System.Windows.Forms.LinkLabel
@@ -457,6 +477,13 @@ try {
     } catch { $status.Text = 'Error: ' + $_.Exception.Message }
   })
 
+  $first = $stdin.ReadLine()
+  if (-not $first) { exit 1 }
+  $script:S = ConvertFrom-Json $first
+  $lVer.Text = "RL Career Casters $($S.version)"
+  foreach ($pair in @(@($vol, $S.config.volume), @($crowdVol, $S.config.crowdVolume), @($reverbAmt, $S.config.reverbLevel))) {
+    $pair[0].bar.Value = [Math]::Max(0, [Math]::Min(100, [int]$pair[1]))
+  }
   Load-Config $S.config
   Fill-Packs
   $form.ResumeLayout($false)
