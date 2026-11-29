@@ -224,7 +224,12 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
     : tts.info && tts.info.seats ? { pbp: seatName('pbp') || 'Play-by-play', color: seatName('color') || 'Analyst' }
     : tts.strict ? { pbp: 'Play-by-play', color: 'Analyst     ' }
     : { pbp: cfg.playByPlay === 'male' ? 'Male caster ' : 'Female caster', color: cfg.playByPlay === 'male' ? 'Female caster' : 'Male caster ' };
-  const speaker = new Speaker({ tts, player, log, oneVoice, onLine: (c) => { log(`  ${label[c.role]}: ${c.say || c.text}`); if (capture) capture.note('say', { role: c.role, mood: c.mood, text: c.text, ...(c.say ? { say: c.say } : {}) }); },
+  // 2.5: two voices that can each say any line: both call the game, taking turns (twoCasters)
+  const duo = !oneVoice && cfg.twoCasters !== 'roles' && (tts.seats ? tts.canDoBoth('pbp') && tts.canDoBoth('color') : !tts.strict);
+  if (duo && tts.seats) { label.pbp = seatName('pbp') || 'Caster 1   '; label.color = seatName('color') || 'Caster 2   '; }
+  if (duo) log('Two casters calling the game: they take turns a stretch of play at a time, and the other one jumps in on the big moments.');
+  else if (tts.seats && cfg.twoCasters !== 'roles') log('Two casters: one on play-by-play, one on analysis (a pack with its own analyst only has the lines for its own job).');
+  const speaker = new Speaker({ tts, player, log, oneVoice, onLine: (c) => { log(`  ${label[c.seat || c.role]}: ${c.say || c.text}`); if (capture) capture.note('say', { role: c.role, ...(c.seat ? { seat: c.seat } : {}), mood: c.mood, text: c.text, ...(c.say ? { say: c.say } : {}) }); },
     onLineEnd: (c, how) => { if (capture) capture.note('said', { text: c.text, how }); },
     onDrop: (seg, why) => { if (capture) capture.note('drop', { why, prio: seg.prio, texts: seg.clips.map((c) => c.text) }); } });
   // RL Career Hub: the season around this match (event, stage, series, form, season stats), if it's installed
@@ -237,7 +242,7 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   const crowd = new (require('./crowd').Crowd)({ player, config: cfg, dirs: [path.join(dataDir, 'crowd'), path.join(__dirname, 'crowd')], log });
   if (crowd.on) log(`Crowd: ${crowd.mode === 'always' ? 'every match' : 'at LAN events'} (volume ${Math.round(crowd.volume * 100)}).`);
   else if (cfg.crowd !== 'off' && !player.canCrowd && process.platform === 'win32') log('Crowd: off (it needs the steady audio stream, and this PC is using the basic player).');
-  const commentary = new Commentary({ tts, speaker, config: cfg, log, statePath: play ? null : path.join(dataDir, 'series.json'), hub, crowd });
+  const commentary = new Commentary({ tts, speaker, config: cfg, log, statePath: play ? null : path.join(dataDir, 'series.json'), hub, crowd, duo });
 
   // render the lines that never change, in the background (first run only)
   const generic = tts.strict ? [] : Commentary.genericLines().filter((c) => !(tts.isPack && tts.isPack(c.role)) && !tts.has(c));

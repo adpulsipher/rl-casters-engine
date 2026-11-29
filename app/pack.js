@@ -283,15 +283,21 @@ class SeatVoices {
       players: pbp.strict ? (pbp.info.players || []) : uniq('players'), teams: pbp.strict ? (pbp.info.teams || []) : uniq('teams'),
     };
   }
-  of(c) { return this.seats[c && c.role === 'color' ? 'color' : 'pbp']; }
+  // (2.5: with two casters a line goes to its seat, whatever its job; a pack looks it up as
+  // written, the live voice says it in that seat's voice)
+  of(c) { return this.seats[c && (c.seat || c.role) === 'color' ? 'color' : 'pbp']; }
+  pass(c) { const v = this.of(c); return v.strict || !c || !c.seat ? c : { ...c, role: c.seat }; }
   isPack(role) { return !!this.seats[role === 'color' ? 'color' : 'pbp'].strict; }
   // a line exists: a pack has to have recorded it; the live voices can say anything
   recorded(c) { const v = this.of(c); return v.strict ? v.has(c) : true; }
   find(c) { const v = this.of(c); return v.find ? v.find(c) : null; }
-  has(c) { return this.of(c).has(c); }
-  request(c, p) { return this.of(c).request(c, p); }
-  durationOf(c) { const v = this.of(c); return v.durationOf ? v.durationOf(c) : 0; }
-  prefetch(c, p) { const v = this.of(c); if (v.prefetch) v.prefetch(c, p); }
+  has(c) { return this.of(c).has(this.pass(c)); }
+  request(c, p) { return this.of(c).request(this.pass(c), p); }
+  durationOf(c) { const v = this.of(c); return v.durationOf ? v.durationOf(this.pass(c)) : 0; }
+  prefetch(c, p) { const v = this.of(c); if (v.prefetch) v.prefetch(this.pass(c), p); }
+  // can this seat say any line (two casters both calling the game)? the live voice can, and a
+  // pack recorded in one voice; a pack with a separate analyst only has its own lines
+  canDoBoth(seat) { const v = this.seats[seat]; return !v.strict || !!(v.info && v.info.oneVoice); }
   dropBackground() { for (const v of new Set(Object.values(this.seats))) if (v.dropBackground) v.dropBackground(); }
   get queued() { return [...new Set(Object.values(this.seats))].reduce((a, v) => a + (v.queued || 0), 0); }
   get busy() { return [...new Set(Object.values(this.seats))].some((v) => v.busy); }

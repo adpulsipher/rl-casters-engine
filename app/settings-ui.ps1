@@ -132,12 +132,15 @@ try {
   $cReverb = New-Combo $venueItems
   $reverbAmt = New-Slider ([int]$S.config.reverbLevel)
   $cUnits = New-Combo @('km/h', 'mph')
+  $cDuo = New-Combo @('Both call the game, taking turns', 'One on play-by-play, one on analysis')
+  $duoValues = @('both', 'roles')
   Add-Row $gC 'Language' $cLang
-  Add-Row $gC 'Play-by-play voice' $cPbp
-  Add-Row $gC 'Analyst voice' $cAna
+  Add-Row $gC 'First caster' $cPbp
+  Add-Row $gC 'Second caster' $cAna
   $seatNote = New-Label '' $small
   $seatNote.ForeColor = [System.Drawing.Color]::FromArgb(170, 90, 0); $seatNote.MaximumSize = New-Object System.Drawing.Size(420, 0); $seatNote.Margin = (& $pad 3 0 3 3)
   Add-Row $gC $null $seatNote
+  Add-Row $gC 'Two casters' $cDuo
   Add-Row $gC 'Live voices' $cLive
   Add-Row $gC 'How much they talk' $cChat
   Add-Row $gC 'Volume' $vol.panel
@@ -249,7 +252,7 @@ try {
     $p = New-Object System.Collections.ArrayList; $a = New-Object System.Collections.ArrayList
     if ($packs.Count) { [void]$cPbp.Items.Add("Newest voice pack ($($packs[0].name))") } else { [void]$cPbp.Items.Add('Newest voice pack (none here in this language)') }
     [void]$p.Add('auto')
-    [void]$cAna.Items.Add('Same voice as the play-by-play'); [void]$a.Add('same')
+    [void]$cAna.Items.Add('Same voice as the first caster'); [void]$a.Add('same')
     foreach ($k in $packs) {
       $who = if ($k.caster) { "$($k.name), $($k.caster)" } else { $k.name }
       [void]$cPbp.Items.Add("$who ($(Fmt $k.lines) lines)"); [void]$p.Add($k.name)
@@ -351,6 +354,7 @@ try {
     Fill-Seats ([string]$c.playByPlayPack) ([string]$c.analystPack)
     $cLive.SelectedIndex = $(if ($c.playByPlay -eq 'female') { 1 } else { 0 })
     $i = [array]::IndexOf($chatValues, [string]$c.chatter); $cChat.SelectedIndex = $(if ($i -ge 0) { $i } else { 2 })
+    $i = [array]::IndexOf($duoValues, [string]$c.twoCasters); $cDuo.SelectedIndex = $(if ($i -ge 0) { $i } else { 0 })
     $i = [array]::IndexOf($venueValues, [string]$c.crowd); $cCrowd.SelectedIndex = $(if ($i -ge 0) { $i } else { 0 })
     $i = [array]::IndexOf($venueValues, [string]$c.reverb); $cReverb.SelectedIndex = $(if ($i -ge 0) { $i } else { 0 })
     $cUnits.SelectedIndex = $(if ($c.units -eq 'mph') { 1 } else { 0 })
@@ -384,7 +388,7 @@ try {
     $packs = @($script:S.packs | Where-Object { $_.language -eq (Lang) })
     $newest = $(if ($packs.Count) { [string]$packs[0].name } else { '' })
     $pn = $(if ($p -eq 'auto') { $newest } else { $p }); $an = $(if ($a -eq 'same') { $pn } else { $a })
-    $seatNote.Text = $(if ($pn -and $an -and $pn -ine 'live' -and $pn -ieq $an) { "One caster: both jobs use the same pack. For two casters, pick a different voice pack (or the live voice) for the analyst. Add-ons are part of their pack, the same voice." } else { '' })
+    $seatNote.Text = $(if ($pn -and $an -and $pn -ine 'live' -and $pn -ieq $an) { "One caster: both jobs use the same pack. For two casters, pick a different voice pack (or the live voice) for the second caster. Add-ons are part of their pack, the same voice." } else { '' })
   }
   $cPbp.Add_SelectedIndexChanged({ Seat-Note })
   $cAna.Add_SelectedIndexChanged({ Seat-Note })
@@ -417,6 +421,7 @@ try {
       analystPack    = Get-Value $cAna $script:anaValues
       playByPlay     = $(if ($cLive.SelectedIndex -eq 1) { 'female' } else { 'male' })
       chatter        = $chatValues[[Math]::Max(0, $cChat.SelectedIndex)]
+      twoCasters     = $duoValues[[Math]::Max(0, $cDuo.SelectedIndex)]
       volume         = $vol.bar.Value
       crowd          = $venueValues[[Math]::Max(0, $cCrowd.SelectedIndex)]
       crowdVolume    = $crowdVol.bar.Value

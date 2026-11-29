@@ -15,6 +15,7 @@ const DEFAULTS = {
   playByPlayPack: 'auto',
   analystPack: 'same',
   casters: 'auto',
+  twoCasters: 'both',
   careerHub: 'auto',
   autoEnableStatsApi: true,
   rocketLeagueDir: '',
@@ -40,6 +41,7 @@ const HELP = {
     'units: kph | mph.  rocketLeagueDir: only if the game is not found automatically.',
     'voicePack: auto = use a recorded voice pack (a .zip from the studio notebook next to the exe or in this folder); off = always use live voices.',
     'playByPlayPack / analystPack: which voice pack each caster uses (the easy way: RL Career Casters Settings). playByPlayPack: auto = the newest pack in your language | live | a pack\'s name. analystPack: same = the play-by-play\'s pack does both jobs | live | a pack\'s name (two packs = two casters).',
+    'twoCasters: both | roles. With two voices: both = both casters call the game, taking turns a stretch of play at a time, and the one not calling gives the analysis; a big moment is called over the top by the other one. roles = one on play-by-play, one on analysis.',
     'casters: auto | one | two. one = a single caster doing both jobs (a voice pack recorded in one voice); auto = one when the pack says it was recorded with one voice.',
     'careerHub: auto | off. auto = read your RL Career Hub season (event, stage, series, form, season stats) for the calls; it is only ever read, never changed.',
     'cutIn: deciding = only a game-deciding goal (takes the lead, overtime, or late and back within one) breaks into a line, at a pause between words; saves = saves can too.',
@@ -70,6 +72,7 @@ function loadConfig(dataDir, log) {
   cfg.ttsThreads = Math.max(1, Math.min(16, Number(cfg.ttsThreads) || DEFAULTS.ttsThreads));
   cfg.units = cfg.units === 'mph' ? 'mph' : 'kph';
   cfg.casters = ['one', 'two'].includes(cfg.casters) ? cfg.casters : 'auto';
+  cfg.twoCasters = cfg.twoCasters === 'roles' ? 'roles' : 'both';
   cfg.careerHub = cfg.careerHub === 'off' ? 'off' : 'auto';
   cfg.chatter = ['sparse', 'quiet', 'normal', 'chatty'].includes(cfg.chatter) ? cfg.chatter : 'normal';
   cfg.audio = cfg.audio === 'basic' ? 'basic' : 'auto';

@@ -55,6 +55,10 @@ const PACE = {
 const MICRO = new Set(['pbp_touch', 'pbp_flow', 'clear', 'fifty', 'aerial', 'wall', 'turnover', 'ceiling', 'pass', 'pressure', 'counter', 'dribble']);
 // analysis and stories: a goal or a big save cuts in over them at the next pause between
 // words, so in calm play the analyst can take the time a real one does (2.5)
+// two casters (2.5): the breaks in play where the call changes hands
+const HANDOVER = new Set(['clear', 'save', 'epicsave', 'kickoff', 'goal', 'turnover', 'fifty', 'counter', 'demo', 'replay', 'restart']);
+const other = (s) => (s === 'color' ? 'pbp' : 'color');
+const seatOf = (c) => (c && (c.seat || c.role)) || 'pbp';
 const TALK = new Set(['color', 'filler', 'topic', 'drift', 'celebrate', 'pbp_flow', 'replay']);
 
 // the generic lines that describe a particular situation: only said when it's true
@@ -72,13 +76,14 @@ const FLOW_WHEN = {
 };
 
 class Director {
-  constructor({ model, lib, speaker, config, log, now = () => Date.now(), trace = null, crowd = null }) {
-    Object.assign(this, { model, lib, speaker, config: config || {}, log, now, trace, crowd });
+  constructor({ model, lib, speaker, config, log, now = () => Date.now(), trace = null, crowd = null, duo = false }) {
+    Object.assign(this, { model, lib, speaker, config: config || {}, log, now, trace, crowd, duo: !!duo });
     this.pace = PACE[this.config.chatter] || PACE.normal;
     this.reset();
   }
 
   reset() {
+    this.duoState = null;
     this.queue = [];
     this.topics = [];
     this.at = { name: 0, pbp: 0, color: 0, flow: 0, micro: 0 };
@@ -182,12 +187,38 @@ class Director {
     if (!clips.length) { this.dropped(c, 'no line'); return false; }
     const left = this.finalMs();
     if (left !== null && c.prio < 80 && clips.reduce((a, x) => a + (x.ms || 0), 0) > left - 250) { this.dropped(c, 'clock'); return false; }
+    let over = null;
     if (cutting) {
       const cur = this.speaker.current;
       if (this.trace) this.trace('cut', { by: c.kind, prio: c.prio, cut: cur && cur.utt.kind });
+      // two casters: the one not talking calls it over the top, and has the call from here
+      if (this.duo && cur) over = other(seatOf((cur.clip || (cur.utt.clips || [])[0])));
     }
-    this.say(c.kind, c.prio, clips, { protect: c.protect, latency: this.now() - c.at, cutWithin: cutting ? 450 : 0 });
+    this.say(c.kind, c.prio, clips, { protect: c.protect, latency: this.now() - c.at, cutWithin: cutting ? 450 : 0, over });
     return true;
+  }
+
+  // 2.5, two casters both calling the game: one has the mic for a stretch (2-4 lines, the call
+  // and the talk around it) and hands over at a break in play, and the other picks up. Inside
+  // one call, a reaction after it ("First goal goes the way of...") is the other caster's.
+  // Each line is given its seat here (the line's own job only says who'd say it with a
+  // play-by-play and an analyst).
+  seat(kind, clips, over) {
+    const now = this.now();
+    const d = this.duoState || (this.duoState = { on: Math.random() < 0.5 ? 'pbp' : 'color', n: 0, len: 2 + Math.floor(Math.random() * 3), last: 0 });
+    if (over) { d.on = over; d.n = 0; d.len = 2 + Math.floor(Math.random() * 3); }
+    else if (d.n >= d.len && (HANDOVER.has(kind) || now - d.last > 2500 || d.n >= d.len + 2)) {
+      d.on = other(d.on); d.n = 0; d.len = 2 + Math.floor(Math.random() * 3);
+    }
+    const lead = clips[0] && clips[0].role;
+    const out = clips.map((c, i) => {
+      let s = i > 0 && c.role === 'color' && lead !== 'color' ? other(d.on) : d.on;
+      // a pack that hasn't recorded this line for that seat: the other caster has it
+      if (this.lib.tts && this.lib.tts.recorded && !this.lib.tts.recorded({ ...c, seat: s }) && this.lib.tts.recorded({ ...c, seat: other(s) })) s = other(s);
+      return { ...c, seat: s };
+    });
+    d.n += out.filter((c) => c.seat === d.on).length; d.last = now;
+    return out;
   }
 
   dropped(c, why) {
@@ -199,12 +230,13 @@ class Director {
     }
   }
 
-  say(kind, prio, clips, { protect = false, latency = 0, cutWithin = 0 } = {}) {
+  say(kind, prio, clips, { protect = false, latency = 0, cutWithin = 0, over = null } = {}) {
+    if (this.duo) clips = this.seat(kind, clips, over);
     const started = this.now();
     this.kindAt.set(kind, started);
     if (MICRO.has(kind)) this.at.micro = started;
     const utt = {
-      kind, prio, protect, clips, cutWithin,
+      kind, prio, protect, clips, cutWithin, over: !!over,
       onClip: (clip) => {
         this.lib.said(clip);
         if (this.trace) this.trace('say', { kind, prio, clip, latency });

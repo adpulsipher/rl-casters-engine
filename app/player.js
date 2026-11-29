@@ -35,6 +35,9 @@ namespace Casters {
 
     static readonly object lk = new object();
     static short[] clip; static int pos; static float vol = 1f; static int fadeLeft, fadeLen;
+    // 2.5: a line being talked over: it carries on under the other caster, quieter, and trails off
+    static short[] tail; static int tailPos, tailLen, tailLeft; static float tailVol;
+    const float TAIL_GAIN = 0.6f;
     // 2.5: the crowd, a second sound under the casters (its own level; it dips while they talk)
     static short[] bed; static int bedPos; static float bedGain, duck = 1f; static int bedFadeLeft, bedFadeLen;
     // 2.5: reverb on the casters at a LAN: their mics go through the arena's PA and ring round
@@ -140,7 +143,17 @@ namespace Casters {
       short[] x = Load(file);
       lock (lk) { clip = x.Length > 0 ? x : null; pos = 0; fadeLen = 0; }
     }
-    public static void Stop() { lock (lk) { clip = null; fadeLen = 0; } }
+    public static void Stop() { lock (lk) { clip = null; fadeLen = 0; tail = null; } }
+    // the other caster talks over this one: what's playing trails off over ms under the new line
+    public static void PlayOver(string file, int ms) {
+      short[] x = Load(file);
+      lock (lk) {
+        if (clip != null && pos < clip.Length && fadeLen == 0) {
+          tail = clip; tailPos = pos; tailVol = vol; tailLen = tailLeft = Math.Max(1, ms * RATE / 1000);
+        }
+        clip = x.Length > 0 ? x : null; pos = 0; fadeLen = 0;
+      }
+    }
     public static void Fade(int ms) {
       lock (lk) { if (clip != null && fadeLen == 0) { fadeLen = fadeLeft = Math.Max(1, ms * RATE / 1000); } }
     }
@@ -232,6 +245,11 @@ namespace Casters {
               s = (int)v;
               if (++pos >= clip.Length) clip = null;
             }
+          }
+          if (tail != null) {
+            float tv = tail[tailPos] * tailVol * TAIL_GAIN * tailLeft / tailLen;
+            v += tv; s += (int)tv;
+            if (++tailPos >= tail.Length || --tailLeft <= 0) tail = null;
           }
           // the reverb: runs on between lines too, so a line rings out in the room
           if (reverb > 0f) {
@@ -346,6 +364,11 @@ while ($true) {
       if ($stream) { [Casters.Audio]::SetReverb($f, [float]([int]$a[0] / 1000.0)) }
     } elseif ($line.StartsWith('BEDFADE ')) {
       if ($stream) { [Casters.Audio]::BedFade([int]$line.Substring(8)) }
+    } elseif ($line.StartsWith('OVER ')) {
+      # OVER <ms> <base64 path>: the other caster talks over this one (what's playing trails off)
+      $a = $line.Substring(5).Split(' ')
+      $f = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a[1]))
+      if ($stream) { [Casters.Audio]::PlayOver($f, [int]$a[0]) } else { $p.SoundLocation = $f; $p.Load(); $p.Play() }
     } elseif ($line.StartsWith('PLAY ')) {
       $f = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line.Substring(5)))
       if ($stream) { [Casters.Audio]::Play($f) } else { $p.SoundLocation = $f; $p.Load(); $p.Play() }
@@ -393,6 +416,7 @@ class WindowsPlayer {
   }
   fade(ms, pct) { this.send(`FADE ${Math.round(ms)} ${this.level(pct)}`); }
   play(file) { this.send('PLAY ' + Buffer.from(file, 'utf8').toString('base64')); }
+  over(file, ms) { this.send(`OVER ${Math.round(ms)} ` + Buffer.from(file, 'utf8').toString('base64')); }
   stop() { this.send('STOP'); }
   // the crowd (2.5): only the steady stream can play it under the casters
   get canBed() { return this.mode === 'stream'; }
@@ -417,6 +441,8 @@ class NullPlayer { async start() { return true; } play() {} stop() {} setVolume(
 // reverb is at 100%: the room's answer then carries about as much as the voice itself
 const ROOM_IR = path.join(__dirname, 'room', 'arena.wav');
 const REVERB_GAIN = 0.75;
+// a line talked over carries on this loud under the other caster, then trails off (2.5)
+const TAIL_GAIN = 0.6;
 
 function readMonoWav(file) {
   try {
@@ -525,11 +551,25 @@ class Player {
     const token = (this.pending = {});
     return new Promise((r) => setTimeout(r, wait)).then(() => (this.pending === token ? this.begin(clip) : false));
   }
-  begin(clip) {
+  // 2.5: the other caster talks over the line that's playing: it trails off under this one over
+  // ms (on the steady stream; anywhere else it's simply stopped)
+  playOver(clip, ms = 600) {
+    const c = this.current;
+    if (!c || !this.dev.canBed || !this.dev.over) return this.play(clip);
+    this.pending = null; this.current = null;
+    clearTimeout(c.timer);
+    const played = Date.now() - this.t0 - c.rec.at;
+    if (played + ms < c.rec.ms) { c.rec.ms = played + ms; c.rec.fade = ms; c.rec.tail = TAIL_GAIN; }
+    c.resolve(false);
+    return this.begin(clip, ms);
+  }
+  begin(clip, overMs = 0) {
     this.pending = null;
     const gain = clip.gain || 1;
+    // (talking over: the new line starts first, so the one trailing off keeps its own volume)
+    if (overMs) this.dev.over(clip.file, overMs);
     if (gain !== this.lastGain) { this.dev.setVolume(this.volume * gain); this.lastGain = gain; }
-    this.dev.play(clip.file);
+    if (!overMs) this.dev.play(clip.file);
     const rec = { file: clip.file, at: Date.now() - this.t0, ms: clip.ms, gain };
     this.clips.push(rec);
     return new Promise((resolve) => {
@@ -579,7 +619,7 @@ class Player {
       const g = c.gain || 1;
       const fadeN = c.fade ? Math.round((c.fade / 1000) * sr) : 0;
       for (let i = 0; i < n && off + i < mix.length; i++) {
-        const f = fadeN && i > n - fadeN ? (n - i) / fadeN : 1;
+        const f = fadeN && i > n - fadeN ? ((n - i) / fadeN) * (c.tail || 1) : 1;
         mix[off + i] += (buf.readInt16LE(44 + i * 2) / 32768) * g * f;
       }
     }

@@ -682,6 +682,31 @@ test('the live voice: in play, lines it has already made go first; quick calls i
   assert.ok(quick.pick(['pbp_clear_g']));
 });
 
+test('two casters: chunks of lines each, handed over at breaks; a cut-in is the other caster over the top (2.5)', () => {
+  const { Director } = require('../app/engine/director');
+  let now = 0;
+  const d = new Director({ model: { m: { players: new Map(), teams: [] } }, lib: { tts: {} }, speaker: {}, config: {}, log: () => {}, now: () => now, duo: true });
+  const L = (role, text) => ({ role, mood: 'lively', text, ms: 1500 });
+  const seats = [];
+  for (let i = 0; i < 40; i++) {
+    now += 2000;
+    const out = d.seat(i % 5 === 4 ? 'clear' : 'pbp_flow', [L(i % 3 ? 'pbp' : 'color', 'line ' + i)], null);
+    seats.push(out[0].seat);
+  }
+  // runs of two or more, both casters get the mic, and no run goes on and on
+  const runs = []; let r = 1;
+  for (let i = 1; i < seats.length; i++) { if (seats[i] === seats[i - 1]) r++; else { runs.push(r); r = 1; } }
+  assert.ok(runs.length >= 6, `handed over ${runs.length} times`);
+  assert.ok(runs.slice(0, -1).every((n) => n >= 2 && n <= 6), runs.join(','));
+  // a reaction inside one call is the other caster's
+  const call = d.seat('goal', [L('pbp', 'Goal!'), L('color', 'What a start!')], null);
+  assert.notStrictEqual(call[0].seat, call[1].seat);
+  // talking over: the interrupter has the first line and keeps the mic
+  const over = d.seat('goal', [L('pbp', 'It is in!'), L('color', 'Brilliant.')], 'color');
+  assert.strictEqual(over[0].seat, 'color');
+  assert.strictEqual(d.seat('pbp_flow', [L('pbp', 'Back to it.')], null)[0].seat, 'color');
+});
+
 // ---------------------------------------------------------------- French (2.4)
 test('the French lines match the English bank line for line, and every one fills in', () => {
   try {

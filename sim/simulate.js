@@ -124,6 +124,8 @@ class SimPlayer {
   stop() { if (!this.cur) return; const c = this.cur; this.cur = null; clearTimeout(c.timer); c.rec.end = Math.min(c.rec.end, NOW); c.resolve(false); }
   fadeOut(ms) { if (!this.cur) return; const c = this.cur; this.cur = null; clearTimeout(c.timer); c.rec.end = Math.min(c.rec.end, NOW + ms); this.fadeUntil = NOW + ms + 30; c.resolve(false); }
   get playing() { return !!this.cur; }
+  // two casters talking over (2.5): the line playing trails off for ms under the new one
+  playOver(clip, ms) { if (this.cur) { const c = this.cur; this.cur = null; clearTimeout(c.timer); c.rec.end = Math.min(c.rec.end, NOW + ms); c.rec.over = true; c.resolve(false); } this.fadeUntil = 0; return this.play(clip); }
   close() {}
 }
 
@@ -170,9 +172,9 @@ async function main() {
     const { Speaker } = require(path.join(APP, 'speaker.js'));
     const { Commentary } = require(path.join(APP, 'commentary.js'));
     speaker = new Speaker({ tts: TTS, player, log, oneVoice: true,
-      onLine: (c) => timeline.push({ start: NOW + LAT, end: null, text: c.text, role: c.role, mood: c.mood, cat: c.cat, kind: lastSayKind }),
-      onLineEnd: (c, how) => { const tl = timeline[timeline.length - 1]; if (tl && tl.text === c.text && tl.end === null) { tl.end = NOW + (how === 'cut' ? 140 : 0); tl.how = how; } } });
-    commentary = new Commentary({ tts: TTS, speaker, config, log, statePath: null, hub, trace: (k, x) => { if (k === 'say') lastSayKind = x.kind; trace.push({ t: NOW - T0, k, ...x, clip: x.clip ? { text: x.clip.text, cat: x.clip.cat } : undefined }); } });
+      onLine: (c) => timeline.push({ start: NOW + LAT, end: null, text: c.text, role: c.role, seat: c.seat, mood: c.mood, cat: c.cat, kind: lastSayKind }),
+      onLineEnd: (c, how) => { const tl = [...timeline].reverse().find((x) => x.text === c.text && x.end === null); if (tl) { tl.end = NOW + (how === 'cut' ? 140 : 0); tl.how = how; } } });
+    commentary = new Commentary({ tts: TTS, speaker, config, log, statePath: null, hub, duo: process.argv.includes('--duo'), trace: (k, x) => { if (k === 'say') lastSayKind = x.kind; trace.push({ t: NOW - T0, k, ...x, clip: x.clip ? { text: x.clip.text, cat: x.clip.cat } : undefined }); } });
   }
   // capture each line's real end time from the player
   const origPlay = player.play.bind(player);
@@ -195,7 +197,7 @@ async function main() {
       || (r.e === 'StatfeedEvent' && ['Save', 'EpicSave', 'Shot', 'Demolish'].includes(r.d.EventName)));
     const lines = [];
     for (const r of ev) lines.push([r.t, `      -- ${r.e === 'StatfeedEvent' ? r.d.EventName + ' ' + R(r.d.MainTarget.Name) : r.e === 'GoalScored' ? 'GOAL ' + R(r.d.Scorer.Name) : r.e}`]);
-    for (const tl of timeline) lines.push([tl.start, `${tl.how === 'cut' ? 'x' : ' '} ${(tl.cat || '').padEnd(16)} ${tl.text}`]);
+    for (const tl of timeline) lines.push([tl.start, `${tl.how === 'cut' ? 'x' : ' '} ${tl.seat ? (tl.seat === 'pbp' ? 'A ' : 'B ') : ''}${(tl.cat || '').padEnd(16)} ${tl.text}`]);
     lines.sort((a, b) => a[0] - b[0]);
     fs.writeFileSync(opt('--transcript'), lines.map(([t, s]) => `${(t / 1000).toFixed(1).padStart(6)} ${s}`).join('\n') + '\n');
   }

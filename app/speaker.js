@@ -10,6 +10,10 @@ const fs = require('fs');
 // the big moments a touch louder (0 dB, -1 dB, -2 dB)
 const MOOD_GAIN = { hype: 1, lively: 0.89, calm: 0.79 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// which caster says a line (2.5: with two casters it's the seat, whatever the line's job)
+const seatOf = (c) => (c && (c.seat || c.role)) || 'pbp';
+// how long a line that's talked over trails off under the other caster
+const OVER_MS = 600;
 
 // where the pauses between words are in a rendered line: ms from the start of each pause
 // of 60 ms or more (a little way into it, so a stop lands in the quiet)
@@ -57,13 +61,24 @@ class Speaker {
   }
 
   get busy() { return !!this.active; }
+  // a line for the voice that says it: with two casters, the live voice of the caster's seat
+  // (a voice pack looks lines up as they were written: SeatVoices sorts that out)
+  forVoice(c) { return !c.seat || this.tts.seats || this.tts.strict ? c : { ...c, role: c.seat }; }
   get current() { return this.active; }
 
   // utt: { clips: [{ role, mood, text, ms }], prio, kind, protect, onClip(clip), onDone(how) }
   // resolves when it has finished or been cut
   async speak(utt) {
     if (!utt || !utt.clips || !utt.clips.length) return 'empty';
-    if (this.active) await this.interrupt(utt.cutWithin || 0);
+    // 2.5, two casters: the other one talks over this one, and the line playing trails off
+    // under them (the player keeps it going); otherwise it stops at the next pause between words
+    let over = false;
+    if (this.active && utt.over && this.player.playOver) {
+      const a = this.active;
+      a.cancelled = true; a.utt.trim = true;
+      this.active = null; this.token++;
+      over = true;
+    } else if (this.active) await this.interrupt(utt.cutWithin || 0);
     const token = ++this.token;
     const me = { utt, clip: null, clipAt: 0, clipEnd: 0, cancelled: false };
     this.active = me;
@@ -74,18 +89,19 @@ class Speaker {
         const clip = utt.clips[i];
         if (i > 0 && utt.trim) break; // asked to stop after the current line
         // the audio is normally ready (packs are local, live lines are made ahead); never wait long for it
-        const res = await Promise.race([this.tts.request(clip, 0).catch(() => null), sleep(i === 0 ? (this.tts.strict ? 600 : utt.kind === 'goal' ? 3000 : 1200) : 1500).then(() => null)]);
+        const res = await Promise.race([this.tts.request(this.forVoice(clip), 0).catch(() => null), sleep(i === 0 ? (this.tts.strict ? 600 : utt.kind === 'goal' ? 3000 : 1200) : 1500).then(() => null)]);
         if (me.cancelled || token !== this.token) { how = 'cut'; break; }
         if (!res) { this.log(`(skipped a line that wasn't ready: "${clip.text}")`); if (i === 0) { how = 'missing'; break; } continue; }
         if (prev) {
           // a breath between lines: the same caster carries on quickly; the other one takes a beat
-          await sleep(prev.role === clip.role ? 140 : this.oneVoice ? 200 : 340);
+          await sleep(seatOf(prev) === seatOf(clip) ? 140 : this.oneVoice ? 200 : 340);
           if (me.cancelled || token !== this.token) { how = 'cut'; break; }
         }
         me.clip = clip; me.res = res; me.clipAt = Date.now(); me.clipEnd = me.clipAt + (res.ms || clip.ms || 0);
         if (utt.onClip) utt.onClip(clip, i);
         if (this.onLine) this.onLine(clip);
-        const played = await this.player.play({ ...res, gain: MOOD_GAIN[clip.mood] || 1 });
+        const play = { ...res, gain: MOOD_GAIN[clip.mood] || 1 };
+        const played = await (i === 0 && over && this.player.playing ? this.player.playOver(play, OVER_MS) : this.player.play(play));
         this.lastSpokeAt = Date.now();
         if (this.onLineEnd) this.onLineEnd(clip, played === false ? 'cut' : 'done');
         if (me.cancelled || token !== this.token || played === false) { how = 'cut'; break; }

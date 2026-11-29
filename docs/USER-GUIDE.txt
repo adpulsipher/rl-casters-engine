@@ -83,9 +83,15 @@ two voice packs, a settings window, and the crowd.
   missing lines the newest casters can say, newer releases of your packs, and
   public packs you don't have yet (with a Download button). More: RL Career
   Hub on or off, and your version.
-- Two casters: pick a different voice pack for the analyst and you have a
-  two-person booth. Each caster only says the lines their own pack recorded.
-  A pack can also share the booth with a live voice.
+- Two casters: pick a different voice pack for the second caster and you
+  have a two-person booth. Both call the game: one has the mic for a stretch
+  of play, a few lines, then hands over at a break (a clear, a save, a
+  kickoff) and the other picks up. When something big happens while one is
+  talking, the other calls it over the top, and the first trails off under
+  them, the way real casters do. Each caster only says the lines their own
+  pack recorded. A pack can also share the booth with a live voice, and the
+  live voices on their own are two casters too. To have one on play-by-play
+  and one on analysis instead, set "Two casters" in the settings.
 - Voice packs say which language they're recorded in. The casters only use
   packs in their language (packs from before 2.5 are English).
 - LAN events sound like LAN events. At RL Career Hub's Worlds and Majors
@@ -400,9 +406,12 @@ language          "en"       "fr" = live commentary in French (French
                              voice packs recorded in that language are used)
 playByPlayPack    "auto"     the play-by-play's voice: "auto" = the newest
                              pack in your language, "live", or a pack's name
-analystPack       "same"     the analyst's voice: "same" = the play-by-play's
-                             pack does both jobs, "live", or a pack's name
+analystPack       "same"     the second caster's voice: "same" = the first
+                             one's pack (one caster), "live", or a pack's name
                              (two packs = two casters)
+twoCasters        "both"     with two voices: "both" = both call the game,
+                             taking turns; "roles" = one on play-by-play, one
+                             on analysis
 crowd             "lan"      the crowd roars on goals: "lan" = at LAN events
                              (Worlds, Majors, an event in a city), "always",
                              or "off"

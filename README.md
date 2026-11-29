@@ -40,7 +40,11 @@ every release are only for changing the code.
   series score, form, the table and season stats.
 - **Two casters, two packs** (2.5). `playByPlayPack` and `analystPack` give each seat its own voice
   (a pack, or the live voices); each caster only says what their own pack recorded (`SeatVoices`
-  in `app/pack.js`). Packs carry the language they're recorded in.
+  in `app/pack.js`). Packs carry the language they're recorded in. With two voices that can each say
+  any line (a one-voice pack or the live voices), both call the game (`twoCasters: "both"`): the
+  director gives each line a seat, a 2-4 line stretch at a time, handed over at breaks in play
+  (`Director.seat`), and a cut-in becomes the other caster talking over the first, whose line trails
+  off under them (`OVER` in `app/player.js`, `Speaker.speak`).
 - **LAN events** (2.5). At RL Career Hub's Worlds and Majors (or an event in a city) a second layer
   on the audio stream roars on goals, scaled by what the goal means, and dips under the casters
   (`app/crowd.js`, sounds in `app/crowd`: not in git, they ship in the exe; `tools/make_crowd.py` cuts
