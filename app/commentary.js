@@ -67,6 +67,7 @@ class Commentary {
   tick() {
     try {
       if (!this.match.introDone && this.match.createdAt && this.introReady()) this.intro();
+      else if (this.match.introDone && !this.hubCtx && this.hub) this.lateHub();
       for (const mo of this.model.tick()) this.moment(mo);
       this.director.tick();
     } catch (e) { this.log(`Commentary error: ${e.stack || e.message}`); }
@@ -251,6 +252,31 @@ class Commentary {
     if ([0, 1].some((n) => W.cleanTeamName(m.teams[n], n) !== (n === 1 ? 'Orange' : 'Blue'))) return true;
     if (M.hubTried === undefined) M.hubTried = !!this.hubContext(true);
     return M.hubTried || now - M.playersAt >= 3000;
+  }
+
+  // 2.5: the intro went before the players were in (it can't wait past the first countdown),
+  // so RL Career Hub couldn't tell which fixture this is. Ask again once they are: the
+  // standings, form, stage and series score are what the casters talk about in the lulls.
+  lateHub() {
+    const now = Date.now();
+    if (this.match.joinedLate || now - (this.match.hubAskedAt || 0) < 2000 || (this.match.hubAsks || 0) >= 30) return;
+    this.match.hubAskedAt = now; this.match.hubAsks = (this.match.hubAsks || 0) + 1;
+    const players = [...this.model.m.players.values()];
+    if (![0, 1].every((n) => players.some((p) => p.team === n))) return;
+    const H = this.hubContext();
+    if (!H) return;
+    this.hubCtx = H;
+    this.director.ctx.hub = H;
+    const S = this.series;
+    if (S && H.game && (!H.seriesId || !S.hubId || S.hubId === H.seriesId)) {
+      S.hubId = H.seriesId || S.hubId;
+      const map = this.match.map;
+      if (H.game > S.game) S.game = H.game;
+      if (map && H.wins && H.wins[0] + H.wins[1] > S.wins[0] + S.wins[1]) { S.wins[map[0]] = H.wins[0]; S.wins[map[1]] = H.wins[1]; }
+      this.match.game = S.game;
+      this.director.ctx.series = this.seriesCtx();
+      this.saveState();
+    }
   }
 
   intro() {

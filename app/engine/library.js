@@ -6,9 +6,9 @@
 //   another name in it. So in a best of seven a sentence can come up three times at most.
 //   If a call would otherwise have no line, one from the last two games is used again
 //   (never one from this game).
-//   Short calls ("Shot!", "Aerial!", "{name} takes it.") are the exception: like a real
-//   caster's, they come up as often as the play does (2.1.2: not just twice), only not the
-//   same one again within 30 seconds.
+//   Short calls ("Shot!", "Aerial!", "{name} takes it.") can come back in the same match,
+//   but not within 30 seconds, and (2.5) never a third time: no line is said three times
+//   in a match. There are far fewer quick calls now, so the bank lasts.
 //   When it's that or dead air (pick's allowRepeat), a sentence can come up a second time,
 //   never a third. A pack without the 2.0 lines is too small for any of this: there the
 //   1.x rule stays (any line twice, never three times).
@@ -21,7 +21,7 @@ const C = require('./catalog');
 const MAX_PER_MATCH = 1; // a sentence
 const WINDOW = 3; // games a sentence isn't said twice in (this one and the two before)
 const MAX_SHORT = 2; // any other line, when it's that or dead air
-const MAX_SHORT_CALL = 5; // a match
+const MAX_SHORT_CALL = 2; // a match (2.5: was 5; no line is said three times in a match)
 const SHORT_GAP = 30000; // a short call (three words or fewer, not counting the name) isn't said again sooner
 const words = (t) => String(t).replace(/\{\w+\}/g, ' ').split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length;
 const isShort = (c) => words(c.tpl || c.text) <= 3;

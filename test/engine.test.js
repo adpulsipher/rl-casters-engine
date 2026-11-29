@@ -225,7 +225,7 @@ test('a game-deciding goal (one that takes the lead) cuts in at once', async () 
   assert.ok(NOW - call.at < 400);
   c.close();
 });
-test('a goal that decides nothing waits for the line being said to finish', async () => {
+test('a goal cuts in over analysis at the next pause between words, even one that decides nothing (2.5)', async () => {
   const { c, said, speaker } = await engine();
   c.handle('UpdateState', state([3, 0], 200)); await advance(1600); c.handle('UpdateState', state([3, 0], 199)); // 3-0 up
   await advance(2000);
@@ -238,12 +238,14 @@ test('a goal that decides nothing waits for the line being said to finish', asyn
   assert.ok(speaker.current, 'a line is being said');
   const ends = speaker.current.clipEnd;
   const before = said.length;
+  const scoredAt = NOW;
   c.handle('GoalScored', { Scorer: P('A1', 0), ImpactLocation: { Y: 5200 } });
   c.handle('UpdateState', state([4, 0], 199));
   await advance(4000);
   const call = said.slice(before).find((x) => /^goal/.test(x.cat));
   assert.ok(call, 'goal called');
-  assert.ok(call.at >= ends, `not before the line ended (${call.at - ends} ms; score was ${c.model.m.score}, decisive ${c.director.goalCtx && c.director.goalCtx.decisive})`);
+  assert.ok(ends - scoredAt < 800 || call.at < ends, `cut in before the analysis ended (${call.at - ends} ms)`);
+  assert.ok(call.at - scoredAt < 1200, `called within a pause of the goal (${call.at - scoredAt} ms)`);
   assert.ok(!/^goal$|^goal_generic$/.test(call.cat), `4-0 isn't celebrated like a big goal (${call.cat})`);
   c.close();
 });
@@ -496,6 +498,51 @@ test('a line re-recorded in a newer add-on (a name fixed) wins over the old take
   assert.strictEqual((await set.request({ role: 'pbp', text: 'What a save from Rw9!' })).file, 'fix');
   assert.strictEqual((await set.request({ role: 'pbp', text: 'Saved!' })).file, 'main');
   assert.strictEqual(set.info.name, 'My casters + 1 add-on');
+});
+
+// ---------------------------------------------------------------- 2.5: commentary, not just calls
+test('no line is said three times in a match, short calls included', () => {
+  const { Library } = require(path.join(APP, 'engine/library'));
+  const L = new Library({ tts: voice(), now: () => NOW });
+  L.newMatch();
+  const seen = new Map();
+  for (let i = 0; i < 400; i++) {
+    const c = L.pick(['shot_g'], {}, { allowRepeat: true });
+    if (!c) break;
+    L.said(c); seen.set(c.text, (seen.get(c.text) || 0) + 1);
+    NOW += 31000;
+  }
+  for (const [t, n] of seen) assert.ok(n <= 2, `"${t}" said ${n} times`);
+});
+test('quick calls of the play share one budget: not two inside a few seconds', async () => {
+  const { c, said } = await engine();
+  await advance(8000);
+  const before = said.length;
+  for (let i = 0; i < 12; i++) {
+    const [n, t] = players[i % 6];
+    c.handle('BallHit', hit(n, t, ((i * 977) % 6000) - 3000, -3000 + (i % 3) * 3000));
+    c.handle('UpdateState', state([0, 0], 280 - i)); await advance(500);
+  }
+  await advance(2000);
+  const quick = said.slice(before).filter((x) => /^(pbp_touch|pbp_clear|pbp_clear_g|pbp_fifty_g|pbp_aerial_g|aerial|pbp_wall|pbp_wall_g|pbp_defend_g|pbp_turnover_g|pbp_flow_g|pbp_pass|pbp_pass_g)$/.test(x.cat));
+  for (let i = 1; i < quick.length; i++) assert.ok(quick[i].at - quick[i - 1].at >= 3000, `two quick calls ${quick[i].at - quick[i - 1].at} ms apart`);
+  c.close();
+});
+test('RL Career Hub is asked again when the players come in after the intro', async () => {
+  const player = new FakePlayer();
+  const speaker = new Speaker({ tts: voice(), player, log: () => {}, oneVoice: true });
+  let asked = 0;
+  const hub = { contextFor: ({ players: ps }) => { asked++; return ps.length ? { teamNames: ['Alpha', 'Bravo'], describe: 'Alpha vs Bravo', game: 1, wins: [0, 0], bestOf: 5, kind: 'regional', stage: 'semi', place: [1, 4], placeIfWin: [0, 4], form: [] } : null; } };
+  const c = new Commentary({ tts: voice(), speaker, config: { chatter: 'normal', pronunciations: {} }, log: () => {}, statePath: null, hub });
+  // the countdown starts the intro before anyone is in the match
+  c.handle('MatchCreated'); c.handle('UpdateState', { Game: { Teams: [{ Name: 'Blue', Score: 0 }, { Name: 'Orange', Score: 0 }], TimeSeconds: 300, bOvertime: false, bReplay: false, bHasWinner: false }, Players: [] });
+  c.handle('MatchInitialized'); c.handle('CountdownBegin');
+  await advance(1000);
+  assert.ok(!c.director.ctx.hub, 'no players yet: nothing from the Hub');
+  c.handle('UpdateState', state()); await advance(3000);
+  assert.ok(c.director.ctx.hub && c.director.ctx.hub.place, 'asked again once the players were in');
+  assert.strictEqual(c.teamName(0), 'Alpha');
+  c.close();
 });
 
 // ---------------------------------------------------------------- French (2.4)

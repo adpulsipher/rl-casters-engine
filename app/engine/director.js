@@ -43,12 +43,19 @@ const MT = {
 };
 
 // how much talking: 'normal' is broadcast pace (the caster talks most of the time)
+// micro: the least time between two quick calls of the play ("Sent long.", "Early jump!"):
+// 2.5 calls the play in fewer, bigger strokes and gives the air to the analysis
 const PACE = {
-  normal: { gap: [250, 650], colorEvery: 6500, ratio: 0.65, minPrio: 0, flow: 1 },
-  chatty: { gap: [150, 450], colorEvery: 5000, ratio: 0.75, minPrio: 0, flow: 1.2 },
-  quiet: { gap: [900, 2000], colorEvery: 15000, ratio: 0.4, minPrio: 31, flow: 0.5 },
-  sparse: { gap: [2500, 5000], colorEvery: 40000, ratio: 0.2, minPrio: 45, flow: 0.15 },
+  normal: { gap: [250, 650], colorEvery: 5200, ratio: 0.65, minPrio: 0, flow: 1, micro: 4200 },
+  chatty: { gap: [150, 450], colorEvery: 4200, ratio: 0.75, minPrio: 0, flow: 1.2, micro: 3200 },
+  quiet: { gap: [900, 2000], colorEvery: 15000, ratio: 0.4, minPrio: 31, flow: 0.5, micro: 8000 },
+  sparse: { gap: [2500, 5000], colorEvery: 40000, ratio: 0.2, minPrio: 45, flow: 0.15, micro: 16000 },
 };
+// the quick calls of the play: they share one budget (2.5)
+const MICRO = new Set(['pbp_touch', 'pbp_flow', 'clear', 'fifty', 'aerial', 'wall', 'turnover', 'ceiling', 'pass', 'pressure', 'counter', 'dribble']);
+// analysis and stories: a goal or a big save cuts in over them at the next pause between
+// words, so in calm play the analyst can take the time a real one does (2.5)
+const TALK = new Set(['color', 'filler', 'topic', 'drift', 'celebrate', 'pbp_flow', 'replay']);
 
 // the generic lines that describe a particular situation: only said when it's true
 const FLOW_WHEN = {
@@ -74,7 +81,7 @@ class Director {
   reset() {
     this.queue = [];
     this.topics = [];
-    this.at = { name: 0, pbp: 0, color: 0, flow: 0 };
+    this.at = { name: 0, pbp: 0, color: 0, flow: 0, micro: 0 };
     this.kindAt = new Map();
     this.nextGap = this.gap();
     this.goalCtx = null;
@@ -91,6 +98,8 @@ class Director {
   }
 
   gap() { return between(this.pace.gap[0], this.pace.gap[1]); }
+  // the least time between two quick calls: shorter in a close game, longer once it's decided
+  microGap() { return this.pace.micro * (this.model.isClose() ? 0.85 : 1.25) * (this.routState() ? 1.6 : 1); }
   name(n) { return n ? W.speakName(n, this.config.pronunciations) : null; }
   teamName(t) { return this.ctx.teamName ? this.ctx.teamName(t) : this.model.m.teams[t] || (t === 1 ? 'Orange' : 'Blue'); }
   since(kind) { const t = this.kindAt.get(kind); return t ? this.now() - t : Infinity; }
@@ -105,6 +114,7 @@ class Director {
   call(kind, prio, make, { within = 1500, decisive = false, cutsLeadIn = false, protect = false, key = kind, gap = 0 } = {}) {
     if (prio < this.pace.minPrio && prio < 50) return;
     const now = this.now();
+    if (MICRO.has(kind) && now - this.at.micro < this.microGap()) return;
     this.queue = this.queue.filter((c) => c.key !== key);
     this.queue.push({ kind, prio, make, at: now, deadline: now + within, decisive, cutsLeadIn, protect, key, gap });
     this.pump();
@@ -131,7 +141,8 @@ class Director {
         const goalCall = u.kind === 'goal' || u.kind === 'end'; // never stopped early
         // (a drift - "Be honest, did you see this coming?" - is said whole, or the question hangs)
         if (!goalCall && u.kind !== 'drift' && c.prio >= u.prio + 10) u.trim = true; // finish this line, skip the rest
-        if (goalCall || !(c.decisive || (c.cutsLeadIn && LEAD_INS.has(u.kind)))) continue;
+        const overTalk = TALK.has(u.kind) && (c.kind === 'goal' || (c.prio >= 70 && u.kind !== 'drift'));
+        if (goalCall || !(c.decisive || overTalk || (c.cutsLeadIn && LEAD_INS.has(u.kind)))) continue;
         if (this.start(c, true)) return true;
       } else {
         if (c.gap && now - this.speaker.lastSpokeAt < c.gap) continue;
@@ -170,6 +181,7 @@ class Director {
   say(kind, prio, clips, { protect = false, latency = 0, cutWithin = 0 } = {}) {
     const started = this.now();
     this.kindAt.set(kind, started);
+    if (MICRO.has(kind)) this.at.micro = started;
     const utt = {
       kind, prio, protect, clips, cutWithin,
       onClip: (clip) => {
@@ -776,14 +788,19 @@ class Director {
     // nothing is cut off any more, so in live play no line may run long: a save or a goal
     // would have to wait for it (the long stories are for the breaks)
     // (a pack without the 2.0 lines has few short ones: there the 2.0 limit stays)
-    const LIVE_MAX = this.lib.strict ? 3800 : 6500;
+    // 2.5: a goal or a big save cuts in over analysis now, so when it's calm the analyst
+    // gets the time to say something real
+    const calm = d < 0.35;
+    const LIVE_MAX = calm ? (this.lib.strict ? 6000 : 7000) : this.lib.strict ? 3800 : 6500;
     const maxMs = Math.min(LIVE_MAX, this.maxMs());
+    const microOk = now - this.at.micro >= this.microGap();
     const t = m.lastTouch;
     const close = M.isClose();
     // 1. name who's on the ball, if it's fresh and nobody's been named for a moment
     // (2.1: about one in four of these moments is let go, for a little less "X takes it")
-    if (t && now - t.at <= 900 && now - this.at.name >= (close ? 2900 : 5500) && this.pace.flow >= 0.5 && M.danger() < 0.95) {
-      if (chance(0.25)) this.at.name = now;
+    // (2.5: less often, and mostly where it matters: a routine touch at the back is let go)
+    if (t && now - t.at <= 900 && microOk && now - this.at.name >= (close ? 4200 : 8000) && this.pace.flow >= 0.5 && M.danger() < 0.95) {
+      if (chance(t.zone === 'def' && d < 0.3 ? 0.65 : 0.4)) this.at.name = now;
       else {
         const clip = this.touchLine(t, Math.min(maxMs, 2500));
         if (clip) { this.at.name = now; return this.say('pbp_touch', 30, [clip]); }
@@ -800,10 +817,17 @@ class Director {
       const clip = this.colourLine(maxMs) || (d < 0.5 && idle > 1500 ? this.colourLine(LIVE_MAX) : null);
       if (clip) { this.at.color = now; return this.say(clip.kind || 'color', 20, clip.clips); }
     }
-    // 3. it's gone quiet for too long: something short and true about the play
-    if (idle >= (close ? 1800 : 3200) / this.pace.flow) {
-      const clip = this.fillGap(t, Math.min(maxMs, 3000)) || (d < 0.62 ? this.fillGap(t, LIVE_MAX, true) : null);
-      if (clip) return this.say('pbp_flow', 25, [clip]);
+    // 3. it's gone quiet for too long: when it's calm, the analyst; otherwise something short
+    // and true about the play (2.5: a little later, and not on top of another quick call)
+    if (idle >= (close ? 2600 : 4000) / this.pace.flow) {
+      if (calm && now - this.at.color >= this.pace.colorEvery * 0.5 / this.pace.flow) {
+        const clip = this.colourLine(maxMs);
+        if (clip) { this.at.color = now; return this.say(clip.kind || 'color', 20, clip.clips); }
+      }
+      if (microOk) {
+        const clip = this.fillGap(t, Math.min(maxMs, 3000)) || (d < 0.62 ? this.fillGap(t, LIVE_MAX, true) : null);
+        if (clip) return this.say('pbp_flow', 25, [clip]);
+      }
     }
     // 4. dead air: say something - a repeat or a longer line beats silence
     const quiet = idle >= 4500 / this.pace.flow && d < 0.62; // calm, and it's been quiet a while
@@ -836,7 +860,7 @@ class Director {
     if (g && g.contextMoved) return; // the air is kept for what the goal meant, at the restart
     const tp = this.takeTopic(4500);
     if (tp) return this.say('topic', 24, tp);
-    if (g && now - g.at < 25000 && !g.colour && chance(0.5)) {
+    if (g && now - g.at < 25000 && !g.colour && chance(0.7)) {
       g.colour = true;
       const r = this.routState();
       const c = this.line(r ? (r.deep ? ['filler_blowout_long', 'drift_muse', 'filler_color'] : ['filler_blowout_long', 'filler_blowout_color', 'filler_color']) : ['filler_color', 'filler_g_color'], {}, { maxMs: r ? 6500 : 4500 });
@@ -877,7 +901,7 @@ class Director {
     // 2.2: a decided game (the casters' minds start to wander) and a quiet start
     const now0 = this.now();
     const rout = this.routState();
-    if (rout && chance(0.5)) { const r = this.routLine(rout, maxMs); if (r) return r; }
+    if (rout && chance(rout.deep ? 0.85 : 0.6)) { const r = this.routLine(rout, maxMs); if (r) return r; }
     if (this.earlyQuiet() && now0 - (this.earlyAt || 0) > 25000 && chance(0.6)) {
       this.earlyAt = now0;
       const c = this.line(chance(0.5) ? ['filler_early_color', 'filler_early_pbp'] : ['filler_early_pbp', 'filler_early_color'], {}, { maxMs, fresh: !allowRepeat, allowRepeat });
@@ -916,7 +940,7 @@ class Director {
     for (const tm of [0, 1]) {
       if (recent.filter((x) => x.team === tm).length >= 2 && !recent.some((x) => x.team !== tm) && m.score[tm] <= m.score[1 - tm]) opts.push({ cats: ['settling'] });
     }
-    if (opts.length && chance(diff >= 3 ? 0.8 : 0.5)) {
+    if (opts.length && chance(diff >= 3 ? 0.8 : 0.65)) {
       // a pair is two lines: the second may run on past the live limit, as it's dropped if play heats up
       const o = rand(opts);
       const c = this.line(o.cats, {}, { maxMs, filter: o.filter });
@@ -927,7 +951,8 @@ class Director {
         return { clips };
       }
     }
-    const base = chance(0.5) ? ['filler_g_color', 'filler_color'] : ['filler_color', 'filler_g_color'];
+    // (2.5: when there's room, the fuller analysis first, not the one-liners)
+    const base = chance(maxMs >= 5000 ? 0.75 : 0.5) ? ['filler_color', 'filler_g_color'] : ['filler_g_color', 'filler_color'];
     // generic colour is the bank's most used: a line from the last three games only when it's that or dead air
     const c = this.line(any ? [...base, 'filler_pbp', 'intro_color'] : base, {}, { maxMs, avoidLastCat: true, allowRepeat, fresh: !allowRepeat });
     return c && { clips: [c] };
@@ -953,12 +978,12 @@ class Director {
   }
 
   // ------------------------------------------------------------- 2.2: game state
-  // decided: 3 up, or 2 up in the last minute. deep: under 2.5 minutes left, or 4 up
+  // decided: 3 up, or 2 up in the last minute and a half. deep: under 2.5 minutes left, or 4 up
   routState() {
     const m = this.model.m, diff = this.model.scoreDiff();
     if (m.overtime || !this.model.live()) return null;
     const left = m.time === null || m.time === undefined || m.countsUp ? 300 : m.time;
-    if (diff >= 3 || (diff >= 2 && left <= 60)) return { lead: this.model.leader(), deep: left <= 150 || diff >= 4 };
+    if (diff >= 3 || (diff >= 2 && left <= 90)) return { lead: this.model.leader(), deep: left <= 150 || diff >= 4 };
     return null;
   }
   // the first 100 seconds of play, 0-0, and no shot in the last 15 (by the clock when it counts
@@ -987,7 +1012,7 @@ class Director {
       const c = this.line(chance(0.4) ? cats : [...cats.slice(2), ...cats.slice(0, 2)], {}, { maxMs, fresh: true });
       return c && { clips: [c] };
     };
-    if (!rout.deep || now - this.driftAt < 40000 || M.danger() >= 0.5 || chance(0.4)) return blowout();
+    if (!rout.deep || now - this.driftAt < 30000 || M.danger() >= 0.55 || chance(0.25)) return blowout();
     const H = this.ctx.hub;
     const L = rout.lead, Tr = 1 - L;
     const room = 7000; // nothing is riding on it now
