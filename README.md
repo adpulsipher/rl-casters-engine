@@ -23,9 +23,13 @@ every release are only for changing the code.
 - **On time.** Goals and saves cut straight in, fading out whatever is playing. A smaller call that
   can't start within about a second is dropped instead of said late. With the ball near a goal, only
   short lines are allowed to start.
-- **Broadcast pace.** It talks about 70% of live play with the 2.0 lines, and the longest silence in
-  a typical match is under 3 seconds. The `chatter` setting turns it down (`quiet`, `sparse`) or up
-  (`chatty`).
+- **Broadcast pace.** It talks about 60-70% of live play, and the longest silence in a typical match
+  is about 4 seconds. The `chatter` setting turns it down (`quiet`, `sparse`) or up (`chatty`).
+- **Commentary, not a stream of calls** (2.5). Quick calls of the play share one budget (about one
+  every 4 seconds), so in calm play the analyst gets real room, and a goal or a big save cuts in over
+  them at the next pause between words. Once a game is decided they drift off to the standings, the
+  season, the bracket and the series. `sim/pacing.js` measures it: on the sample series, short calls
+  went from 64% to 47% of the lines and analysis from 25% to 41% of the air.
 - **Never three times.** No line is said more than twice in a match; when nothing fresh fits, a
   repeat is used rather than silence.
 - **Only true calls.** The Stats API doesn't say where the cars are or where a shot went, so the
@@ -34,6 +38,26 @@ every release are only for changing the code.
   said: "Blue need a goal" only while Blue are behind.
 - **Knows the season.** With RL Career Hub it reads your save (read-only) for team names, the
   series score, form, the table and season stats.
+- **Two casters, two packs** (2.5). `playByPlayPack` and `analystPack` give each seat its own voice
+  (a pack, or the live voices); each caster only says what their own pack recorded (`SeatVoices`
+  in `app/pack.js`). Packs carry the language they're recorded in.
+- **LAN events** (2.5). At RL Career Hub's Worlds and Majors (or an event in a city) a second layer
+  on the audio stream roars on goals, scaled by what the goal means, and dips under the casters
+  (`app/crowd.js`, sounds in `app/crowd`: not in git, they ship in the exe; `tools/make_crowd.py` cuts
+  them from the Pixabay recording credited below); the casters get the arena's
+  reverb, a convolution with a generated arena impulse response (`app/room/arena.wav` from
+  `tools/make_reverb.py`, `REVERB` in `app/player.js`). `--lan` calls any match as one.
+- **The live voice keeps up** (2.5). Pocket makes a line in a second or two, so in play the library
+  prefers lines already made and makes two more of each kind it's asked for; a quick call that isn't
+  made is left out, and only goals, the welcome and the result wait for theirs. Once the players are
+  known it makes a goal and a save call for each, and the score lines for both teams; the first-run
+  background job starts with a round of welcomes, kickoffs, goals, saves and results. Background
+  renders step aside for anything more urgent. `sim/simulate.js --pack live --render 1400` plays a match
+  against a voice that slow (over 10 matches: 1345 lines skipped before this, 64 now, and every goal called on time).
+- **Settings without Notepad** (2.5). `--settings` opens a Windows window (`app/settings-ui.ps1`, run
+  by Windows PowerShell) that talks JSON to `app/settings.js`: seats, language, crowd, combining
+  add-ons, and GitHub checks for newer casters, packs missing new lines, and pack releases.
+  `--settings --headless` speaks the same protocol on stdin/stdout, for testing.
 
 ## How it's built
 
@@ -115,7 +139,8 @@ ball's real path). On 76 sample replays, 2.0 grades **99.6/100** with its full l
 
 Cloud studio voice packs are recorded with Fish Audio Drama 3 (Fish Audio Community License: free
 for personal, non-commercial use) and checked with Whisper (MIT); live voices use Kyutai Pocket TTS
-through sherpa-onnx (Apache 2.0). French live voices (`"language": "fr"`, 2.4) are Piper "upmc"
+through sherpa-onnx (Apache 2.0). The crowd is cut from "Crowd Cheering in Stadium" by vishiv on
+Pixabay (Pixabay Content License). French live voices (`"language": "fr"`, 2.4) are Piper "upmc"
 (Pierre and Jessica, trained on the [UPMC Pierre](https://github.com/marytts/upmc-pierre-data) data,
 CC BY-SA 4.0) with espeak-ng pronunciation data (GPL-3.0), downloaded on first use from the
 sherpa-onnx releases; the French line bank is in `app/lang/`. The demo match (`app/demo_match.json.gz`) and the test replays

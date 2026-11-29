@@ -70,6 +70,41 @@ const voice = {
   prefetch() {}, dropBackground() {}, get queued() { return 0; }, get busy() { return false; }, get avgRenderMs() { return 0; },
 };
 
+// --pack live: the live voices, which make each line on demand, one at a time
+// (--render ms per line, default 1400: Pocket TTS plus the line checker on an ordinary PC)
+const RENDER = Number(opt('--render', '1400'));
+const liveVoice = {
+  strict: false, info: { name: 'Live' }, size: 0,
+  ready: new Set(), queue: [], pending: new Map(), busy: false,
+  key(c) { return keyOf(c.role, c.mood || 'lively', c.text); },
+  has(c) { return this.ready.has(this.key(c)); },
+  durationOf() { return 0; },
+  request(c, prio = 2) {
+    const k = this.key(c);
+    if (this.ready.has(k)) return Promise.resolve({ file: 'sim', ms: 600 + 60 * c.text.length });
+    let j = this.pending.get(k);
+    if (!j) { j = { k, c, prio, w: [] }; this.pending.set(k, j); this.queue.push(j); } else if (prio < j.prio) j.prio = prio;
+    const p = new Promise((r) => j.w.push(r));
+    this.pump();
+    return p;
+  },
+  prefetch(c, prio = 2) { this.request(c, prio); },
+  pump() {
+    if (this.busy || !this.queue.length) return;
+    this.busy = true;
+    this.queue.sort((x, y) => x.prio - y.prio);
+    const j = this.queue.shift();
+    setTimeout(() => { this.ready.add(j.k); this.pending.delete(j.k); j.w.forEach((r) => r({ file: 'sim', ms: 600 + 60 * j.c.text.length })); this.busy = false; this.pump(); }, RENDER);
+  },
+  dropBackground() {}, get queued() { return this.queue.length; }, get avgRenderMs() { return RENDER; },
+};
+if (PACK === 'live') {
+  // the first-run background job: every line with no names in it
+  const { Commentary } = require(path.join(APP, 'commentary.js'));
+  for (const [i, c] of Commentary.genericLines().entries()) liveVoice.prefetch(c, i < 48 ? 1 : 2);
+}
+const TTS = PACK === 'live' ? liveVoice : voice;
+
 // ------------------------------------------------------------------ the audio device
 const timeline = []; // { start, end, text, role, mood, cat, kind (the call it was part of), how }
 let lastSayKind = null;
@@ -134,10 +169,10 @@ async function main() {
   {
     const { Speaker } = require(path.join(APP, 'speaker.js'));
     const { Commentary } = require(path.join(APP, 'commentary.js'));
-    speaker = new Speaker({ tts: voice, player, log, oneVoice: true,
+    speaker = new Speaker({ tts: TTS, player, log, oneVoice: true,
       onLine: (c) => timeline.push({ start: NOW + LAT, end: null, text: c.text, role: c.role, mood: c.mood, cat: c.cat, kind: lastSayKind }),
       onLineEnd: (c, how) => { const tl = timeline[timeline.length - 1]; if (tl && tl.text === c.text && tl.end === null) { tl.end = NOW + (how === 'cut' ? 140 : 0); tl.how = how; } } });
-    commentary = new Commentary({ tts: voice, speaker, config, log, statePath: null, hub, trace: (k, x) => { if (k === 'say') lastSayKind = x.kind; trace.push({ t: NOW - T0, k, ...x, clip: x.clip ? { text: x.clip.text, cat: x.clip.cat } : undefined }); } });
+    commentary = new Commentary({ tts: TTS, speaker, config, log, statePath: null, hub, trace: (k, x) => { if (k === 'say') lastSayKind = x.kind; trace.push({ t: NOW - T0, k, ...x, clip: x.clip ? { text: x.clip.text, cat: x.clip.cat } : undefined }); } });
   }
   // capture each line's real end time from the player
   const origPlay = player.play.bind(player);
@@ -152,7 +187,7 @@ async function main() {
   await runUntil(NOW + 20000);
   commentary.close && commentary.close();
   for (const tl of timeline) { if (tl.end === null) { const rec = tl.rec || {}; tl.end = rec.end || tl.start + 1500; tl.how = tl.how || 'done'; } delete tl._p; delete tl.rec; tl.start -= T0; tl.end -= T0; }
-  const res = { stream: path.basename(streamFile), pack: PACK, seed: SEED, rename: Object.fromEntries(rename), hubTeams, timeline, trace, errors, logs: logs.slice(-50) };
+  const res = { skipped: logs.filter((l) => /wasn't ready/.test(l)).length, stream: path.basename(streamFile), pack: PACK, seed: SEED, rename: Object.fromEntries(rename), hubTeams, timeline, trace, errors, logs: logs.filter((l) => /wasn.t ready/.test(l)).slice(0, 400) };
   const out = opt('--out');
   if (out) fs.writeFileSync(out, JSON.stringify(res));
   if (opt('--transcript')) {

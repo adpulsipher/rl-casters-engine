@@ -125,20 +125,28 @@ try {
   $cChat = New-Combo @('Big moments only', 'Quiet', 'Normal (broadcast pace)', 'Chatty')
   $chatValues = @('sparse', 'quiet', 'normal', 'chatty')
   $vol = New-Slider ([int]$S.config.volume)
-  $chCrowd = New-Object System.Windows.Forms.CheckBox
-  $chCrowd.Text = 'Crowd roars on goals (bigger for bigger goals)'; $chCrowd.AutoSize = $true; $chCrowd.Margin = (& $pad 3 9 3 3)
+  $venueItems = @('At LAN events (Worlds, Majors)', 'Every match', 'Off')
+  $venueValues = @('lan', 'always', 'off')
+  $cCrowd = New-Combo $venueItems
   $crowdVol = New-Slider ([int]$S.config.crowdVolume)
+  $cReverb = New-Combo $venueItems
+  $reverbAmt = New-Slider ([int]$S.config.reverbLevel)
   $cUnits = New-Combo @('km/h', 'mph')
   Add-Row $gC 'Language' $cLang
   Add-Row $gC 'Play-by-play voice' $cPbp
   Add-Row $gC 'Analyst voice' $cAna
+  $seatNote = New-Label '' $small
+  $seatNote.ForeColor = [System.Drawing.Color]::FromArgb(170, 90, 0); $seatNote.MaximumSize = New-Object System.Drawing.Size(420, 0); $seatNote.Margin = (& $pad 3 0 3 3)
+  Add-Row $gC $null $seatNote
   Add-Row $gC 'Live voices' $cLive
   Add-Row $gC 'How much they talk' $cChat
   Add-Row $gC 'Volume' $vol.panel
-  Add-Row $gC 'Crowd' $chCrowd
+  Add-Row $gC 'Crowd on goals' $cCrowd
   Add-Row $gC 'Crowd volume' $crowdVol.panel
+  Add-Row $gC 'Reverb on the casters' $cReverb
+  Add-Row $gC 'Reverb amount' $reverbAmt.panel
   Add-Row $gC 'Shot speeds in' $cUnits
-  $noteC = New-Label 'Two different voice packs make two casters. Live voices are built in and say every line; a pack says the lines it recorded. The casters use these settings the next time they start.' $small
+  $noteC = New-Label 'Two different voice packs make two casters. Live voices are built in and say every line; a pack says the lines it recorded. The reverb is the casters' mics going through the arena's speakers and ringing round the room, like at a LAN. The casters use these settings the next time they start.' $small
   $noteC.ForeColor = $grey; $noteC.MaximumSize = New-Object System.Drawing.Size(580, 0); $noteC.Margin = (& $pad 3 14 3 3)
   Add-Row $gC $null $noteC
 
@@ -343,7 +351,8 @@ try {
     Fill-Seats ([string]$c.playByPlayPack) ([string]$c.analystPack)
     $cLive.SelectedIndex = $(if ($c.playByPlay -eq 'female') { 1 } else { 0 })
     $i = [array]::IndexOf($chatValues, [string]$c.chatter); $cChat.SelectedIndex = $(if ($i -ge 0) { $i } else { 2 })
-    $chCrowd.Checked = ($c.crowd -ne 'off')
+    $i = [array]::IndexOf($venueValues, [string]$c.crowd); $cCrowd.SelectedIndex = $(if ($i -ge 0) { $i } else { 0 })
+    $i = [array]::IndexOf($venueValues, [string]$c.reverb); $cReverb.SelectedIndex = $(if ($i -ge 0) { $i } else { 0 })
     $cUnits.SelectedIndex = $(if ($c.units -eq 'mph') { 1 } else { 0 })
     $chHub.Checked = ($c.careerHub -ne 'off')
     $chCheck.Checked = [bool]$c.checkLines
@@ -369,6 +378,16 @@ try {
   }
 
   # ---------------------------------------------------------------- what the buttons do
+  # two casters need two different voices: say so when both seats would get the same one
+  function Seat-Note {
+    $p = Get-Value $cPbp $script:pbpValues; $a = Get-Value $cAna $script:anaValues
+    $packs = @($script:S.packs | Where-Object { $_.language -eq (Lang) })
+    $newest = $(if ($packs.Count) { [string]$packs[0].name } else { '' })
+    $pn = $(if ($p -eq 'auto') { $newest } else { $p }); $an = $(if ($a -eq 'same') { $pn } else { $a })
+    $seatNote.Text = $(if ($pn -and $an -and $pn -ine 'live' -and $pn -ieq $an) { "One caster: both jobs use the same pack. For two casters, pick a different voice pack (or the live voice) for the analyst. Add-ons are part of their pack, the same voice." } else { '' })
+  }
+  $cPbp.Add_SelectedIndexChanged({ Seat-Note })
+  $cAna.Add_SelectedIndexChanged({ Seat-Note })
   $cLang.Add_SelectedIndexChanged({ Fill-Seats (Get-Value $cPbp $script:pbpValues) (Get-Value $cAna $script:anaValues) })
   $lv.Add_SelectedIndexChanged({ Update-Buttons })
   $lu.Add_SelectedIndexChanged({ Update-Buttons })
@@ -399,8 +418,10 @@ try {
       playByPlay     = $(if ($cLive.SelectedIndex -eq 1) { 'female' } else { 'male' })
       chatter        = $chatValues[[Math]::Max(0, $cChat.SelectedIndex)]
       volume         = $vol.bar.Value
-      crowd          = $(if ($chCrowd.Checked) { 'on' } else { 'off' })
+      crowd          = $venueValues[[Math]::Max(0, $cCrowd.SelectedIndex)]
       crowdVolume    = $crowdVol.bar.Value
+      reverb         = $venueValues[[Math]::Max(0, $cReverb.SelectedIndex)]
+      reverbLevel    = $reverbAmt.bar.Value
       units          = $(if ($cUnits.SelectedIndex -eq 1) { 'mph' } else { 'kph' })
       careerHub      = $(if ($chHub.Checked) { 'auto' } else { 'off' })
       checkLines     = $chCheck.Checked
@@ -409,7 +430,12 @@ try {
     Send @{ cmd = 'save'; config = $cfg }
   })
   $form.Add_FormClosing({ try { Send @{ cmd = 'quit' } } catch {} })
-  $form.Add_Shown({ $form.Activate() })
+  $form.Add_Shown({
+    # come up in front, normal size, even if started from a minimized window
+    $form.WindowState = [System.Windows.Forms.FormWindowState]::Normal
+    $form.TopMost = $true; $form.Activate(); $form.TopMost = $false
+    try { Send @{ cmd = 'ready' } } catch {}
+  })
 
   # messages from the casters, read without holding up the window
   $script:task = $stdin.ReadLineAsync()

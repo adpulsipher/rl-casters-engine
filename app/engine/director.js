@@ -101,6 +101,27 @@ class Director {
   // the least time between two quick calls: shorter in a close game, longer once it's decided
   microGap() { return this.pace.micro * (this.model.isClose() ? 0.85 : 1.25) * (this.routState() ? 1.6 : 1); }
   name(n) { return n ? W.speakName(n, this.config.pronunciations) : null; }
+  // 2.5: the live voice makes lines when first asked, a second or two each. Once the players and
+  // teams are known, make the calls that must land on time: goals, saves and the score lines for
+  // each of them (a few of each, behind anything that's needed now).
+  prepareLive() {
+    const lib = this.lib;
+    if (!lib.live) return;
+    const pickSome = (cats, vars, n) => {
+      const opts = lib.options(cats, vars).filter((c) => !lib.ready(c)).sort(() => Math.random() - 0.5);
+      for (const c of opts.slice(0, n)) lib.make(c, 1);
+    };
+    // a goal call for everyone first, then the rest
+    const ps = [...this.model.m.players.values()].map((p) => ({ name: this.name(p.name) })).filter((N) => N.name);
+    for (const N of ps) pickSome([['goal', N]], N, 1);
+    for (const N of ps) { pickSome([['goal', N]], N, 1); pickSome([['save', N]], N, 1); }
+    for (const N of ps) pickSome([['goal_rout', N], ['goal_consolation', N]], N, 2);
+    for (const t of [0, 1]) {
+      const T = { team: this.teamName(t) };
+      pickSome([['score_first', T], ['score_take_lead', T], ['score_equalize', T], ['score_extend', T]], T, 3);
+      pickSome([['end', T]], T, 1);
+    }
+  }
   teamName(t) { return this.ctx.teamName ? this.ctx.teamName(t) : this.model.m.teams[t] || (t === 1 ? 'Orange' : 'Blue'); }
   since(kind) { const t = this.kindAt.get(kind); return t ? this.now() - t : Infinity; }
 

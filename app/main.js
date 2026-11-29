@@ -81,6 +81,7 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
 
   const cfg = loadConfig(dataDir, log);
   if (argValue(argv, '--language')) cfg.language = /^fr/i.test(argValue(argv, '--language')) ? 'fr' : 'en';
+  if (argv.includes('--lan')) cfg.forceLan = true; // call it as a LAN event: the crowd and the arena (2.5)
   const french = cfg.language === 'fr';
   if (french) {
     try { require('./engine/catalog').setLanguage('fr'); log('Langue : français. Live commentary in French.'); }
@@ -207,6 +208,7 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   const tts = seatPack.pbp && seatPack.color === seatPack.pbp ? seatPack.pbp
     : !seatPack.pbp && !seatPack.color ? live
       : new pack.SeatVoices({ pbp: seatPack.pbp || live, color: seatPack.color || live });
+  if (seatPack.pbp && seatPack.pbp === seatPack.color) log('Both casters are set to the same voice pack, so one caster calls the match. For two casters, pick a different pack (or the live voice) for the analyst in RL Career Casters Settings. An add-on is part of its pack, the same voice.');
   if (tts.info && tts.info.seats) log(`Two casters: ${seatPack.pbp ? `"${seatPack.pbp.info.name}"` : 'the live voice'} on play-by-play, ${seatPack.color ? `"${seatPack.color.info.name}"` : 'the live voice'} on analysis.`);
 
   const player = new Player({ log, recordFile: recordFile && path.resolve(recordFile), silent: argv.includes('--silent'), basicAudio: cfg.audio === 'basic' || argv.includes('--basic-audio') });
@@ -233,7 +235,7 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   }
   // 2.5: the crowd, under the casters (your own sounds in Casters\crowd take the place of ours)
   const crowd = new (require('./crowd').Crowd)({ player, config: cfg, dirs: [path.join(dataDir, 'crowd'), path.join(__dirname, 'crowd')], log });
-  if (crowd.on) log(`Crowd: on (volume ${Math.round(crowd.volume * 100)}).`);
+  if (crowd.on) log(`Crowd: ${crowd.mode === 'always' ? 'every match' : 'at LAN events'} (volume ${Math.round(crowd.volume * 100)}).`);
   else if (cfg.crowd !== 'off' && !player.canCrowd && process.platform === 'win32') log('Crowd: off (it needs the steady audio stream, and this PC is using the basic player).');
   const commentary = new Commentary({ tts, speaker, config: cfg, log, statePath: play ? null : path.join(dataDir, 'series.json'), hub, crowd });
 
@@ -242,7 +244,9 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   if (generic.length) {
     log(`Getting the casters ready: recording ${generic.length} common lines in the background (first run only, a few minutes).`);
     let left = generic.length;
-    for (const c of generic) tts.request(c, 2).catch(() => {}).finally(() => { if (--left === 0) log('All common lines are ready.'); });
+    // the first few dozen (a round of the welcome, kickoffs, goals, saves, the result) before
+    // anything made on the off chance, the rest in the background
+    for (const [i, c] of generic.entries()) tts.request(c, i < 48 ? 1 : 2).catch(() => {}).finally(() => { if (--left === 0) log('All common lines are ready.'); });
   }
 
   let client = null, demoRun = null;

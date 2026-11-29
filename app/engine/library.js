@@ -24,6 +24,8 @@ const MAX_SHORT = 2; // any other line, when it's that or dead air
 const MAX_SHORT_CALL = 2; // a match (2.5: was 5; no line is said three times in a match)
 const SHORT_GAP = 30000; // a short call (three words or fewer, not counting the name) isn't said again sooner
 const words = (t) => String(t).replace(/\{\w+\}/g, ' ').split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length;
+// the calls worth waiting a moment for when the live voice hasn't made a line yet
+const MUST_SAY = /^(intro$|goal|score_|end|signoff|ot$|series_(won|clinch))/;
 const isShort = (c) => words(c.tpl || c.text) <= 3;
 const rand = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -118,11 +120,23 @@ class Library {
   candidates(cats, vars, opts, level) {
     const lists = [];
     for (const entry of cats) {
-      const list = this.options([entry], vars).filter((c) => this.unused(c, level))
+      let list = this.options([entry], vars).filter((c) => this.unused(c, level))
         .filter((c) => !opts.needReady || this.ready(c))
         .filter((c) => !opts.filter || opts.filter(c));
+      // 2.5: the live voices make each line when it's first needed, which takes a second or two.
+      // So in play, a line that's already made goes first (it plays the moment it's picked), and
+      // a few that aren't get made now for next time. When none is made yet, only the calls
+      // that must be said (a goal, the welcome, the result) wait for one: anything else would
+      // come out late, and a late "Fires!" is worse than nothing.
+      if (this.live && list.length) {
+        const made = list.filter((c) => this.ready(c));
+        const todo = list.filter((c) => !this.ready(c));
+        for (const c of todo.sort(() => Math.random() - 0.5).slice(0, 2)) this.make(c);
+        list = made.length ? made : list.filter((c) => MUST_SAY.test(c.cat || ''));
+      }
       const all = list.map((c) => ({ ...c, ms: this.ms(c) }));
       const sized = all.filter((c) => (!opts.maxMs || c.ms <= opts.maxMs) && (!opts.minMs || c.ms >= opts.minMs));
+      if (this.live) sized.made = sized.some((c) => this.ready(c));
       if (sized.length) lists.push(sized);
       else if (opts.fallbackMs && all.length) {
         // nothing short enough: the shortest line that still fits the fallback beats saying nothing
@@ -130,6 +144,9 @@ class Library {
         if (shortest.length) lists.push(shortest);
       }
     }
+    // the live voice: a kind of line that's made now beats waiting for one that isn't
+    // (a made "What a goal!" on time, over the scorer's name two seconds late)
+    if (this.live && lists.some((l) => l.made)) return lists.filter((l) => l.made);
     return lists;
   }
 
@@ -180,6 +197,15 @@ class Library {
   sinceCat(cat) { const t = this.catAt.get(cat); return t ? this.now() - t : Infinity; }
 
   // live voices: get these lines rendered for next time
+  // the live voices (not a recorded pack): lines are made on demand
+  // (only when it's slow to make them, like Pocket on an ordinary PC; the French voices are quick)
+  get live() {
+    if (this.tts.strict || !this.tts.prefetch || !this.tts.has) return false;
+    const r = this.tts.renderMs;
+    return !this.tts.isQuick && (!r || !r.length || this.tts.avgRenderMs > 700);
+  }
+  // (1.5: after what this match is sure to need, before the background)
+  make(c, prio = 1.5) { this.tts.prefetch(c.say ? { role: c.role, mood: c.mood, text: c.text, say: c.say } : { role: c.role, mood: c.mood, text: c.text }, prio); }
   warm(cats, vars) {
     if (this.tts.strict || !this.tts.prefetch) return;
     for (const c of this.options(cats, vars).slice(0, 3)) this.tts.prefetch(c.say ? { role: c.role, mood: c.mood, text: c.text, say: c.say } : { role: c.role, mood: c.mood, text: c.text }, 1);

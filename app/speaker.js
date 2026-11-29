@@ -73,8 +73,8 @@ class Speaker {
       for (let i = 0; i < utt.clips.length; i++) {
         const clip = utt.clips[i];
         if (i > 0 && utt.trim) break; // asked to stop after the current line
-        // the audio is normally ready (packs are local); never wait long for it
-        const res = await Promise.race([this.tts.request(clip, 0).catch(() => null), sleep(i === 0 ? 600 : 1500).then(() => null)]);
+        // the audio is normally ready (packs are local, live lines are made ahead); never wait long for it
+        const res = await Promise.race([this.tts.request(clip, 0).catch(() => null), sleep(i === 0 ? (this.tts.strict ? 600 : utt.kind === 'goal' ? 3000 : 1200) : 1500).then(() => null)]);
         if (me.cancelled || token !== this.token) { how = 'cut'; break; }
         if (!res) { this.log(`(skipped a line that wasn't ready: "${clip.text}")`); if (i === 0) { how = 'missing'; break; } continue; }
         if (prev) {

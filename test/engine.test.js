@@ -634,14 +634,52 @@ test('the crowd: sounds are found by kind, your own folder first, and it stays o
   fs.writeFileSync(path.join(mine, 'goal-huge.wav'), 'x');
   const played = [];
   const player = { canCrowd: true, crowd: (f, g) => played.push([path.basename(f), g]), crowdFade() {} };
-  const cr = new Crowd({ player, config: { crowd: 'on', crowdVolume: 50 }, dirs: [mine, ours] });
-  assert.ok(cr.on);
+  const cr = new Crowd({ player, config: { crowd: 'lan', crowdVolume: 50 }, dirs: [mine, ours] });
+  assert.ok(cr.on && !cr.live, 'on, but only heard at a LAN');
+  assert.strictEqual(cr.play('goal-big'), null);
+  cr.lan = true;
+  assert.ok(cr.live);
   cr.play('goal-huge'); assert.strictEqual(played.pop()[0], 'goal-huge.wav', 'your own sound wins');
   const a = cr.play('goal-big'), b = cr.play('goal-big');
   assert.notStrictEqual(a, b, 'not the same take twice running');
   assert.ok(played.every(([, g]) => g > 0 && g <= 0.5));
   assert.ok(!new Crowd({ player: { canCrowd: false }, config: {}, dirs: [ours] }).on, 'no stream, no crowd');
   assert.ok(!new Crowd({ player, config: { crowd: 'off' }, dirs: [ours] }).on, 'off is off');
+});
+
+test('a LAN event brings the crowd and reverb on the casters; an online match has neither (2.5)', async () => {
+  const player = new FakePlayer();
+  const reverbs = [];
+  player.reverb = (w) => reverbs.push(w);
+  const speaker = new Speaker({ tts: voice(), player, log: () => {}, oneVoice: true });
+  const crowd = { lan: false, play() {}, stop() {} };
+  const make = (kind, city) => ({ contextFor: ({ players: ps }) => (ps.length ? { teamNames: ['A', 'B'], describe: 'A vs B', game: 1, wins: [0, 0], bestOf: 5, kind, city, stage: 'semi', form: [] } : null) });
+  for (const [kind, city, lan] of [['major', null, true], ['worlds', null, true], ['regional', 'London', true], ['regional', null, false]]) {
+    reverbs.length = 0;
+    const c = new Commentary({ tts: voice(), speaker, config: { chatter: 'normal', pronunciations: {}, reverb: 'lan', reverbLevel: 30 }, log: () => {}, statePath: null, hub: make(kind, city), crowd });
+    c.handle('MatchCreated'); c.handle('UpdateState', state()); c.handle('MatchInitialized'); c.handle('CountdownBegin');
+    await advance(3000);
+    assert.strictEqual(crowd.lan, lan, `${kind} ${city || ''}`);
+    assert.strictEqual(reverbs.length ? reverbs[reverbs.length - 1] > 0 : false, lan, `reverb for ${kind} ${city || ''}`);
+    c.close();
+  }
+});
+
+test('the live voice: in play, lines it has already made go first; quick calls it has not made are left out (2.5)', () => {
+  const made = new Set(), asked = [];
+  const tts = { strict: false, renderMs: [1500], avgRenderMs: 1500, has: (c) => made.has(c.text), prefetch: (c) => asked.push(c.text) };
+  const lib = new Library({ tts });
+  // nothing made yet: no quick call, and a couple are made for next time
+  assert.strictEqual(lib.pick(['pbp_clear_g']), null);
+  assert.ok(asked.length >= 1 && new Set(asked).size <= 4, String(asked.length));
+  // once one is made, that's the one
+  made.add(asked[0]);
+  assert.strictEqual(lib.pick(['pbp_clear_g']).text, asked[0]);
+  // a goal is worth the wait even when nothing's made
+  assert.ok(lib.pick([['goal_generic', {}]]), 'goal call');
+  // a quick voice (French) makes lines when they're needed, as before
+  const quick = new Library({ tts: { ...tts, isQuick: true, has: () => false } });
+  assert.ok(quick.pick(['pbp_clear_g']));
 });
 
 // ---------------------------------------------------------------- French (2.4)

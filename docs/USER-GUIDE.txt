@@ -1,4 +1,4 @@
-RL CAREER CASTERS  v2.4.0
+RL CAREER CASTERS  v2.5.0
 =========================
 
 Two AI casters for your Rocket League / RL Career Hub matches: a male
@@ -25,6 +25,11 @@ HOW TO USE
 
 Updating? Run the new Setup, or replace the exe. Your settings and voice
 packs stay.
+
+To change anything (the language, which voice each caster uses, how much they
+talk, the crowd, voice packs), start "RL Career Casters Settings" from the
+Start menu, or double-click "RL Career Casters Settings.bat". No Notepad
+needed.
 
 Windows may say "Windows protected your PC" because the casters aren't
 signed. Click "More info" > "Run anyway".
@@ -63,6 +68,48 @@ instantly.
 
 WHAT'S NEW
 ----------
+New in 2.5: commentary instead of a stream of quick calls, two casters from
+two voice packs, a settings window, and the crowd.
+- They talk like a broadcast now: fewer two-word calls ("Sent long.", "Early
+  jump!"), more real analysis when the play is calm, and once a game is
+  decided they drift off to the standings, the season, the bracket and the
+  series. A goal or a big save still cuts in, at the next pause between words.
+  No line is said three times in a match.
+- RL Career Casters Settings: a normal Windows window with three tabs.
+  Casters: the language, the voice for the play-by-play and for the analyst,
+  how much they talk, the volume, the crowd. Voice packs: what's here, how
+  many lines and names, add-ons to combine (no more .bat), and Check for
+  updates, which looks on GitHub for a newer version of the casters, packs
+  missing lines the newest casters can say, newer releases of your packs, and
+  public packs you don't have yet (with a Download button). More: RL Career
+  Hub on or off, and your version.
+- Two casters: pick a different voice pack for the analyst and you have a
+  two-person booth. Each caster only says the lines their own pack recorded.
+  A pack can also share the booth with a live voice.
+- Voice packs say which language they're recorded in. The casters only use
+  packs in their language (packs from before 2.5 are English).
+- LAN events sound like LAN events. At RL Career Hub's Worlds and Majors
+  (and any event held in a city) the crowd roars when a goal goes in: small
+  in a blowout, bigger when it takes the lead or levels it, huge late in a
+  close game and in overtime, and it cheers the final whistle of a close one.
+  It dips while the casters talk. The casters get the arena's reverb too:
+  their mics go through the PA and ring round the room, the way they do at a
+  LAN. Both can be set to every match, or off, in the settings, with a level
+  for each. The demos are called as a LAN, so you can hear it. Put your own
+  sounds (WAV: goal-small, goal-big, goal-huge, ooh, end) in Casters\crowd to
+  use them instead.
+- The live English voices keep up with the game. They make each line the
+  first time it's needed, which takes a second or two, so in play the casters
+  now say lines that are already made and make a few more for next time. A
+  goal still waits a moment for its call. The first matches after installing
+  are a little quieter while the lines get made; after that they're saved.
+  (No more "skipped a line that wasn't ready" all match, and no more
+  "Creating a resampler" messages.)
+- RL Career Hub is asked again if the players came in after the intro, so the
+  standings, form and series reach the casters more often.
+- Fixes: the exe could fail to start ("Cannot find module './app/main.js'")
+  if it was opened twice at once on its first launch; it now repairs itself.
+
 New in 2.4: live commentary in French. Open Casters\config.json with Notepad
 and add  "language": "fr"  (with a comma after the line before it), save, and
 start the casters. The first time, they download the French voices (about
@@ -331,8 +378,8 @@ Each recorded line is checked with a small speech recognizer and re-taken
 automatically if words came out garbled.
 
 
-SETTINGS  (Casters\config.json, edit with Notepad, then restart)
---------
+SETTINGS  (easiest: RL Career Casters Settings. Or Casters\config.json with
+--------   Notepad, then restart)
 volume            100        0-100 (also in the Windows volume mixer as
                              "Windows PowerShell")
 chatter           "normal"   "normal" = broadcast pace, "chatty" = more,
@@ -349,8 +396,20 @@ casters           "auto"     "one" = a single caster doing both jobs (your
 pronunciations    {}         fix how a name is said, e.g.
                              { "Kaydop": "Kay dop", "TechTron": "Tech Tron" }
 language          "en"       "fr" = live commentary in French (French
-                             voices, downloaded once, about 92 MB; voice
-                             packs are English, so they aren't used)
+                             voices, downloaded once, about 92 MB; only
+                             voice packs recorded in that language are used)
+playByPlayPack    "auto"     the play-by-play's voice: "auto" = the newest
+                             pack in your language, "live", or a pack's name
+analystPack       "same"     the analyst's voice: "same" = the play-by-play's
+                             pack does both jobs, "live", or a pack's name
+                             (two packs = two casters)
+crowd             "lan"      the crowd roars on goals: "lan" = at LAN events
+                             (Worlds, Majors, an event in a city), "always",
+                             or "off"
+crowdVolume       60         0-100: how loud the crowd is next to the casters
+reverb            "lan"      reverb on the casters, as if their mics went
+                             through the arena's PA: "lan", "always" or "off"
+reverbLevel       30         0-100: how much reverb
 rocketLeagueDir   ""         only if the game isn't found automatically
                              (the folder with Binaries and TAGame in it)
 ttsThreads        6          CPU threads for the voices
@@ -457,4 +516,6 @@ export). The caster clips were grown from the v1.0 Kokoro voices (Kokoro-82M
 by hexgrad, Apache 2.0); no real person's voice was cloned. French voices:
 Piper "upmc" (Pierre and Jessica, trained on the UPMC Pierre data from the
 MaryTTS project, CC BY-SA 4.0), run with sherpa-onnx; French pronunciation by
-espeak-ng (GPL-3.0, its data files are downloaded with the voices).
+espeak-ng (GPL-3.0, its data files are downloaded with the voices). The
+crowd is cut from "Crowd Cheering in Stadium" by vishiv on Pixabay (Pixabay
+Content License).

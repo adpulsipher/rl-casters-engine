@@ -23,8 +23,10 @@ const DEFAULTS = {
   cutIn: 'deciding',
   pronunciations: {},
   language: 'en',
-  crowd: 'on',
+  crowd: 'lan',
   crowdVolume: 60,
+  reverb: 'lan',
+  reverbLevel: 30,
 };
 
 const HELP = {
@@ -44,7 +46,8 @@ const HELP = {
     'audio: auto = one steady audio stream that keeps Bluetooth headphones and TV audio awake, so no line loses its first word; basic = the old player (one sound per line), only if auto gives you trouble.',
     'pronunciations: fix how names are said, e.g. {"Kaydop": "Kay dop"}.',
     'language: en | fr. fr = live commentary in French (French voices, downloaded once, about 92 MB). Only voice packs recorded in that language are used.',
-    'crowd: on | off. The crowd roars when a goal goes in, louder for bigger goals. crowdVolume: 0-100 (how loud the crowd is next to the casters).',
+    'crowd: lan | always | off. The crowd roars when a goal goes in, louder for bigger goals. lan = at LAN events (RL Career Hub Worlds and Majors, or an event in a city). crowdVolume: 0-100 (how loud the crowd is next to the casters).',
+    'reverb: lan | always | off. Reverb on the casters: their mics go through the arena\'s PA and ring round the room, like at a LAN. reverbLevel: 0-100 (how much reverb).',
   ],
 };
 
@@ -73,7 +76,10 @@ function loadConfig(dataDir, log) {
   cfg.cutIn = cfg.cutIn === 'saves' ? 'saves' : 'deciding';
   if (!cfg.pronunciations || typeof cfg.pronunciations !== 'object') cfg.pronunciations = {};
   cfg.language = /^(fr|french|fran[cç]ais)$/i.test(String(cfg.language || '').trim()) ? 'fr' : 'en';
-  cfg.crowd = String(cfg.crowd).toLowerCase() === 'off' || cfg.crowd === false ? 'off' : 'on';
+  const venue = (v) => { const t = String(v).toLowerCase(); return v === false || t === 'off' ? 'off' : t === 'always' ? 'always' : 'lan'; };
+  cfg.crowd = venue(cfg.crowd);
+  cfg.reverb = venue(cfg.reverb);
+  cfg.reverbLevel = Math.max(0, Math.min(100, Number.isFinite(Number(cfg.reverbLevel)) ? Number(cfg.reverbLevel) : 30));
   cfg.crowdVolume = Math.max(0, Math.min(100, Number.isFinite(Number(cfg.crowdVolume)) ? Number(cfg.crowdVolume) : 60));
   const seat = (v, d) => { const t = String(v === undefined || v === null ? d : v).trim(); return t || d; };
   cfg.playByPlayPack = seat(cfg.playByPlayPack, 'auto');

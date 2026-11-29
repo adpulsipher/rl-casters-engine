@@ -26,12 +26,16 @@ class Crowd {
     }
     this.last = {};
     this.on = config.crowd !== 'off' && !!player && !!player.canCrowd && !!this.sounds['goal-big'];
+    this.mode = config.crowd === 'always' ? 'always' : 'lan';
+    this.lan = false; // set for each match: at a LAN event (2.5)
   }
+  // heard in this match: always, or at a LAN
+  get live() { return this.on && (this.mode === 'always' || this.lan); }
   get volume() { return Math.max(0, Math.min(100, Number(this.config.crowdVolume === undefined ? 60 : this.config.crowdVolume))) / 100; }
 
   // kind: goal-small | goal-big | goal-huge | ooh | end
   play(kind) {
-    if (!this.on) return null;
+    if (!this.live) return null;
     const list = this.sounds[kind] || (kind.startsWith('goal-') ? this.sounds['goal-big'] : null);
     if (!list || !list.length) return null;
     // not the same take twice running
@@ -41,7 +45,7 @@ class Crowd {
     this.player.crowd(pick, (LEVEL[kind] || 0.8) * this.volume);
     return pick;
   }
-  stop(ms = 600) { if (this.on) this.player.crowdFade(ms); }
+  stop(ms = 600) { if (this.live) this.player.crowdFade(ms); }
 }
 
 module.exports = { Crowd, KINDS };

@@ -191,7 +191,7 @@ async function check({ version, packs, zips, log = () => {} }) {
 
 // ------------------------------------------------------------------ config.json
 // the window's choices, written back into config.json (everything else in it stays)
-const KEYS = ['language', 'playByPlayPack', 'analystPack', 'playByPlay', 'chatter', 'volume', 'units', 'crowd', 'crowdVolume', 'careerHub', 'checkLines'];
+const KEYS = ['language', 'playByPlayPack', 'analystPack', 'playByPlay', 'chatter', 'volume', 'units', 'crowd', 'crowdVolume', 'reverb', 'reverbLevel', 'careerHub', 'checkLines'];
 function saveConfig(dataDir, choices, log = () => {}) {
   const file = path.join(dataDir, 'config.json');
   let user = {};
@@ -292,17 +292,21 @@ class Settings {
 // process's own stdin/stdout instead (tests, and builds without Windows).
 async function runSettings({ exeDir, dataDir, version, log, headless = false }) {
   const { spawn } = require('child_process');
-  let child = null, write;
+  let child = null, write, ready = false;
+  const errors = [];
   if (headless || process.platform !== 'win32') {
     if (!headless) { log('The settings window needs Windows. Change config.json with a text editor instead.'); return 1; }
     write = (o) => process.stdout.write(JSON.stringify(o) + '\n');
   } else {
     const script = path.join(__dirname, 'settings-ui.ps1');
+    // no windowsHide: on Windows it also hides the first window the child shows, which here is
+    // the settings window itself. PowerShell shares this (minimized) console, so no new one opens.
     child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-STA', '-File', script,
-      '-Icon', path.join(__dirname, 'settings.ico')], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+      '-Icon', path.join(__dirname, 'settings.ico')], { stdio: ['pipe', 'pipe', 'pipe'] });
     child.stdin.setDefaultEncoding('utf8');
     write = (o) => { try { child.stdin.write(JSON.stringify(o) + '\n'); } catch (e) {} };
-    child.stderr.on('data', (d) => log(`Settings window: ${String(d).trim()}`));
+    child.stderr.on('data', (d) => { const t = String(d).trim(); if (t) { errors.push(t); log(`Settings window: ${t}`); } });
+    child.on('error', (e) => { errors.push(e.message); log(`Settings window: ${e.message}`); });
   }
   const S = new Settings({ exeDir, dataDir, version, log, send: write });
   write(await S.state());
@@ -320,13 +324,36 @@ async function runSettings({ exeDir, dataDir, version, log, headless = false }) 
         if (!line) continue;
         let msg;
         try { msg = JSON.parse(line); } catch (e) { continue; }
+        if (msg.cmd === 'ready') { ready = true; continue; }
         if (msg.cmd === 'quit') { return chain.then(() => { if (child) try { child.stdin.end(); } catch (e) {} finish(0); }); }
         chain = chain.then(() => S.handle(msg));
       }
     });
     input.on('end', () => chain.then(() => finish(0)));
-    if (child) child.on('exit', (code) => chain.then(() => finish(code ? 1 : 0)));
+    if (child) {
+      // if the window never came up, say so where it can be seen (this console is minimized)
+      const fail = (why) => {
+        log(`The settings window did not open: ${why}`);
+        if (!/settings window:/i.test(why)) showProblem(why, path.join(dataDir, 'casters.log')); // (else it showed its own box)
+      };
+      const slow = setTimeout(() => { if (!ready) fail(errors.join(' ') || 'it took too long to start'); }, 30000);
+      child.on('exit', (code) => {
+        clearTimeout(slow);
+        if (!ready) fail(errors.join(' ') || `PowerShell stopped (code ${code})`);
+        chain.then(() => finish(code ? 1 : 0));
+      });
+    }
   });
+}
+
+// a plain message box from a second PowerShell (shown normally), for when the window can't open
+function showProblem(why, logFile) {
+  try {
+    const text = `The settings window could not open.\r\n\r\n${String(why).slice(0, 600)}\r\n\r\nThe details are in ${logFile}. You can still change the settings in config.json with Notepad.`;
+    require('child_process').spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      'Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show($env:RLC_PROBLEM, "RL Career Casters", "OK", "Error")'],
+    { stdio: 'ignore', env: { ...process.env, RLC_PROBLEM: text } }).on('error', () => {});
+  } catch (e) {}
 }
 
 module.exports = { runSettings, Settings, scanPacks, generalLines, missingFrom, check, saveConfig, newer, repoOf, KEYS };

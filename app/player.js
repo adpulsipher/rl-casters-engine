@@ -5,6 +5,7 @@
 // then the next line starts. "--record file.wav" also writes everything said to one WAV file.
 
 const fs = require('fs');
+const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 
 // The audio engine (compiled once at start by PowerShell's Add-Type): one output stream that
@@ -36,6 +37,87 @@ namespace Casters {
     static short[] clip; static int pos; static float vol = 1f; static int fadeLeft, fadeLen;
     // 2.5: the crowd, a second sound under the casters (its own level; it dips while they talk)
     static short[] bed; static int bedPos; static float bedGain, duck = 1f; static int bedFadeLeft, bedFadeLen;
+    // 2.5: reverb on the casters at a LAN: their mics go through the arena's PA and ring round
+    // the room (0 = off). A convolution reverb, the way studio reverbs work: the casters' voice
+    // through an arena's impulse response (room\arena.wav), by FFT in 512-sample blocks. The
+    // room starts with 40 ms of pre-delay, so the blocks' own 21 ms delay is taken off the front
+    // of the impulse response and the result is exact. Only the casters, never the crowd.
+    const int RB = 512, RN = 1024, RH = RN / 2 + 1;
+    static float reverb = 0f; static string reverbFile = null;
+    static float[][] hRe, hIm, xRe, xIm; static int parts, xHead, rPos;
+    static readonly float[] rIn = new float[RN], rOut = new float[RB], fRe = new float[RN], fIm = new float[RN],
+      accRe = new float[RH], accIm = new float[RH];
+    static int[] rev; static float[] cosT, sinT;
+    static void InitFft() {
+      if (rev != null) return;
+      rev = new int[RN]; int bits = 0; while ((1 << bits) < RN) bits++;
+      for (int i = 0; i < RN; i++) { int r = 0; for (int b = 0; b < bits; b++) if (((i >> b) & 1) != 0) r |= 1 << (bits - 1 - b); rev[i] = r; }
+      cosT = new float[RN / 2]; sinT = new float[RN / 2];
+      for (int i = 0; i < RN / 2; i++) { cosT[i] = (float)Math.Cos(2 * Math.PI * i / RN); sinT[i] = (float)Math.Sin(2 * Math.PI * i / RN); }
+    }
+    static void Fft(float[] re, float[] im, bool inverse) {
+      for (int i = 0; i < RN; i++) { int j = rev[i]; if (j > i) { float q = re[i]; re[i] = re[j]; re[j] = q; q = im[i]; im[i] = im[j]; im[j] = q; } }
+      for (int size = 2; size <= RN; size <<= 1) {
+        int half = size >> 1, step = RN / size;
+        for (int i = 0; i < RN; i += size)
+          for (int k = 0; k < half; k++) {
+            float wr = cosT[k * step], wi = inverse ? sinT[k * step] : -sinT[k * step];
+            int a = i + k, b = a + half;
+            float tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+            re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+          }
+      }
+    }
+    // the room's impulse response, cut into 512-sample pieces, each as a spectrum
+    public static void SetReverb(string file, float wet) {
+      if (wet > 0f && file != null && file.Length > 0 && file != reverbFile) {
+        float[][] hr = null, hi = null; int p = 0;
+        try {
+          short[] ir = Load(file);
+          double e = 0; for (int i = 0; i < ir.Length; i++) e += (double)ir[i] * ir[i];
+          if (ir.Length > RB && e > 0) {
+            float g = (float)(1.0 / Math.Sqrt(e));
+            InitFft();
+            p = (ir.Length - RB + RB - 1) / RB;
+            hr = new float[p][]; hi = new float[p][];
+            float[] re = new float[RN], im = new float[RN];
+            for (int q = 0; q < p; q++) {
+              Array.Clear(re, 0, RN); Array.Clear(im, 0, RN);
+              for (int i = 0; i < RB; i++) { int k = RB + q * RB + i; if (k < ir.Length) re[i] = ir[k] * g; }
+              Fft(re, im, false);
+              hr[q] = new float[RH]; hi[q] = new float[RH];
+              Array.Copy(re, hr[q], RH); Array.Copy(im, hi[q], RH);
+            }
+          }
+        } catch (Exception ex) { Error = "reverb: " + ex.Message; p = 0; }
+        lock (lk) {
+          if (p > 0) {
+            hRe = hr; hIm = hi; parts = p; reverbFile = file;
+            xRe = new float[p][]; xIm = new float[p][];
+            for (int q = 0; q < p; q++) { xRe[q] = new float[RH]; xIm[q] = new float[RH]; }
+            xHead = 0; rPos = 0; Array.Clear(rIn, 0, RN); Array.Clear(rOut, 0, RB);
+          }
+        }
+      }
+      lock (lk) { reverb = parts > 0 ? wet : 0f; }
+    }
+    static void ReverbBlock() {
+      // overlap-save: the last two blocks of the casters' voice, as a spectrum, newest first
+      for (int i = 0; i < RN; i++) { fRe[i] = rIn[i]; fIm[i] = 0f; }
+      Fft(fRe, fIm, false);
+      xHead = (xHead + parts - 1) % parts;
+      Array.Copy(fRe, xRe[xHead], RH); Array.Copy(fIm, xIm[xHead], RH);
+      Array.Clear(accRe, 0, RH); Array.Clear(accIm, 0, RH);
+      for (int q = 0; q < parts; q++) {
+        float[] ar = xRe[(xHead + q) % parts], ai = xIm[(xHead + q) % parts], br = hRe[q], bi = hIm[q];
+        for (int k = 0; k < RH; k++) { accRe[k] += ar[k] * br[k] - ai[k] * bi[k]; accIm[k] += ar[k] * bi[k] + ai[k] * br[k]; }
+      }
+      for (int k = 0; k < RH; k++) { fRe[k] = accRe[k]; fIm[k] = accIm[k]; }
+      for (int k = RH; k < RN; k++) { fRe[k] = accRe[RN - k]; fIm[k] = -accIm[RN - k]; }
+      Fft(fRe, fIm, true);
+      for (int i = 0; i < RB; i++) rOut[i] = fRe[RB + i] / RN;
+      Array.Copy(rIn, RB, rIn, 0, RB);
+    }
     static uint seed = 22222;
     static IntPtr dev = IntPtr.Zero;
     static readonly IntPtr[] hdrs = new IntPtr[NBUF];
@@ -138,6 +220,7 @@ namespace Casters {
       lock (lk) {
         for (int i = 0; i < b.Length; i++) {
           int s = 0;
+          float v = 0f;
           if (clip != null) {
             float g = vol;
             if (fadeLen > 0) {
@@ -145,9 +228,16 @@ namespace Casters {
               if (--fadeLeft <= 0) { clip = null; fadeLen = 0; }
             }
             if (clip != null) {
-              s = (int)(clip[pos] * g);
+              v = clip[pos] * g;
+              s = (int)v;
               if (++pos >= clip.Length) clip = null;
             }
+          }
+          // the reverb: runs on between lines too, so a line rings out in the room
+          if (reverb > 0f) {
+            s += (int)(rOut[rPos] * reverb);
+            rIn[RB + rPos] = v;
+            if (++rPos >= RB) { rPos = 0; ReverbBlock(); }
           }
           // the crowd: down to 60% while a caster talks, back up in about a twentieth of a second
           duck += ((clip != null ? 0.6f : 1f) - duck) * 0.0008f;
@@ -249,6 +339,11 @@ while ($true) {
       $a = $line.Substring(4).Split(' ')
       $f = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a[1]))
       if ($stream) { [Casters.Audio]::Bed($f, [float]([int]$a[0] / 1000.0)) }
+    } elseif ($line.StartsWith('REVERB ')) {
+      # REVERB <level 0-1000> <base64 path of the room's impulse response>: the casters' reverb (0 = off)
+      $a = $line.Substring(7).Split(' ')
+      $f = $(if ($a.Length -gt 1) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a[1])) } else { '' })
+      if ($stream) { [Casters.Audio]::SetReverb($f, [float]([int]$a[0] / 1000.0)) }
     } elseif ($line.StartsWith('BEDFADE ')) {
       if ($stream) { [Casters.Audio]::BedFade([int]$line.Substring(8)) }
     } elseif ($line.StartsWith('PLAY ')) {
@@ -303,6 +398,7 @@ class WindowsPlayer {
   get canBed() { return this.mode === 'stream'; }
   bed(file, gain) { this.send(`BED ${Math.round(Math.max(0, Math.min(1, gain)) * 1000)} ` + Buffer.from(file, 'utf8').toString('base64')); }
   bedFade(ms) { this.send(`BEDFADE ${Math.round(ms)}`); }
+  reverb(file, wet) { this.send(`REVERB ${Math.round(Math.max(0, Math.min(1, wet)) * 1000)} ` + Buffer.from(file, 'utf8').toString('base64')); }
   close() { try { this.ps && this.ps.kill(); } catch (e) {} }
 }
 
@@ -316,6 +412,60 @@ class CommandPlayer { // Linux/macOS dev builds: aplay / afplay if present
 }
 
 class NullPlayer { async start() { return true; } play() {} stop() {} setVolume() {} close() {} }
+
+// 2.5: the room the casters' reverb is in (made by tools/make_reverb.py), and how loud the
+// reverb is at 100%: the room's answer then carries about as much as the voice itself
+const ROOM_IR = path.join(__dirname, 'room', 'arena.wav');
+const REVERB_GAIN = 0.75;
+
+function readMonoWav(file) {
+  try {
+    const b = fs.readFileSync(file);
+    let o = 12, data = null;
+    while (o + 8 <= b.length) { const id = b.toString('ascii', o, o + 4), n = b.readUInt32LE(o + 4); if (id === 'data') { data = b.subarray(o + 8, o + 8 + n); break; } o += 8 + n + (n & 1); }
+    if (!data) return null;
+    const x = new Float32Array(data.length >> 1);
+    for (let i = 0; i < x.length; i++) x[i] = data.readInt16LE(i * 2);
+    return x;
+  } catch (e) { return null; }
+}
+
+// the casters' voice through the room, for recordings: the stream's convolution (above, in C#)
+// done in one go. The impulse response is scaled to unit energy, as the stream does.
+function convolve(x, ir) {
+  let e = 0; for (const v of ir) e += v * v;
+  const g = 1 / Math.sqrt(e || 1);
+  let N = 1; while (N < ir.length * 2) N <<= 1;
+  const B = N - ir.length + 1;
+  const fft = (re, im, inv) => {
+    for (let i = 1, j = 0; i < N; i++) { let bit = N >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+    for (let size = 2; size <= N; size <<= 1) {
+      const ang = ((inv ? 2 : -2) * Math.PI) / size, wr = Math.cos(ang), wi = Math.sin(ang);
+      for (let i = 0; i < N; i += size) {
+        let cr = 1, ci = 0;
+        for (let k = 0; k < size / 2; k++) {
+          const a = i + k, b = a + size / 2, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+          const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+        }
+      }
+    }
+  };
+  const hr = new Float64Array(N), hi = new Float64Array(N);
+  for (let i = 0; i < ir.length; i++) hr[i] = ir[i] * g;
+  fft(hr, hi, false);
+  const out = new Float32Array(x.length);
+  const re = new Float64Array(N), im = new Float64Array(N);
+  for (let s = 0; s < x.length; s += B) {
+    re.fill(0); im.fill(0);
+    for (let i = 0; i < B && s + i < x.length; i++) re[i] = x[s + i];
+    fft(re, im, false);
+    for (let k = 0; k < N; k++) { const r = re[k] * hr[k] - im[k] * hi[k]; im[k] = re[k] * hi[k] + im[k] * hr[k]; re[k] = r; }
+    fft(re, im, true);
+    for (let i = 0; i < N && s + i < x.length; i++) out[s + i] += re[i] / N;
+  }
+  return out;
+}
 
 // Wraps a device player; tracks timing; optionally records a mix of the session.
 class Player {
@@ -352,6 +502,14 @@ class Player {
     if (this.dev && this.dev.canBed) this.dev.bed(file, g);
     this.beds = this.beds || [];
     this.beds.push({ file, at: Date.now() - this.t0, gain: Math.max(0, Math.min(1, gain)) });
+  }
+  // 2.5: the casters' reverb, 0-1 (0 = off): their mics through the arena's PA, in the room
+  reverb(level) {
+    this.reverbLevel = Math.max(0, Math.min(1, level || 0));
+    const wet = this.reverbLevel * REVERB_GAIN;
+    if (this.dev && this.dev.canBed) this.dev.reverb(ROOM_IR, wet);
+    this.reverbs = this.reverbs || [];
+    this.reverbs.push({ at: Date.now() - this.t0, wet });
   }
   crowdFade(ms) {
     if (this.dev && this.dev.canBed) this.dev.bedFade(ms);
@@ -424,6 +582,17 @@ class Player {
         const f = fadeN && i > n - fadeN ? (n - i) / fadeN : 1;
         mix[off + i] += (buf.readInt16LE(44 + i * 2) / 32768) * g * f;
       }
+    }
+    // the casters' reverb, the way the live stream does it (2.5)
+    if (this.reverbs && this.reverbs.some((r) => r.wet > 0)) {
+      const at = new Float32Array(mix.length);
+      let k = 0, cur = 0;
+      for (let i = 0; i < mix.length; i++) {
+        while (k < this.reverbs.length && (this.reverbs[k].at / 1000) * sr <= i) cur = this.reverbs[k++].wet;
+        at[i] = cur;
+      }
+      const ir = readMonoWav(ROOM_IR);
+      if (ir) { const r = convolve(mix, ir); for (let i = 0; i < mix.length; i++) mix[i] += r[i] * at[i]; }
     }
     // the crowd, ducked under the casters the way the live stream does it (2.5)
     if (this.beds && this.beds.length) {

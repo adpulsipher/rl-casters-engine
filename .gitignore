@@ -21,3 +21,4 @@ sim/out/
 __pycache__/
 *.blob
 *.exe
+!app/room/*.wav

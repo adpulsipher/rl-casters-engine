@@ -23,6 +23,8 @@ class Commentary {
     this.model = new GameModel({ log });
     this.lib = new Library({ tts, log });
     this.director = new Director({ model: this.model, lib: this.lib, speaker, config: this.config, log, trace, crowd });
+    this.crowd = crowd;
+    this.setVenue(null);
     this.director.ctx.teamName = (t) => this.teamName(t);
     this.director.ctx.onEnd = (w) => this.recordResult(w);
     this.series = null;
@@ -268,6 +270,8 @@ class Commentary {
     if (!H) return;
     this.hubCtx = H;
     this.director.ctx.hub = H;
+    this.setVenue(H);
+    this.director.prepareLive();
     const S = this.series;
     if (S && H.game && (!H.seriesId || !S.hubId || S.hubId === H.seriesId)) {
       S.hubId = H.seriesId || S.hubId;
@@ -280,6 +284,23 @@ class Commentary {
     }
   }
 
+  // 2.5: a LAN (RL Career Hub's Worlds and Majors, or an event in a city): the crowd is in,
+  // and the casters get the arena's reverb: their mics go through its PA and ring round the room
+  isLan(H) { return !!(this.config.forceLan || (H && (H.kind === 'worlds' || H.kind === 'major' || H.city))); }
+  setVenue(H) {
+    const lan = this.isLan(H);
+    if (this.crowd) this.crowd.lan = lan;
+    const mode = this.config.reverb || 'lan';
+    const amount = Number(this.config.reverbLevel === undefined ? 30 : this.config.reverbLevel) / 100;
+    const level = mode === 'off' ? 0 : mode === 'always' || lan ? amount : 0;
+    const p = this.speaker && this.speaker.player;
+    if (p && p.reverb && level !== this.reverbLevel) { p.reverb(level); this.reverbLevel = level; }
+    if (H && lan !== this.lanSaid && (this.crowd || level)) {
+      this.lanSaid = lan;
+      if (lan) this.log('A LAN event: the crowd is in, and the casters are in the arena.');
+    }
+  }
+
   intro() {
     if (this.match.introDone) return;
     this.match.introDone = true;
@@ -288,6 +309,8 @@ class Commentary {
     if (m.stateReplay) return;
     this.hubCtx = this.hubContext();
     this.director.ctx.hub = this.hubCtx;
+    this.setVenue(this.hubCtx);
+    this.director.prepareLive();
     const H = this.hubCtx;
     let S = this.startSeriesGame();
     if (H && H.game) {
@@ -384,7 +407,24 @@ class Commentary {
         if (/\{team\}/.test(tpl)) for (const team of ['Blue', 'Orange']) out.push(clip({ team }));
       });
     }
-    return out;
+    // 2.5: the calls that must land on time get made first (the welcome, kickoffs, goals, saves,
+    // the result), then a shuffle of the rest, so every kind of line has some ready soon
+    const first = /^(intro$|kickoff|goal_generic|goal_g_short|save_generic|save_g_short|epicsave_generic|end$|end_|signoff|t60|t30|t10|ot$)/;
+    const cats = new Map();
+    for (const [cat, list] of Object.entries(C.LINES)) for (const tpl of list) cats.set(C.fill(tpl, {}) || tpl, cat);
+    const key = (c) => cats.get(c.text) || '';
+    const rest = out.filter((c) => !first.test(key(c)));
+    for (let i = rest.length - 1; i > 0; i--) { const j = (i * 7919 + 13) % (i + 1); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+    // the first ones a round of each kind, so the first few dozen cover every kind
+    const byCat = new Map();
+    for (const c of out.filter((x) => first.test(key(x)))) { const k = key(c); if (!byCat.has(k)) byCat.set(k, []); byCat.get(k).push(c); }
+    const lead = [];
+    for (let round = 0; lead.length < out.length; round++) {
+      let any = false;
+      for (const l of byCat.values()) if (l[round]) { lead.push(l[round]); any = true; }
+      if (!any) break;
+    }
+    return [...lead, ...rest];
   }
 
   // every ordinary word in the line bank (used to check recordings; names are left out)

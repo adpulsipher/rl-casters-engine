@@ -67,7 +67,8 @@ def main():
 
     raw, _ = build_runtime_raw(extra, out)
     h = hashlib.sha1(raw).hexdigest()[:8]
-    code = b['code']
+    # the bootstrap from this repo (not the base exe's), so fixes to it ship
+    code = open(os.path.join(HERE, 'bootstrap.js'), 'rb').read()
     code = re.sub(rb"const VERSION = '[^']+'", b"const VERSION = '" + a.version.encode() + b"'", code)
     code = re.sub(rb"const BUILD = '[^']+'", b"const BUILD = '" + a.version.encode() + b'-' + h.encode() + b"'", code)
     b['code'] = code

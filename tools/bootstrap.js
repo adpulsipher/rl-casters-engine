@@ -15,6 +15,13 @@ function writable(dir) {
   try { fs.mkdirSync(dir, { recursive: true }); const t = path.join(dir, '.w'); fs.writeFileSync(t, '1'); fs.unlinkSync(t); return true; } catch (e) { return false; }
 }
 
+// a runtime folder is only used when it is all there (2.5: a launch that raced another one, or
+// a locked file, could leave a folder marked done with files missing)
+function complete(dir) {
+  return ['.ok', 'index.js', path.join('app', 'main.js')].every((f) => fs.existsSync(path.join(dir, f)));
+}
+
+// unpacks into a folder of its own, then moves it into place; returns the folder to run from
 function unpack(target) {
   const sea = require('node:sea');
   const packed = Buffer.from(sea.getAsset('runtime'));
@@ -31,21 +38,26 @@ function unpack(target) {
     off += f.n;
   }
   fs.writeFileSync(path.join(tmp, '.ok'), BUILD);
-  fs.rmSync(target, { recursive: true, force: true });
-  fs.renameSync(tmp, target);
+  // another launch got there first: use its folder, never delete it from under it
+  if (complete(target)) { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {} return target; }
+  try { fs.rmSync(target, { recursive: true, force: true }); } catch (e) {}
+  try { fs.renameSync(tmp, target); return target; } catch (e) {
+    if (complete(target)) { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e2) {} return target; }
+    return tmp; // the old folder can't be moved aside (a file in use): run from the fresh copy
+  }
 }
 
 async function start() {
   const exeDir = path.dirname(process.execPath);
   let base = path.join(exeDir, 'Casters');
   if (!writable(base)) base = path.join(process.env.LOCALAPPDATA || os.homedir(), 'RL Career Casters');
-  const runtime = path.join(base, 'runtime', BUILD);
-  if (!fs.existsSync(path.join(runtime, '.ok'))) {
+  let runtime = path.join(base, 'runtime', BUILD);
+  if (!complete(runtime)) {
     console.log('Setting up (first launch of this version)...');
-    unpack(runtime);
-    // remove older versions
+    runtime = unpack(runtime);
+    // remove older versions (not this one, nor another launch's copy being unpacked)
     for (const d of fs.readdirSync(path.join(base, 'runtime'))) {
-      if (d !== BUILD) try { fs.rmSync(path.join(base, 'runtime', d), { recursive: true, force: true }); } catch (e) {}
+      if (!d.startsWith(BUILD)) try { fs.rmSync(path.join(base, 'runtime', d), { recursive: true, force: true }); } catch (e) {}
     }
   }
   const req = createRequire(path.join(runtime, 'index.js'));

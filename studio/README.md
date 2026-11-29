@@ -91,6 +91,11 @@ pack and RL Career Casters 2.0 plays both; "Combine voice packs.bat" makes them 
   then has lines where he says who he is at the start of a broadcast ("Hey everyone,
   explosivegopher here."), used by RL Career Casters 2.3 or newer. `caster_say` sets how the name
   is said (`"Explosive Gopher"`). Leave both out for a pack without them.
+- `language` (2.5, default `"en"`): what the pack is recorded in. The casters only use packs in
+  their own language, so this is how a French pack would be told apart later.
+- `source` (2.5, optional): the pack's GitHub page, such as
+  `"https://github.com/adpulsipher/explosivegopher-voicepack"`. RL Career Casters Settings uses it
+  to find newer releases and add-ons of the pack for its players.
 - A names-only add-on (say, every player in a custom RL Career Hub world): copy settings.json,
   point `players_file` and `teams_file` at the new lists, set `"already_in"` to the full pack's
   zip, and run `record --addon --settings <that file>`. Only those names' lines are recorded.

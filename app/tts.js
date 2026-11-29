@@ -115,6 +115,23 @@ function wavBuffer(samples, sr) {
 }
 
 // ----------------------------------------------------- line checking
+// a windowed-sinc resampler (plenty for speech recognition)
+function resample(x, from, to) {
+  const ratio = to / from, n = Math.floor(x.length * ratio), out = new Float32Array(n);
+  const cut = Math.min(1, ratio) * 0.95, half = 12;
+  for (let i = 0; i < n; i++) {
+    const c = i / ratio, k0 = Math.floor(c);
+    let s = 0, w = 0;
+    for (let k = k0 - half + 1; k <= k0 + half; k++) {
+      if (k < 0 || k >= x.length) continue;
+      const d = c - k, sinc = d === 0 ? 1 : Math.sin(Math.PI * cut * d) / (Math.PI * cut * d);
+      const win = 0.5 + 0.5 * Math.cos((Math.PI * d) / half);
+      const g = sinc * win; s += x[k] * g; w += g;
+    }
+    out[i] = w ? s / w : 0;
+  }
+  return out;
+}
 const words = (s) => String(s).toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
 
 class LineChecker {
@@ -128,6 +145,8 @@ class LineChecker {
   }
   // share of the line's ordinary words that were actually heard
   score(text, samples, sr) {
+    // the checker listens at 16 kHz: resample here (else sherpa does it, and logs it every time)
+    if (sr !== 16000) { samples = resample(samples, sr, 16000); sr = 16000; }
     const all = words(text);
     const expect = all.filter((w) => this.vocab.has(w));
     const padded = new Float32Array(samples.length + Math.round(sr * 0.3));
@@ -276,9 +295,12 @@ class TTS {
     const c = job.clip;
     const t0 = Date.now();
     // urgent lines get two takes; prepared lines up to four, plus a careful fifth if all were garbled
-    const maxTakes = this.checker ? (job.prio === 0 ? 2 : 4) : 1;
+    // (2.5: lines for this match get two, so the match isn't kept waiting; the background, four)
+    const maxTakes = this.checker ? (job.prio === 2 ? 4 : 2) : 1;
     let best = null;
     for (let i = 0; i < maxTakes + 1; i++) {
+      // 2.5: something more urgent is waiting: keep the best take so far and get to it
+      if (best && this.queue.some((j) => j.prio < job.prio)) break;
       if (i === maxTakes && (job.prio === 0 || !best || best.score >= 0.6)) break;
       const audio = await this.take(c, i === maxTakes ? 3 : i);
       const secs = audio.samples.length / audio.sampleRate;
@@ -313,6 +335,7 @@ function wavMs(file, size) {
 }
 
 class FrenchTTS extends TTS {
+  get isQuick() { return true; } // Piper: a line in a few hundred ms, so lines can be made when needed
   async init() {
     const t0 = Date.now();
     const M = this.modelDir;
