@@ -30,6 +30,19 @@ def blob_of(exe):
     raise SystemExit(f'{exe} has no NODE_SEA_BLOB: use an RL Career Casters release exe as --base')
 
 
+def build_settings(out):
+    """2.5: the settings window (windows/settings/Settings.cs), a small .NET Framework program
+    so it opens straight away. It ships inside the exe (app/settings.exe) and next to it."""
+    src = os.path.join(HERE, '..', 'windows', 'settings', 'Settings.cs')
+    ico = os.path.join(HERE, '..', 'windows', 'installer', 'casters.ico')
+    if not shutil.which('mcs'):
+        if os.path.exists(out): print('mcs not found: using the settings.exe already built'); return
+        sys.exit('mcs (mono) is needed to build the settings window: apt install mono-mcs libmono-system-windows-forms4.0-cil libmono-system-web-extensions4.0-cil')
+    subprocess.check_call(['mcs', '-target:winexe', '-optimize+', '-nologo', '-out:' + out, '-win32icon:' + ico,
+                           '-r:System.Windows.Forms.dll', '-r:System.Drawing.dll', '-r:System.Web.Extensions.dll', src])
+    print('built', out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--base', required=True, help='an RL Career Casters release exe')
@@ -38,6 +51,7 @@ def main():
     ap.add_argument('--app', default=os.path.join(HERE, '..', 'app'))
     a = ap.parse_args()
 
+    build_settings(os.path.join(a.app, 'settings.exe'))
     b = parse_blob(blob_of(a.base))
     (key, gz), = b['assets']
     man, files, _ = parse_runtime(gz)

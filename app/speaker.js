@@ -9,6 +9,7 @@ const fs = require('fs');
 // every line is evened out to the same loudness when it's rendered (tts.js); this only keeps
 // the big moments a touch louder (0 dB, -1 dB, -2 dB)
 const MOOD_GAIN = { hype: 1, lively: 0.89, calm: 0.79 };
+const { levelGain } = require('./loudness');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // which caster says a line (2.5: with two casters it's the seat, whatever the line's job)
 const seatOf = (c) => (c && (c.seat || c.role)) || 'pbp';
@@ -100,7 +101,8 @@ class Speaker {
         me.clip = clip; me.res = res; me.clipAt = Date.now(); me.clipEnd = me.clipAt + (res.ms || clip.ms || 0);
         if (utt.onClip) utt.onClip(clip, i);
         if (this.onLine) this.onLine(clip);
-        const play = { ...res, gain: MOOD_GAIN[clip.mood] || 1 };
+        // (2.5: every line levelled to the same loudness first, whichever pack it's from)
+        const play = { ...res, gain: (MOOD_GAIN[clip.mood] || 1) * levelGain(res.file) };
         const played = await (i === 0 && over && this.player.playing ? this.player.playOver(play, OVER_MS) : this.player.play(play));
         this.lastSpokeAt = Date.now();
         if (this.onLineEnd) this.onLineEnd(clip, played === false ? 'cut' : 'done');

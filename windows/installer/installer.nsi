@@ -14,6 +14,7 @@ ManifestDPIAware true
 
 !define APP "RL Career Casters"
 !define EXE "RL Career Casters.exe"
+!define SETTINGS "RL Career Casters Settings.exe"
 !define ICO "RL Career Casters.ico"
 !define REGKEY "Software\RL Career Casters"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\RLCareerCasters"
@@ -23,7 +24,8 @@ OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\${APP}"
 InstallDirRegKey HKCU "${REGKEY}" "InstallDir"
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
+; not solid: a solid installer unpacks everything before its window appears
+SetCompressor lzma
 BrandingText " "
 
 VIProductVersion "${VERSION}.0"
@@ -134,6 +136,7 @@ Section "RL Career Casters" SecApp
   SetOutPath "$INSTDIR"
   Call CloseCasters
   File "${SRC}\${EXE}"
+  File "${SRC}\${SETTINGS}"
   File "${SRC}\README.txt"
   File "${SRC}\RL Career Casters.ico"
   File "${SRC}\*.bat"
@@ -156,8 +159,8 @@ Section "RL Career Casters" SecApp
 
   CreateDirectory "$SMPROGRAMS\${APP}"
   CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${ICO}" 0
-  ; 2.5: the settings window (its console stays minimized behind it)
-  CreateShortcut "$SMPROGRAMS\${APP}\${APP} Settings.lnk" "$INSTDIR\${EXE}" "--settings" "$INSTDIR\${ICO}" 0 SW_SHOWMINIMIZED
+  ; 2.5: the settings window (a program of its own, so it opens straight away)
+  CreateShortcut "$SMPROGRAMS\${APP}\${APP} Settings.lnk" "$INSTDIR\${SETTINGS}" "" "$INSTDIR\${ICO}" 0
   CreateShortcut "$SMPROGRAMS\${APP}\Demo.lnk" "$INSTDIR\Demo.bat" "" "$INSTDIR\${ICO}" 0
   CreateShortcut "$SMPROGRAMS\${APP}\Demo in French.lnk" "$INSTDIR\Demo in French.bat" "" "$INSTDIR\${ICO}" 0
   CreateShortcut "$SMPROGRAMS\${APP}\User guide.lnk" "$INSTDIR\README.txt"
@@ -183,7 +186,7 @@ SectionGroupEnd
 
 ; ------------------------------------------------------------------ helpers
 Function OpenSettings
-  ExecShell "" "$INSTDIR\${EXE}" "--settings" SW_SHOWMINIMIZED
+  ExecShell "" "$INSTDIR\${SETTINGS}"
 FunctionEnd
 
 ; the exe can't be replaced while the casters are running
@@ -367,6 +370,7 @@ Section "Uninstall"
   ${EndIf}
 
   Delete "$INSTDIR\${EXE}"
+  Delete "$INSTDIR\${SETTINGS}"
   Delete "$INSTDIR\README.txt"
   Delete "$INSTDIR\${ICO}"
   !insertmacro DELETE_BATS

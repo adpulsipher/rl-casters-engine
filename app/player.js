@@ -35,6 +35,9 @@ namespace Casters {
 
     static readonly object lk = new object();
     static short[] clip; static int pos; static float vol = 1f; static int fadeLeft, fadeLen;
+    // 2.5: each line's own gain (its level, and its mood), on top of the volume; GAIN sets the next one
+    static float clipGain = 1f, nextGain = 1f;
+    public static void Gain(float g) { lock (lk) { nextGain = g; } }
     // 2.5: a line being talked over: it carries on under the other caster, quieter, and trails off
     static short[] tail; static int tailPos, tailLen, tailLeft; static float tailVol;
     const float TAIL_GAIN = 0.6f;
@@ -141,7 +144,7 @@ namespace Casters {
     }
     public static void Play(string file) {
       short[] x = Load(file);
-      lock (lk) { clip = x.Length > 0 ? x : null; pos = 0; fadeLen = 0; }
+      lock (lk) { clip = x.Length > 0 ? x : null; pos = 0; fadeLen = 0; clipGain = nextGain; }
     }
     public static void Stop() { lock (lk) { clip = null; fadeLen = 0; tail = null; } }
     // the other caster talks over this one: what's playing trails off over ms under the new line
@@ -149,9 +152,9 @@ namespace Casters {
       short[] x = Load(file);
       lock (lk) {
         if (clip != null && pos < clip.Length && fadeLen == 0) {
-          tail = clip; tailPos = pos; tailVol = vol; tailLen = tailLeft = Math.Max(1, ms * RATE / 1000);
+          tail = clip; tailPos = pos; tailVol = vol * clipGain; tailLen = tailLeft = Math.Max(1, ms * RATE / 1000);
         }
-        clip = x.Length > 0 ? x : null; pos = 0; fadeLen = 0;
+        clip = x.Length > 0 ? x : null; pos = 0; fadeLen = 0; clipGain = nextGain;
       }
     }
     public static void Fade(int ms) {
@@ -235,7 +238,7 @@ namespace Casters {
           int s = 0;
           float v = 0f;
           if (clip != null) {
-            float g = vol;
+            float g = vol * clipGain;
             if (fadeLen > 0) {
               g *= (float)fadeLeft / fadeLen;
               if (--fadeLeft <= 0) { clip = null; fadeLen = 0; }
@@ -364,6 +367,9 @@ while ($true) {
       if ($stream) { [Casters.Audio]::SetReverb($f, [float]([int]$a[0] / 1000.0)) }
     } elseif ($line.StartsWith('BEDFADE ')) {
       if ($stream) { [Casters.Audio]::BedFade([int]$line.Substring(8)) }
+    } elseif ($line.StartsWith('GAIN ')) {
+      # GAIN <x1000>: the next line's own gain (its level and mood)
+      if ($stream) { [Casters.Audio]::Gain([float]([int]$line.Substring(5) / 1000.0)) }
     } elseif ($line.StartsWith('OVER ')) {
       # OVER <ms> <base64 path>: the other caster talks over this one (what's playing trails off)
       $a = $line.Substring(5).Split(' ')
@@ -416,6 +422,7 @@ class WindowsPlayer {
   }
   fade(ms, pct) { this.send(`FADE ${Math.round(ms)} ${this.level(pct)}`); }
   play(file) { this.send('PLAY ' + Buffer.from(file, 'utf8').toString('base64')); }
+  gain(g) { this.send(`GAIN ${Math.round(Math.max(0, Math.min(8, g)) * 1000)}`); }
   over(file, ms) { this.send(`OVER ${Math.round(ms)} ` + Buffer.from(file, 'utf8').toString('base64')); }
   stop() { this.send('STOP'); }
   // the crowd (2.5): only the steady stream can play it under the casters
@@ -566,10 +573,17 @@ class Player {
   begin(clip, overMs = 0) {
     this.pending = null;
     const gain = clip.gain || 1;
-    // (talking over: the new line starts first, so the one trailing off keeps its own volume)
-    if (overMs) this.dev.over(clip.file, overMs);
-    if (gain !== this.lastGain) { this.dev.setVolume(this.volume * gain); this.lastGain = gain; }
-    if (!overMs) this.dev.play(clip.file);
+    if (this.dev.canBed && this.dev.gain) {
+      // the steady stream: the line's gain goes with the line (a line trailing off keeps its own)
+      if (this.devVolume !== this.volume) { this.dev.setVolume(this.volume); this.devVolume = this.volume; }
+      if (gain !== this.lastGain) { this.dev.gain(gain); this.lastGain = gain; }
+      if (overMs) this.dev.over(clip.file, overMs); else this.dev.play(clip.file);
+    } else {
+      // (talking over: the new line starts first, so the one trailing off keeps its own volume)
+      if (overMs) this.dev.over(clip.file, overMs);
+      if (gain !== this.lastGain) { this.dev.setVolume(this.volume * Math.min(1, gain)); this.lastGain = gain; }
+      if (!overMs) this.dev.play(clip.file);
+    }
     const rec = { file: clip.file, at: Date.now() - this.t0, ms: clip.ms, gain };
     this.clips.push(rec);
     return new Promise((resolve) => {

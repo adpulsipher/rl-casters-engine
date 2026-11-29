@@ -45,6 +45,8 @@ def main():
     src = tempfile.mkdtemp(prefix='casters-setup-')
     try:
         shutil.copyfile(a.exe, os.path.join(src, 'RL Career Casters.exe'))
+        # the settings window, next to the exe (built with it: tools/build.py)
+        shutil.copyfile(os.path.join(ROOT, 'app', 'settings.exe'), os.path.join(src, 'RL Career Casters Settings.exe'))
         guide = open(os.path.join(ROOT, 'docs', 'USER-GUIDE.txt'), encoding='utf-8').read()
         open(os.path.join(src, 'README.txt'), 'w', encoding='utf-8', newline='\r\n').write(guide)
         shutil.copyfile(os.path.join(WIN, 'installer', 'casters.ico'), os.path.join(src, 'RL Career Casters.ico'))

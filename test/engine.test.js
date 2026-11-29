@@ -707,6 +707,27 @@ test('two casters: chunks of lines each, handed over at breaks; a cut-in is the 
   assert.strictEqual(d.seat('pbp_flow', [L('pbp', 'Back to it.')], null)[0].seat, 'color');
 });
 
+test('every caster line is levelled to the same loudness, never pushed into clipping (2.5)', () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const { levelGain, measure, TARGET_DB } = require('../app/loudness');
+  const { wavBuffer } = require('../app/tts');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rlcc-level-'));
+  // "speech": a tone in bursts with silences, recorded quiet and loud
+  const make = (name, amp, spiky = false) => {
+    const sr = 24000, x = new Float32Array(sr * 2);
+    for (let i = 0; i < x.length; i++) if (Math.floor(i / 4800) % 2 === 0) x[i] = amp * Math.sin(i * 0.07) * (spiky && i % 997 === 0 ? 6 : 1);
+    const f = path.join(dir, name); fs.writeFileSync(f, wavBuffer(x, sr)); return f;
+  };
+  const quiet = make('quiet.wav', 0.05), loud = make('loud.wav', 0.6);
+  for (const f of [quiet, loud]) {
+    const m = measure(f), after = m.db + 20 * Math.log10(levelGain(f));
+    assert.ok(Math.abs(after - TARGET_DB) < 0.5, `${path.basename(f)}: ${after.toFixed(1)} dB`);
+  }
+  // a line with spikes is only raised until its loudest sample would clip
+  const spiky = make('spiky.wav', 0.05, true);
+  assert.ok(measure(spiky).peak * levelGain(spiky) <= 0.94);
+});
+
 // ---------------------------------------------------------------- French (2.4)
 test('the French lines match the English bank line for line, and every one fills in', () => {
   try {

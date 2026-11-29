@@ -22,3 +22,4 @@ __pycache__/
 *.blob
 *.exe
 !app/room/*.wav
+app/settings.exe

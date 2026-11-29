@@ -115,7 +115,10 @@ on other systems use `--silent` to see the lines without sound.
 
 **Building the exe:** `python tools/build.py --base "RL Career Casters.exe" --version 2.0.1` takes a
 release exe as the base (its Node runtime and native speech-engine DLLs), swaps in `app/`, and
-injects the new bundle (needs `pip install pefile` and Node for `npx postject`).
+injects the new bundle (needs `pip install pefile` and Node for `npx postject`). It also builds the settings
+window, `windows/settings/Settings.cs`, into `app/settings.exe` with mono's `mcs` (a WinForms program on
+.NET Framework 4, which every Windows 10 and 11 has; it opens at once and runs the exe hidden, with
+`--settings --headless`, for everything it does). `app/settings-ui.ps1` is the fallback window.
 
 **Building the installer:** `python tools/installer.py --exe "RL Career Casters.exe" --version 2.4.0`
 makes `RL Career Casters Setup 2.4.0.exe` with NSIS 3 (`apt install nsis`, or NSIS on Windows; no

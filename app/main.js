@@ -68,6 +68,18 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
 
   // 2.5: RL Career Casters Settings, a window instead of editing config.json
   if (settings) {
+    // the settings window is a program of its own (2.5): next to the exe, or the copy inside it;
+    // it starts this exe again, out of sight, to do the work. Only without it: the old window.
+    if (process.platform === 'win32' && !argv.includes('--headless') && !argv.includes('--powershell')) {
+      const own = [path.join(exeDir, 'RL Career Casters Settings.exe'), path.join(__dirname, 'settings.exe')].find((f) => fs.existsSync(f));
+      const engine = process.execPath && /\.exe$/i.test(process.execPath) && !/node\.exe$/i.test(process.execPath) ? process.execPath : null;
+      if (own && engine) {
+        try {
+          require('child_process').spawn(own, ['--engine', engine], { detached: true, stdio: 'ignore' }).unref();
+          return 0;
+        } catch (e) { log(`Could not open the settings window: ${e.message}`); }
+      }
+    }
     try { return await require('./settings').runSettings({ exeDir, dataDir, version, log, headless: argv.includes('--headless') }); }
     // (no waiting for Enter: the settings window hides this console)
     catch (e) { log(`Could not open the settings: ${e.message}`); try { require('./settings').showProblem(e.message, path.join(dataDir, 'casters.log')); } catch (e2) {} return 1; }

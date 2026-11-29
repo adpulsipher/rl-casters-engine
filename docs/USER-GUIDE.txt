@@ -28,7 +28,7 @@ packs stay.
 
 To change anything (the language, which voice each caster uses, how much they
 talk, the crowd, voice packs), start "RL Career Casters Settings" from the
-Start menu, or double-click "RL Career Casters Settings.bat". No Notepad
+Start menu, or double-click "RL Career Casters Settings.exe". No Notepad
 needed.
 
 Windows may say "Windows protected your PC" because the casters aren't
@@ -73,10 +73,10 @@ two voice packs, a settings window, and the crowd.
 - They talk like a broadcast now: fewer two-word calls ("Sent long.", "Early
   jump!"), more real analysis when the play is calm, and once a game is
   decided they drift off to the standings, the season, the bracket and the
-  series. A goal or a big save still cuts in, at the next pause between words.
+  series. A goal or a big save still cuts in.
   No line is said three times in a match.
-- RL Career Casters Settings: a normal Windows window with three tabs.
-  Casters: the language, the voice for the play-by-play and for the analyst,
+- RL Career Casters Settings: a normal Windows window with three tabs, open
+  the moment you click it. Casters: the language, the voice for each caster,
   how much they talk, the volume, the crowd. Voice packs: what's here, how
   many lines and names, add-ons to combine (no more .bat), and Check for
   updates, which looks on GitHub for a newer version of the casters, packs
@@ -104,6 +104,9 @@ two voice packs, a settings window, and the crowd.
   for each. The demos are called as a LAN, so you can hear it. Put your own
   sounds (WAV: goal-small, goal-big, goal-huge, ooh, end) in Casters\crowd to
   use them instead.
+- Every caster line plays at the same loudness, whichever pack it's from:
+  each line is levelled as it's played, so a quiet pack and a loud one sit
+  together, and a hype line is as loud as any other hype line.
 - The live English voices keep up with the game. They make each line the
   first time it's needed, which takes a second or two, so in play the casters
   now say lines that are already made and make a few more for next time. A
