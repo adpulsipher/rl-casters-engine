@@ -108,7 +108,8 @@ class Commentary {
   name(n) { return n ? W.speakName(n, this.config.pronunciations) : null; }
   // the voice pack's own caster name (a real one, not "Caster"), for the lines where he says who he is
   casterName() {
-    const t = this.tts, c = t && t.strict && t.info && t.info.casters;
+    // (2.5: the play-by-play's own pack, when each caster has a voice of their own)
+    const t = this.tts, pbpPack = t && (t.isPack ? t.isPack('pbp') : t.strict), c = pbpPack && t.info && t.info.casters;
     const n = c && String(c.pbp || '').trim();
     return n && !/^(caster|play-by-play|analyst)$/i.test(n) ? n : null;
   }

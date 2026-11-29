@@ -50,7 +50,7 @@ class Library {
     if (say) c.say = say;
     return c;
   }
-  recorded(clip) { return this.tts.strict ? this.tts.has(clip) : true; }
+  recorded(clip) { return this.tts.recorded ? this.tts.recorded(clip) : this.tts.strict ? this.tts.has(clip) : true; }
   ready(clip) { return this.tts.has(clip); }
 
   // how long a line takes to say, in ms

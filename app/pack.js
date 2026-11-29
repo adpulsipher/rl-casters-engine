@@ -99,7 +99,7 @@ async function importPack({ file, packsDir, log }) {
     lines.push({ role: l.role, mood: l.mood, text: l.text, src });
   }
   fs.mkdirSync(path.join(dest, WAV_DIR), { recursive: true });
-  fs.writeFileSync(path.join(dest, 'pack.json'), JSON.stringify({ format: 'lazy', zip: file, name: man.name || path.basename(file), created: man.created, kbps: man.kbps, source: path.basename(file), casters: man.casters, oneVoice: !!man.oneVoice, players: man.players, teams: man.teams, lines }));
+  fs.writeFileSync(path.join(dest, 'pack.json'), JSON.stringify({ format: 'lazy', zip: file, name: man.name || path.basename(file), created: man.created, kbps: man.kbps, source: path.basename(file), casters: man.casters, oneVoice: !!man.oneVoice, language: man.language || 'en', source: man.source, players: man.players, teams: man.teams, lines }));
   log(`Added voice pack ${path.basename(file)}: ${lines.length} lines${bad ? ` (${bad} missing from the zip)` : ''}. Each line is prepared the first time it's used.`);
   return dest;
 }
@@ -264,4 +264,43 @@ class PackSet {
   close() { this.voices.forEach((v) => v.close && v.close()); }
 }
 
-module.exports = { PACK_TYPE, findPackZips, addonsFor, importPack, PackVoice, PackSet, norm, keyOf, openZip, listEntries, readEntry, readManifest };
+// 2.5: a voice for each seat. The play-by-play's lines come from one voice (a pack, or the
+// live voices) and the analyst's from another: two packs make a two-person booth. Each
+// caster only says lines their own voice has.
+class SeatVoices {
+  constructor({ pbp, color }) {
+    this.seats = { pbp, color };
+    this.strict = !!(pbp.strict && color.strict);
+    const cast = (v, role) => (v.strict && v.info && v.info.casters ? v.info.casters[v.info.oneVoice ? 'pbp' : role] || v.info.casters.pbp : null);
+    const main = pbp.strict ? pbp.info : color.strict ? color.info : {};
+    const packs = [pbp, color].filter((v) => v.strict);
+    const uniq = (k) => [...new Set(packs.flatMap((v) => (v.info && v.info[k]) || []))];
+    this.info = {
+      ...main, oneVoice: false, seats: true,
+      name: [...new Set(packs.map((v) => v.info.name))].join(' + ') || 'live voices',
+      casters: { pbp: cast(pbp, 'pbp'), color: cast(color, 'color') },
+      // the names a pack has recorded: the play-by-play's pack first (it says most of them)
+      players: pbp.strict ? (pbp.info.players || []) : uniq('players'), teams: pbp.strict ? (pbp.info.teams || []) : uniq('teams'),
+    };
+  }
+  of(c) { return this.seats[c && c.role === 'color' ? 'color' : 'pbp']; }
+  isPack(role) { return !!this.seats[role === 'color' ? 'color' : 'pbp'].strict; }
+  // a line exists: a pack has to have recorded it; the live voices can say anything
+  recorded(c) { const v = this.of(c); return v.strict ? v.has(c) : true; }
+  find(c) { const v = this.of(c); return v.find ? v.find(c) : null; }
+  has(c) { return this.of(c).has(c); }
+  request(c, p) { return this.of(c).request(c, p); }
+  durationOf(c) { const v = this.of(c); return v.durationOf ? v.durationOf(c) : 0; }
+  prefetch(c, p) { const v = this.of(c); if (v.prefetch) v.prefetch(c, p); }
+  dropBackground() { for (const v of new Set(Object.values(this.seats))) if (v.dropBackground) v.dropBackground(); }
+  get queued() { return [...new Set(Object.values(this.seats))].reduce((a, v) => a + (v.queued || 0), 0); }
+  get busy() { return [...new Set(Object.values(this.seats))].some((v) => v.busy); }
+  get avgRenderMs() { return Math.max(...[...new Set(Object.values(this.seats))].map((v) => v.avgRenderMs || 0)); }
+  get size() { return [...new Set(Object.values(this.seats))].reduce((a, v) => a + (v.size || 0), 0); }
+  close() { for (const v of new Set(Object.values(this.seats))) if (v.close) v.close(); }
+}
+
+// what language a pack is recorded in (packs from before 2.5 don't say: English)
+const languageOf = (man) => (man && /^fr/i.test(String(man.language || '')) ? 'fr' : 'en');
+
+module.exports = { PACK_TYPE, findPackZips, addonsFor, importPack, PackVoice, PackSet, SeatVoices, languageOf, norm, keyOf, openZip, listEntries, readEntry, readManifest };

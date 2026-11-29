@@ -102,84 +102,105 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
     }
   }
 
-  // ---- voices: a recorded voice pack if there is one, otherwise live Pocket TTS
-  // (in French, always the live French voices: voice packs are recorded in English)
-  let tts = null;
-  if (cfg.voicePack !== 'off' && cfg.language === 'fr') {
-    try { if ((await pack.findPackZips([exeDir, dataDir])).length) log('Voice packs are in English, so the French voices are used instead.'); } catch (e) {}
-  }
-  if (cfg.voicePack !== 'off' && cfg.language !== 'fr') {
+  // ---- voices: for each caster, a recorded voice pack or the live voices (2.5: one pack per
+  // seat - two packs make a two-person booth - and only packs in the casters' language)
+  const LANG = { en: 'English', fr: 'French' };
+  const seatChoice = cfg.voicePack === 'off' ? { pbp: 'live', color: 'live' } : { pbp: cfg.playByPlayPack, color: cfg.analystPack };
+  const seatPack = { pbp: null, color: null };
+  if (seatChoice.pbp !== 'live' || seatChoice.color !== 'live') {
     const packsDir = path.join(dataDir, 'packs');
     try {
       const zips = await pack.findPackZips([exeDir, dataDir]);
-      // the newest full pack, plus any add-on packs made for it (new lines recorded later)
-      const mainZip = zips.find((z) => !z.man.addon);
-      const addons = mainZip ? pack.addonsFor(mainZip, zips) : [];
-      let dirs = [];
-      if (mainZip) {
-        for (const z of [mainZip, ...addons]) dirs.push({ dir: await pack.importPack({ file: z.file, packsDir, log }), zip: z.file });
-      } else if (fs.existsSync(packsDir)) {
-        const imported = fs.readdirSync(packsDir).filter((d) => fs.existsSync(path.join(packsDir, d, 'pack.json')))
-          .map((d) => ({ d, t: fs.statSync(path.join(packsDir, d, 'pack.json')).mtimeMs })).sort((a, b) => b.t - a.t);
-        if (imported.length) dirs = [{ dir: path.join(packsDir, imported[0].d), zip: null }];
-      }
-      if (dirs.length) {
+      const mains = zips.filter((z) => !z.man.addon);
+      const ofLang = mains.filter((z) => pack.languageOf(z.man) === cfg.language);
+      const loaded = new Map();
+      const load = async (choice, who) => {
+        if (choice === 'live') return null;
+        let main = choice === 'auto' || choice === 'same' ? ofLang[0] : mains.find((z) => pack.norm(z.man.name || '') === pack.norm(choice));
+        if (!main && choice !== 'auto' && choice !== 'same') {
+          log(`The voice pack "${choice}" for the ${who} isn't here (put its zip next to the exe).` + (ofLang[0] ? ` Using "${ofLang[0].man.name}" instead.` : ' Using the live voices.'));
+          main = ofLang[0];
+        }
+        if (main && pack.languageOf(main.man) !== cfg.language) {
+          log(`"${main.man.name}" is recorded in ${LANG[pack.languageOf(main.man)]}, and the casters are set to ${LANG[cfg.language]}: the ${who} uses the live voices.`);
+          return null;
+        }
+        if (!main) {
+          // no zip at all: a pack imported by an older version that's still in the Casters folder
+          if (mains.length || cfg.language !== 'en' || !fs.existsSync(packsDir)) return null;
+          const imported = fs.readdirSync(packsDir).filter((d) => fs.existsSync(path.join(packsDir, d, 'pack.json')))
+            .map((d) => ({ d, t: fs.statSync(path.join(packsDir, d, 'pack.json')).mtimeMs })).sort((x, y) => y.t - x.t);
+          if (!imported.length) return null;
+          if (loaded.has('imported')) return loaded.get('imported');
+          const v = new pack.PackVoice(path.join(packsDir, imported[0].d), { zipFile: null, processVoice, wavBuffer, log });
+          await v.open(); loaded.set('imported', v);
+          return v;
+        }
+        if (loaded.has(main.file)) return loaded.get(main.file);
         const voices = [];
-        for (const d of dirs) { const v = new pack.PackVoice(d.dir, { zipFile: d.zip, processVoice, wavBuffer, log }); await v.open(); voices.push(v); }
-        tts = voices.length > 1 ? new pack.PackSet(voices) : voices[0];
-        const i = tts.info;
-        log(`Using voice pack "${i.name}": ${tts.size} recorded lines` + (i.players && i.players.length ? `, ${i.players.length} player names` : '') + (i.teams && i.teams.length ? `, ${i.teams.length} teams` : '') + '.');
-        log('Players or teams that are not in the pack get the casters\' general lines.');
+        for (const z of [main, ...pack.addonsFor(main, zips)]) {
+          const v = new pack.PackVoice(await pack.importPack({ file: z.file, packsDir, log }), { zipFile: z.file, processVoice, wavBuffer, log });
+          await v.open(); voices.push(v);
+        }
+        const t = voices.length > 1 ? new pack.PackSet(voices) : voices[0];
+        const i = t.info;
+        log(`Using voice pack "${i.name}"${seatChoice.color === 'same' ? '' : ` for the ${who}`}: ${t.size} recorded lines` + (i.players && i.players.length ? `, ${i.players.length} player names` : '') + (i.teams && i.teams.length ? `, ${i.teams.length} teams` : '') + '.');
+        loaded.set(main.file, t);
+        return t;
+      };
+      seatPack.pbp = await load(seatChoice.pbp, 'play-by-play');
+      seatPack.color = seatChoice.color === 'same' ? seatPack.pbp : await load(seatChoice.color, 'analyst');
+      if (seatPack.pbp || seatPack.color) log('Players or teams that are not in a pack get the casters\' general lines.');
+      else if (mains.length && !ofLang.length) log(`The voice packs here are recorded in ${LANG[cfg.language === 'en' ? 'fr' : 'en']}, so the ${LANG[cfg.language]} live voices are used.`);
+    } catch (e) { log(`Could not load the voice pack (${e.message}). Using live voices instead.`); seatPack.pbp = seatPack.color = null; }
+  }
+
+  // the live voices, for any caster without a pack
+  let live = null;
+  if (!seatPack.pbp || !seatPack.color) {
+    const other = cfg.playByPlay === 'male' ? 'female' : 'male';
+    const roles = { pbp: { voice: cfg.playByPlay }, color: { voice: other } };
+    if (cfg.language === 'fr') {
+      let modelDir;
+      try { modelDir = await ensureModel({ which: 'voice_fr', modelRoot: path.join(dataDir, 'model'), requireFrom: require, log, url: argValue(argv, '--model-url') }); }
+      catch (e) { log(e.message); log('Check your internet connection and start the casters again.'); await waitForEnter(); return 1; }
+      live = new FrenchTTS({ sherpa: require('sherpa-onnx-node'), modelDir, cacheDir: path.join(dataDir, 'cache'), threads: cfg.ttsThreads, log, roles });
+      try { await live.init(); } catch (e) {
+        log(`Could not start the French voices: ${e.message}`);
+        if (process.platform === 'win32') log('If this keeps happening, install the Microsoft Visual C++ Redistributable (x64) and try again.');
+        await waitForEnter(); return 1;
       }
-    } catch (e) { log(`Could not load the voice pack (${e.message}). Using live voices instead.`); tts = null; }
-  }
+    } else {
+      let modelDir, checkerDir = null;
+      const modelRoot = path.join(dataDir, 'model');
+      try {
+        modelDir = await ensureModel({ which: 'voice', modelRoot, requireFrom: require, log, url: argValue(argv, '--model-url') });
+        if (cfg.checkLines) checkerDir = await ensureModel({ which: 'checker', modelRoot, requireFrom: require, log, url: argValue(argv, '--checker-url') });
+      } catch (e) { log(e.message); log('Check your internet connection and start the casters again.'); await waitForEnter(); return 1; }
+      // the old Kokoro model from v1.0 isn't used any more
+      try { fs.rmSync(path.join(modelRoot, 'kokoro-multi-lang-v1_0'), { recursive: true, force: true }); } catch (e) {}
 
-  if (!tts && cfg.language === 'fr') {
-    let modelDir;
-    try { modelDir = await ensureModel({ which: 'voice_fr', modelRoot: path.join(dataDir, 'model'), requireFrom: require, log, url: argValue(argv, '--model-url') }); }
-    catch (e) { log(e.message); log('Check your internet connection and start the casters again.'); await waitForEnter(); return 1; }
-    const other = cfg.playByPlay === 'male' ? 'female' : 'male';
-    tts = new FrenchTTS({
-      sherpa: require('sherpa-onnx-node'), modelDir, cacheDir: path.join(dataDir, 'cache'), threads: cfg.ttsThreads, log,
-      roles: { pbp: { voice: cfg.playByPlay }, color: { voice: other } },
-    });
-    try { await tts.init(); } catch (e) {
-      log(`Could not start the French voices: ${e.message}`);
-      if (process.platform === 'win32') log('If this keeps happening, install the Microsoft Visual C++ Redistributable (x64) and try again.');
-      await waitForEnter(); return 1;
+      // caster voice clips: copied out once so they can be swapped for custom ones
+      const voicesDir = path.join(dataDir, 'voices');
+      fs.mkdirSync(voicesDir, { recursive: true });
+      for (const f of fs.readdirSync(path.join(__dirname, 'voices'))) {
+        if (f.endsWith('.wav') && !fs.existsSync(path.join(voicesDir, f))) fs.copyFileSync(path.join(__dirname, 'voices', f), path.join(voicesDir, f));
+      }
+      live = new TTS({
+        sherpa: require('sherpa-onnx-node'), modelDir, checkerDir, voicesDir, cacheDir: path.join(dataDir, 'cache'), threads: cfg.ttsThreads, log,
+        temperature: cfg.expressiveness, vocab: Commentary.vocabulary(), roles,
+      });
+      try { await live.init(); } catch (e) {
+        log(`Could not start the voices: ${e.message}`);
+        if (process.platform === 'win32') log('If this keeps happening, install the Microsoft Visual C++ Redistributable (x64) and try again.');
+        await waitForEnter(); return 1;
+      }
     }
   }
-
-  if (!tts) {
-    let modelDir, checkerDir = null;
-    const modelRoot = path.join(dataDir, 'model');
-    try {
-      modelDir = await ensureModel({ which: 'voice', modelRoot, requireFrom: require, log, url: argValue(argv, '--model-url') });
-      if (cfg.checkLines) checkerDir = await ensureModel({ which: 'checker', modelRoot, requireFrom: require, log, url: argValue(argv, '--checker-url') });
-    } catch (e) { log(e.message); log('Check your internet connection and start the casters again.'); await waitForEnter(); return 1; }
-    // the old Kokoro model from v1.0 isn't used any more
-    try { fs.rmSync(path.join(modelRoot, 'kokoro-multi-lang-v1_0'), { recursive: true, force: true }); } catch (e) {}
-
-    // caster voice clips: copied out once so they can be swapped for custom ones
-    const voicesDir = path.join(dataDir, 'voices');
-    fs.mkdirSync(voicesDir, { recursive: true });
-    for (const f of fs.readdirSync(path.join(__dirname, 'voices'))) {
-      if (f.endsWith('.wav') && !fs.existsSync(path.join(voicesDir, f))) fs.copyFileSync(path.join(__dirname, 'voices', f), path.join(voicesDir, f));
-    }
-
-    const sherpa = require('sherpa-onnx-node');
-    const other = cfg.playByPlay === 'male' ? 'female' : 'male';
-    tts = new TTS({
-      sherpa, modelDir, checkerDir, voicesDir, cacheDir: path.join(dataDir, 'cache'), threads: cfg.ttsThreads, log,
-      temperature: cfg.expressiveness, vocab: Commentary.vocabulary(),
-      roles: { pbp: { voice: cfg.playByPlay }, color: { voice: other } },
-    });
-    try { await tts.init(); } catch (e) {
-      log(`Could not start the voices: ${e.message}`);
-      if (process.platform === 'win32') log('If this keeps happening, install the Microsoft Visual C++ Redistributable (x64) and try again.');
-      await waitForEnter(); return 1;
-    }
-  }
+  const tts = seatPack.pbp && seatPack.color === seatPack.pbp ? seatPack.pbp
+    : !seatPack.pbp && !seatPack.color ? live
+      : new pack.SeatVoices({ pbp: seatPack.pbp || live, color: seatPack.color || live });
+  if (tts.info && tts.info.seats) log(`Two casters: ${seatPack.pbp ? `"${seatPack.pbp.info.name}"` : 'the live voice'} on play-by-play, ${seatPack.color ? `"${seatPack.color.info.name}"` : 'the live voice'} on analysis.`);
 
   const player = new Player({ log, recordFile: recordFile && path.resolve(recordFile), silent: argv.includes('--silent'), basicAudio: cfg.audio === 'basic' || argv.includes('--basic-audio') });
   await player.start(cfg.volume);
@@ -189,7 +210,9 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   if (oneVoice) log('One caster: play-by-play and analysis in one voice.');
   const named = tts.strict && tts.info && tts.info.casters && String(tts.info.casters.pbp || '');
   const own = named && !/^(caster|play-by-play|analyst)$/i.test(named) ? named : null;
+  const seatName = (role) => { const n = tts.info && tts.info.casters && tts.info.casters[role]; return n && !/^(caster|play-by-play|analyst)$/i.test(n) ? n : null; };
   const label = oneVoice ? { pbp: own || 'Caster', color: own || 'Caster' }
+    : tts.info && tts.info.seats ? { pbp: seatName('pbp') || 'Play-by-play', color: seatName('color') || 'Analyst' }
     : tts.strict ? { pbp: 'Play-by-play', color: 'Analyst     ' }
     : { pbp: cfg.playByPlay === 'male' ? 'Male caster ' : 'Female caster', color: cfg.playByPlay === 'male' ? 'Female caster' : 'Male caster ' };
   const speaker = new Speaker({ tts, player, log, oneVoice, onLine: (c) => { log(`  ${label[c.role]}: ${c.say || c.text}`); if (capture) capture.note('say', { role: c.role, mood: c.mood, text: c.text, ...(c.say ? { say: c.say } : {}) }); },
@@ -204,7 +227,7 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   const commentary = new Commentary({ tts, speaker, config: cfg, log, statePath: play ? null : path.join(dataDir, 'series.json'), hub });
 
   // render the lines that never change, in the background (first run only)
-  const generic = tts.strict ? [] : Commentary.genericLines().filter((c) => !tts.has(c));
+  const generic = tts.strict ? [] : Commentary.genericLines().filter((c) => !(tts.isPack && tts.isPack(c.role)) && !tts.has(c));
   if (generic.length) {
     log(`Getting the casters ready: recording ${generic.length} common lines in the background (first run only, a few minutes).`);
     let left = generic.length;

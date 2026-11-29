@@ -129,6 +129,8 @@ def load_settings(path):
     s.setdefault('port', 8000)
     s.setdefault('two_takes_for', 'general')
     s.setdefault('one_voice', False)
+    s.setdefault('language', 'en')      # 2.5: what the pack is recorded in (the casters only use packs in their language)
+    s.setdefault('source', '')          # 2.5: the pack's GitHub page, so the casters' pack manager can check for updates
     if s['two_takes_for'] not in TWO_TAKES:
         raise SystemExit(f'settings.json: two_takes_for must be one of: ' + ', '.join(TWO_TAKES))
     return s
@@ -810,10 +812,12 @@ def export_pack(d, s, lines, addon=False):
         'type': PACK_TYPE, 'version': 2, 'name': name, 'created': datetime.now(timezone.utc).isoformat(timespec='seconds'),
         'casters': ({'pbp': caster_of(s)[0], 'color': caster_of(s)[0]} if caster_of(s) else {'pbp': 'Caster', 'color': 'Caster'}) if s.get('one_voice')
         else {'pbp': caster_of(s)[0] if caster_of(s) else 'Play-by-play', 'color': 'Analyst'},
-        'oneVoice': bool(s.get('one_voice')), 'players': s['players'], 'teams': s['teams'],
+        'oneVoice': bool(s.get('one_voice')), 'language': s.get('language') or 'en', 'players': s['players'], 'teams': s['teams'],
         'studio': 'cloud', 'model': MODEL,
         'lines': [{'role': e['role'], 'mood': e['mood'], 'text': e['text'], 'file': e['file']} for e in entries],
     }
+    if s.get('source'):
+        manifest['source'] = s['source']
     if addon:
         manifest['addon'] = True
     stamp = datetime.now().strftime('%Y-%m-%d %H%M')

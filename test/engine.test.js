@@ -545,6 +545,34 @@ test('RL Career Hub is asked again when the players come in after the intro', as
   c.close();
 });
 
+test('one voice pack per seat: each caster only says lines their own pack has (2.5)', () => {
+  const { SeatVoices } = require(path.join(APP, 'pack'));
+  const { Library } = require(path.join(APP, 'engine/library'));
+  const packOf = (name, ok) => ({ strict: true, info: { name, casters: { pbp: name, color: name }, oneVoice: true, players: [], teams: [] }, size: 1,
+    has: ok, find: ok, durationOf: () => 1500, request: (c) => (ok(c) ? Promise.resolve({ file: name, ms: 1500 }) : Promise.reject(new Error('no'))) });
+  // the play-by-play pack has everything; the analyst's only its filler_color lines
+  const A = packOf('alpha', () => true), B = packOf('bravo', (c) => c.role !== 'color' || /^Good, smart/.test(c.text) || c.cat === 'filler_color');
+  const seats = new SeatVoices({ pbp: A, color: B });
+  assert.ok(seats.strict && !seats.info.oneVoice);
+  assert.deepStrictEqual(seats.info.casters, { pbp: 'alpha', color: 'bravo' });
+  const L = new Library({ tts: seats, now: () => NOW });
+  const colour = L.options(['filler_g_color', 'filler_color']).filter((c) => c.role === 'color');
+  assert.ok(colour.length && colour.every((c) => B.has(c)), 'the analyst only gets the lines in their pack');
+  const pbp = L.options(['pbp_touch_g', 'shot_g']);
+  assert.ok(pbp.length > 5, 'the play-by-play gets theirs');
+  // a live analyst can say anything; the pack's seat still only what it recorded
+  const liveVoice = { strict: false, info: {}, has: () => false, durationOf: () => 0, request: () => Promise.resolve({ file: 'x', ms: 1500 }) };
+  const mixed = new SeatVoices({ pbp: B, color: liveVoice });
+  assert.ok(!mixed.strict && mixed.isPack('pbp') && !mixed.isPack('color'));
+  assert.ok(mixed.recorded({ role: 'color', text: 'anything at all' }));
+});
+test('voice packs say which language they are in; packs from before 2.5 are English', () => {
+  const { languageOf } = require(path.join(APP, 'pack'));
+  assert.strictEqual(languageOf({}), 'en');
+  assert.strictEqual(languageOf({ language: 'fr' }), 'fr');
+  assert.strictEqual(languageOf({ language: 'en' }), 'en');
+});
+
 // ---------------------------------------------------------------- French (2.4)
 test('the French lines match the English bank line for line, and every one fills in', () => {
   try {

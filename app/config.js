@@ -12,6 +12,8 @@ const DEFAULTS = {
   units: 'kph',
   ttsThreads: Math.max(2, Math.min(6, Math.floor(os.cpus().length / 3))),
   voicePack: 'auto',
+  playByPlayPack: 'auto',
+  analystPack: 'same',
   casters: 'auto',
   careerHub: 'auto',
   autoEnableStatsApi: true,
@@ -33,6 +35,7 @@ const HELP = {
     'Voices: the clips in Casters\\voices (male/female x hype/lively/calm). Swap one for your own 8-12 second clip to change that voice; delete the folder to get the originals back.',
     'units: kph | mph.  rocketLeagueDir: only if the game is not found automatically.',
     'voicePack: auto = use a recorded voice pack (a .zip from the studio notebook next to the exe or in this folder); off = always use live voices.',
+    'playByPlayPack / analystPack: which voice pack each caster uses (the easy way: RL Career Casters Settings). playByPlayPack: auto = the newest pack in your language | live | a pack\'s name. analystPack: same = the play-by-play\'s pack does both jobs | live | a pack\'s name (two packs = two casters).',
     'casters: auto | one | two. one = a single caster doing both jobs (a voice pack recorded in one voice); auto = one when the pack says it was recorded with one voice.',
     'careerHub: auto | off. auto = read your RL Career Hub season (event, stage, series, form, season stats) for the calls; it is only ever read, never changed.',
     'cutIn: deciding = only a game-deciding goal (takes the lead, overtime, or late and back within one) breaks into a line, at a pause between words; saves = saves can too.',
@@ -67,6 +70,12 @@ function loadConfig(dataDir, log) {
   cfg.cutIn = cfg.cutIn === 'saves' ? 'saves' : 'deciding';
   if (!cfg.pronunciations || typeof cfg.pronunciations !== 'object') cfg.pronunciations = {};
   cfg.language = /^(fr|french|fran[cç]ais)$/i.test(String(cfg.language || '').trim()) ? 'fr' : 'en';
+  const seat = (v, d) => { const t = String(v === undefined || v === null ? d : v).trim(); return t || d; };
+  cfg.playByPlayPack = seat(cfg.playByPlayPack, 'auto');
+  if (/^(same|auto)$/i.test(cfg.playByPlayPack)) cfg.playByPlayPack = 'auto';
+  if (/^live$/i.test(cfg.playByPlayPack)) cfg.playByPlayPack = 'live';
+  cfg.analystPack = seat(cfg.analystPack, 'same');
+  if (/^(same|live|auto)$/i.test(cfg.analystPack)) cfg.analystPack = cfg.analystPack.toLowerCase();
   return cfg;
 }
 
