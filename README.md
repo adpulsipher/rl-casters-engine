@@ -10,6 +10,14 @@ The voice comes from a **voice pack**: tens of thousands of short lines pre-reco
 voice (your own) with the cloud studio in `studio/`. Nothing is generated while you play, so lines
 start instantly and cost no CPU or GPU. Without a pack, the casters fall back to live text-to-speech.
 
+## Download
+
+Get **RL Career Casters Setup** from the [latest release](https://github.com/adpulsipher/rl-casters-engine/releases/latest)
+and run it. It installs the casters (no admin needed), adds Start menu shortcuts and an uninstaller,
+and can download public voice packs for you. Prefer no installer? The release zip has the same
+files: unzip it anywhere and start `RL Career Casters.exe`. The "Source code" files GitHub adds to
+every release are only for changing the code.
+
 ## What makes it sound like a caster
 
 - **On time.** Goals and saves cut straight in, fading out whatever is playing. A smaller call that
@@ -54,8 +62,8 @@ plus `app/lines2.js` (2.0, 56 call types); `app/engine/catalog.js` merges them. 
 
 ## Running it
 
-**Windows, from a release:** unzip, put your voice pack zip next to `RL Career Casters.exe`, start
-the exe, play. [docs/USER-GUIDE.txt](docs/USER-GUIDE.txt) is the full guide (settings, voice packs,
+**Windows, from a release:** run the Setup, or unzip the zip, put your voice pack zip next to
+`RL Career Casters.exe`, start the exe, play. [docs/USER-GUIDE.txt](docs/USER-GUIDE.txt) is the full guide (settings, voice packs,
 the demo, the match recorder, troubleshooting). `windows/` has the launchers.
 
 **From source** (Node.js 22.2 or newer):
@@ -80,6 +88,12 @@ on other systems use `--silent` to see the lines without sound.
 **Building the exe:** `python tools/build.py --base "RL Career Casters.exe" --version 2.0.1` takes a
 release exe as the base (its Node runtime and native speech-engine DLLs), swaps in `app/`, and
 injects the new bundle (needs `pip install pefile` and Node for `npx postject`).
+
+**Building the installer:** `python tools/installer.py --exe "RL Career Casters.exe" --version 2.4.0`
+makes `RL Career Casters Setup 2.4.0.exe` with NSIS 3 (`apt install nsis`, or NSIS on Windows; no
+plugins). The voice packs it offers are in `windows/installer/packs.json`: add a public pack there
+(its release download URL, size and license URL) and build again. Packs download with the `curl.exe`
+that comes with Windows 10 and 11.
 
 ## Voice packs: the cloud studio
 

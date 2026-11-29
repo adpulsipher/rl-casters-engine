@@ -6,6 +6,63 @@ play-by-play caster who calls the action and a female analyst who breaks
 down goals on the replay. Both run on your own PC, so there's no account,
 no internet needed after setup, and nothing to pay for.
 
+They call goals (with the scorer, assister and score), saves, epic saves,
+demos, crossbar hits, big hits, the last minute, overtime and the final
+result, and fill the quiet moments with analysis and stats from your match.
+
+
+HOW TO USE
+----------
+1. Run "RL Career Casters Setup" and click through it. Tick the voice packs
+   you want on the way: they download while it installs.
+   No installer? Unzip the release zip anywhere you like (the RL Career Hub
+   folder is a good spot). Everything is in the zip, and it makes a
+   "Casters" folder next to RL Career Casters.exe.
+2. Start "RL Career Casters" from the Start menu or your desktop (or
+   double-click the exe). A console window opens. Keep it open while you
+   play.
+3. Play a match. The casters start talking when the match starts.
+
+Updating? Run the new Setup, or replace the exe. Your settings and voice
+packs stay.
+
+Windows may say "Windows protected your PC" because the casters aren't
+signed. Click "More info" > "Run anyway".
+
+It works alongside RL Career Hub and the Fan Replies add-on: it doesn't
+touch the Hub at all. It listens to Rocket League's own match data.
+
+Want to hear them first? Start "Demo" (Start menu) or double-click
+"Demo.bat": the opening minutes of a real 3v3 match (about 3 minutes, no
+Rocket League needed). "Demo in French" is the same, in French. With a voice
+pack, the teams and players come from the pack. To choose them yourself:
+  "RL Career Casters.exe" --demo --teams "Team A,Team B" --blue "p1,p2,p3" --orange "p4,p5,p6"
+Names must be spelled as in the pack's players.txt / teams.txt (the part
+before "="), or those lines fall back to general calls.
+
+To hear them call one of your own matches, drop a replay (from Documents\My
+Games\Rocket League\TAGame\Demos) on "Play a match.bat".
+
+The first time you start them, the casters:
+- Download their live voices (about 100 MB) and the line checker (about
+  75 MB) once, into Casters\model, if they need them.
+- Without a voice pack, record about 100 common lines in the background (a
+  few minutes). The first match may be a little quieter while this
+  finishes. A voice pack is ready in a second.
+- Turn on Rocket League's official match data (the "Stats API") by
+  setting PacketSendRate=30 in TAGame\Config\DefaultStatsAPI.ini (or
+  TAStatsAPI.ini) in the Rocket League folder, and in the copy under
+  Documents\My Games\Rocket League if there is one. Originals are saved in
+  Casters\backup. If the game is in Program Files, Windows asks for
+  permission once: click Yes.
+  >> If Rocket League was already open, close it and start it again once. <<
+Without a voice pack, they also record lines with the players' names at the
+start of each match. These are saved, so players you face again are ready
+instantly.
+
+
+WHAT'S NEW
+----------
 New in 2.4: live commentary in French. Open Casters\config.json with Notepad
 and add  "language": "fr"  (with a comma after the line before it), save, and
 start the casters. The first time, they download the French voices (about
@@ -178,40 +235,6 @@ New in 2.0: a new commentary engine, built to sound like a real broadcast.
 - The "chatter" setting: "normal" is broadcast pace; "chatty", "quiet" and
   "sparse" (big moments only) give more or less.
 
-New in 1.1: real emotion. The voices now use Kyutai Pocket TTS, which copies
-the delivery of a reference clip. Each caster has three: hype (goals, epic
-saves, overtime, the final result), lively (saves, demos, big hits, the
-clock) and calm (analysis and stats). Every line uses the one that fits.
-Each recorded line is checked with a small speech recognizer and re-taken
-automatically if words came out garbled.
-
-New in 1.2: voice packs, the Madden way. Record every line ahead of time in a
-free Google Colab "studio session" with Qwen3-TTS cloning real voices (yours,
-or a friend who agreed), then the casters just play the recordings: studio
-quality, instant, and no CPU load while you play. See VOICE PACKS below.
-
-New in 1.3: the casters follow the match better.
-- They fill the quiet: a line every 6 to 11 seconds when nothing is
-  happening (quiet / chatty in config.json still scale this).
-- A goal cuts in cleanly: the line that's playing fades out over a quarter
-  of a second and the goal call starts. Saves and demos wait for the line
-  that's playing to finish.
-- The excitement fits the score. Big calls ("What a save!") are for close
-  games, within two goals. Three or more apart, ordinary saves, shots and
-  big hits aren't called; a really close save gets a plain call; a goal gets
-  "Blue keep piling it on" or "One back, but it's too little, too late".
-- Replays are just replays: hits, saves and demos shown in a goal replay
-  aren't called again, and watching a saved replay is silent.
-- They know a series. The same two teams playing again within 30 minutes
-  is the next game: no "welcome to tonight's matchup" after game 1, just
-  "Welcome back for game three. Night Owls lead the series."
-- One caster: a voice pack recorded in one voice (the cloud studio's
-  one_voice setting) plays as a single caster. Set "casters": "one" in
-  config.json to do the same with an older pack.
-- 285 new lines in the line bank, in modern RLCS style. Voice packs made
-  before 1.3 still work; the new lines play once they're recorded (the
-  cloud studio records them).
-
 New in 1.4.2: a match recorder, for testing. Start the casters with
 "Casters with match recorder.bat" instead of the exe and play as normal. Each
 match is saved in Casters\captures ("match ....jsonl.gz", a few MB): what
@@ -273,52 +296,39 @@ short scripted 3v3 match between the first two teams in your pack, with
 their players, so you hear real name calls. "Demo - Falcons vs Karmine
 Corp.bat" picks a different matchup; copy it and edit the names for others.
 
-They call goals (with the scorer, assister and score), saves, epic saves,
-demos, crossbar hits, big hits, the last minute, overtime and the final
-result, and fill the quiet moments with analysis and stats from your match.
+New in 1.3: the casters follow the match better.
+- They fill the quiet: a line every 6 to 11 seconds when nothing is
+  happening (quiet / chatty in config.json still scale this).
+- A goal cuts in cleanly: the line that's playing fades out over a quarter
+  of a second and the goal call starts. Saves and demos wait for the line
+  that's playing to finish.
+- The excitement fits the score. Big calls ("What a save!") are for close
+  games, within two goals. Three or more apart, ordinary saves, shots and
+  big hits aren't called; a really close save gets a plain call; a goal gets
+  "Blue keep piling it on" or "One back, but it's too little, too late".
+- Replays are just replays: hits, saves and demos shown in a goal replay
+  aren't called again, and watching a saved replay is silent.
+- They know a series. The same two teams playing again within 30 minutes
+  is the next game: no "welcome to tonight's matchup" after game 1, just
+  "Welcome back for game three. Night Owls lead the series."
+- One caster: a voice pack recorded in one voice (the cloud studio's
+  one_voice setting) plays as a single caster. Set "casters": "one" in
+  config.json to do the same with an older pack.
+- 285 new lines in the line bank, in modern RLCS style. Voice packs made
+  before 1.3 still work; the new lines play once they're recorded (the
+  cloud studio records them).
 
+New in 1.2: voice packs, the Madden way. Record every line ahead of time in a
+free Google Colab "studio session" with Qwen3-TTS cloning real voices (yours,
+or a friend who agreed), then the casters just play the recordings: studio
+quality, instant, and no CPU load while you play. See VOICE PACKS below.
 
-HOW TO USE
-----------
-1. Put "RL Career Casters.exe" anywhere you like (the RL Career Hub folder
-   is a good spot). It makes a "Casters" folder next to itself.
-   Updating from 1.0, 1.1 or 1.2? Just replace the exe. Your settings and
-   imported voice packs stay.
-2. Double-click it. A console window opens. Keep it open while you play.
-3. Play a match. The casters start talking when the match starts.
-
-It works alongside RL Career Hub and the Fan Replies add-on: it doesn't
-touch the Hub at all. It listens to Rocket League's own match data.
-
-Want to hear them first? Double-click "Demo.bat": the opening minutes of a
-real 3v3 match (about 3 minutes, no Rocket League needed). With a voice pack, the
-teams and players come from the pack. To choose them yourself:
-  "RL Career Casters.exe" --demo --teams "Team A,Team B" --blue "p1,p2,p3" --orange "p4,p5,p6"
-Names must be spelled as in the pack's players.txt / teams.txt (the part
-before "="), or those lines fall back to general calls.
-
-To hear them call one of your own matches, drop a replay (from Documents\My
-Games\Rocket League\TAGame\Demos) on "Play a match.bat".
-
-
-FIRST LAUNCH
-------------
-- Downloads the voice model (about 100 MB) and the line checker (about
-  75 MB) once, into Casters\model. The old 1.0 Kokoro model is deleted.
-- Records about 100 common lines in the background (a few minutes).
-  The first match may be a little quieter while this finishes.
-- At the start of each match it records lines with the players' names.
-  These are saved, so players you face again are ready instantly.
-- Turns on Rocket League's official match data (the "Stats API") by
-  setting PacketSendRate=30 in TAGame\Config\DefaultStatsAPI.ini (or
-  TAStatsAPI.ini) in the Rocket League folder, and in the copy under
-  Documents\My Games\Rocket League if there is one. Originals are saved in
-  Casters\backup. If the game is in Program Files, Windows asks for
-  permission once: click Yes.
-  >> If Rocket League was already open, close it and start it again once. <<
-
-Windows may say "Windows protected your PC" because the exe isn't signed.
-Click "More info" > "Run anyway".
+New in 1.1: real emotion. The voices now use Kyutai Pocket TTS, which copies
+the delivery of a reference clip. Each caster has three: hype (goals, epic
+saves, overtime, the final result), lively (saves, demos, big hits, the
+clock) and calm (analysis and stats). Every line uses the one that fits.
+Each recorded line is checked with a small speech recognizer and re-taken
+automatically if words came out garbled.
 
 
 SETTINGS  (Casters\config.json, edit with Notepad, then restart)
@@ -430,9 +440,12 @@ TROUBLESHOOTING
 
 REMOVE IT
 ---------
-Delete the exe and the Casters folder. To switch Rocket League's match data
-back off, copy the file from Casters\backup back into the game's
-TAGame\Config folder (or set PacketSendRate=0 there).
+Installed with Setup? Uninstall "RL Career Casters" from the Start menu (or
+Windows Settings > Apps). It asks before deleting your voice packs and the
+Casters folder. Using the zip? Delete the exe and the Casters folder.
+Either way, to switch Rocket League's match data back off, copy the file
+from Casters\backup back into the game's TAGame\Config folder (or set
+PacketSendRate=0 there).
 
 
 Credits: cloud studio voice packs are recorded with Fish Audio Drama 3 (Fish
