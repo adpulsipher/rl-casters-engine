@@ -22,6 +22,8 @@ class Commentary {
     Object.assign(this, { tts, speaker, config: config || {}, log, statePath, hub: hub || null });
     this.model = new GameModel({ log });
     this.lib = new Library({ tts, log });
+    // 2.5: your own name, as the casters say it (callMyName)
+    this.lib.me = this.config.callMyName && this.config.myName ? this.name(this.config.myName) : null;
     this.director = new Director({ model: this.model, lib: this.lib, speaker, config: this.config, log, trace, crowd, duo });
     this.crowd = crowd;
     this.setVenue(null);

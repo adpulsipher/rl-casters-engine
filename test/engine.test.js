@@ -746,6 +746,36 @@ test('the crowd lifts for a big save that matters, quieter than a goal (2.5)', (
   assert.ok(/^save-/.test(played[0][0]) && played[0][1] < played[1][1], JSON.stringify(played));
 });
 
+test('your name in the calls about you: a pack line without it gets it said first by the live voice (2.5)', async () => {
+  const { Library } = require('../app/engine/library');
+  const { Speaker } = require('../app/speaker');
+  // a pack that recorded the general lines, not your name
+  const pack = { strict: true, info: {}, has: (c) => !/Tech Tron/.test(c.text), recorded: (c) => !/Tech Tron/.test(c.text),
+    request: async (c) => ({ file: 'pack:' + c.text, ms: 500 }) };
+  const lib = new Library({ tts: pack });
+  lib.me = 'Tech Tron';
+  const N = { name: 'Tech Tron' };
+  const c = lib.pick([['save', N], 'save_generic']);
+  assert.ok(c && c.lead && c.lead.text === 'Tech Tron!' && c.lead.live, JSON.stringify(c));
+  // someone else's save: no name added
+  const o = lib.pick([['save', { name: 'Zen' }], 'save_generic']);
+  assert.ok(!o || !o.lead);
+  // the speaker says the name in the live voice, then the pack's line
+  const played = [];
+  const live = { request: async (x) => ({ file: 'live:' + x.text, ms: 300 }) };
+  const player = { play: async (r) => { played.push(r.file); return true; }, playing: false };
+  const sp = new Speaker({ tts: pack, player, log: () => {}, nameVoice: live });
+  let done = sp.speak({ clips: [c], prio: 80, kind: 'save' });
+  await advance(3000); await done;
+  assert.deepStrictEqual(played, ['live:Tech Tron!', 'pack:' + c.text]);
+  // the name not made in time: the line still plays
+  played.length = 0;
+  const slow = new Speaker({ tts: pack, player, log: () => {}, nameVoice: { request: () => new Promise(() => {}) } });
+  done = slow.speak({ clips: [c], prio: 80, kind: 'save' });
+  await advance(3000); await done;
+  assert.deepStrictEqual(played, ['pack:' + c.text]);
+});
+
 // ---------------------------------------------------------------- French (2.4)
 test('the French lines match the English bank line for line, and every one fills in', () => {
   try {

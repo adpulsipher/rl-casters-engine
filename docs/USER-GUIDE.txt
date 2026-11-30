@@ -105,6 +105,12 @@ two voice packs, a settings window, and the crowd.
   for each. The demos are called as a LAN, so you can hear it. Put your own
   sounds (WAV: goal-small, goal-big, goal-huge, ooh, end) in Casters\crowd to
   use them instead.
+- Your name in the calls: turn on "Say my name in the calls about me" in the
+  settings, type your name as it shows in the match, and how it's said
+  ("Tech Tron"). With live voices, every line about you says it. With a
+  voice pack that hasn't recorded your name, the live voice says it just
+  before the pack's line: "Tech Tron! What a save!" (it downloads the live
+  voice the first time, about 98 MB).
 - Every caster line plays at the same loudness, whichever pack it's from:
   each line is levelled as it's played, so a quiet pack and a loud one sit
   together, and a hype line is as loud as any other hype line.
@@ -413,6 +419,10 @@ playByPlayPack    "auto"     the play-by-play's voice: "auto" = the newest
 analystPack       "same"     the second caster's voice: "same" = the first
                              one's pack (one caster), "live", or a pack's name
                              (two packs = two casters)
+callMyName        false      true = the casters say your name in the calls
+                             about you
+myName            ""         your name as it shows in the match
+myNameSaid        ""         how it's said, e.g. "Tech Tron"
 twoCasters        "both"     with two voices: "both" = both call the game,
                              taking turns; "roles" = one on play-by-play, one
                              on analysis

@@ -23,6 +23,9 @@ const DEFAULTS = {
   audio: 'auto',
   cutIn: 'deciding',
   pronunciations: {},
+  callMyName: false,
+  myName: '',
+  myNameSaid: '',
   language: 'en',
   crowd: 'lan',
   crowdVolume: 60,
@@ -47,6 +50,7 @@ const HELP = {
     'cutIn: deciding = only a game-deciding goal (takes the lead, overtime, or late and back within one) breaks into a line, at a pause between words; saves = saves can too.',
     'audio: auto = one steady audio stream that keeps Bluetooth headphones and TV audio awake, so no line loses its first word; basic = the old player (one sound per line), only if auto gives you trouble.',
     'pronunciations: fix how names are said, e.g. {"Kaydop": "Kay dop"}.',
+    'callMyName: true = the casters say your name in the calls about you. myName: your name as it shows in the match. myNameSaid: your name spelled the way it\'s said ("Tech Tron"). With a voice pack that hasn\'t recorded your name, the live voice says it just before the pack\'s line.',
     'language: en | fr. fr = live commentary in French (French voices, downloaded once, about 92 MB). Only voice packs recorded in that language are used.',
     'crowd: lan | always | off. The crowd roars when a goal goes in, louder for bigger goals. lan = at LAN events (RL Career Hub Worlds and Majors, or an event in a city). crowdVolume: 0-100 (how loud the crowd is next to the casters).',
     'reverb: lan | always | off. Reverb on the casters: their mics go through the arena\'s PA and ring round the room, like at a LAN. reverbLevel: 0-100 (how much reverb).',
@@ -78,6 +82,11 @@ function loadConfig(dataDir, log) {
   cfg.audio = cfg.audio === 'basic' ? 'basic' : 'auto';
   cfg.cutIn = cfg.cutIn === 'saves' ? 'saves' : 'deciding';
   if (!cfg.pronunciations || typeof cfg.pronunciations !== 'object') cfg.pronunciations = {};
+  // 2.5: your own name, said the way you wrote it
+  cfg.callMyName = cfg.callMyName === true;
+  cfg.myName = String(cfg.myName || '').trim();
+  cfg.myNameSaid = String(cfg.myNameSaid || '').trim();
+  if (cfg.callMyName && cfg.myName) cfg.pronunciations = { ...cfg.pronunciations, [cfg.myName]: cfg.myNameSaid || cfg.myName };
   cfg.language = /^(fr|french|fran[cç]ais)$/i.test(String(cfg.language || '').trim()) ? 'fr' : 'en';
   const venue = (v) => { const t = String(v).toLowerCase(); return v === false || t === 'off' ? 'off' : t === 'always' ? 'always' : 'lan'; };
   cfg.crowd = venue(cfg.crowd);

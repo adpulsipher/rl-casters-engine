@@ -114,7 +114,16 @@ class Library {
     // fresh: only a line not said in the last three games (filler, which there's never a need for)
     if (!lists.length && !opts.fresh) lists = this.candidates(cats, vars, opts, 1);
     if (!lists.length && opts.allowRepeat) lists = this.candidates(cats, vars, opts, 2);
-    return this.choose(lists, cats, vars, opts);
+    return this.withMyName(this.choose(lists, cats, vars, opts), cats, vars);
+  }
+  // 2.5 (callMyName): a call about you that came out without your name (a voice pack that hasn't
+  // recorded it, so its general line) gets your name first, said by the live voice: "TechTron!
+  // What a save!" (this.me: your name as the casters say it)
+  withMyName(c, cats, vars) {
+    if (!c || !this.me || c.text.includes(this.me)) return c;
+    const about = [vars && vars.name, ...cats.map((e) => (Array.isArray(e) && e[1] ? e[1].name : null))];
+    if (!about.includes(this.me)) return c;
+    return { ...c, lead: { role: c.role, mood: c.mood, text: this.me + (c.mood === 'calm' ? '.' : '!'), live: true } };
   }
 
   candidates(cats, vars, opts, level) {

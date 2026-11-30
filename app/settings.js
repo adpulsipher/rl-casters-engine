@@ -191,7 +191,7 @@ async function check({ version, packs, zips, log = () => {} }) {
 
 // ------------------------------------------------------------------ config.json
 // the window's choices, written back into config.json (everything else in it stays)
-const KEYS = ['language', 'playByPlayPack', 'analystPack', 'playByPlay', 'twoCasters', 'chatter', 'volume', 'units', 'crowd', 'crowdVolume', 'reverb', 'reverbLevel', 'careerHub', 'checkLines'];
+const KEYS = ['language', 'playByPlayPack', 'analystPack', 'playByPlay', 'twoCasters', 'chatter', 'volume', 'units', 'crowd', 'crowdVolume', 'reverb', 'reverbLevel', 'careerHub', 'checkLines', 'callMyName', 'myName', 'myNameSaid'];
 function saveConfig(dataDir, choices, log = () => {}) {
   const file = path.join(dataDir, 'config.json');
   let user = {};

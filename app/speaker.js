@@ -54,8 +54,9 @@ function gapsOf(file) {
 }
 
 class Speaker {
-  constructor({ tts, player, log, onLine, onLineEnd, onDrop, oneVoice }) {
-    Object.assign(this, { tts, player, log, onLine, onLineEnd, onDrop, oneVoice: !!oneVoice });
+  constructor({ tts, player, log, onLine, onLineEnd, onDrop, oneVoice, nameVoice = null }) {
+    // nameVoice (2.5): the live voice that says your name before a pack's line about you
+    Object.assign(this, { tts, player, log, onLine, onLineEnd, onDrop, oneVoice: !!oneVoice, nameVoice });
     this.active = null; // { utt, clip, clipAt, clipEnd }
     this.lastSpokeAt = 0; // when the last line ended
     this.token = 0;
@@ -81,6 +82,8 @@ class Speaker {
       over = true;
     } else if (this.active) await this.interrupt(utt.cutWithin || 0);
     const token = ++this.token;
+    // your name, said just before a line about you (it goes with that line, no breath between)
+    if (utt.clips.some((c) => c.lead)) utt = { ...utt, clips: utt.clips.flatMap((c) => (c.lead ? [{ ...c.lead, seat: c.seat, glue: true }, { ...c, lead: null }] : [c])) };
     const me = { utt, clip: null, clipAt: 0, clipEnd: 0, cancelled: false };
     this.active = me;
     let how = 'done';
@@ -90,12 +93,16 @@ class Speaker {
         const clip = utt.clips[i];
         if (i > 0 && utt.trim) break; // asked to stop after the current line
         // the audio is normally ready (packs are local, live lines are made ahead); never wait long for it
-        const res = await Promise.race([this.tts.request(this.forVoice(clip), 0).catch(() => null), sleep(i === 0 ? (this.tts.strict ? 600 : utt.kind === 'goal' ? 3000 : 1200) : 1500).then(() => null)]);
+        const voice = clip.live && this.nameVoice ? this.nameVoice : this.tts;
+        const ask = voice === this.tts ? this.forVoice(clip) : { ...clip, role: clip.seat || clip.role };
+        const res = await Promise.race([voice.request(ask, 0).catch(() => null), sleep(clip.glue ? 500 : i === 0 ? (this.tts.strict ? 600 : utt.kind === 'goal' ? 3000 : 1200) : 1500).then(() => null)]);
         if (me.cancelled || token !== this.token) { how = 'cut'; break; }
+        // (your name not made yet: the line goes on without it)
+        if (!res && clip.glue) continue;
         if (!res) { this.log(`(skipped a line that wasn't ready: "${clip.text}")`); if (i === 0) { how = 'missing'; break; } continue; }
         if (prev) {
           // a breath between lines: the same caster carries on quickly; the other one takes a beat
-          await sleep(seatOf(prev) === seatOf(clip) ? 140 : this.oneVoice ? 200 : 340);
+          await sleep(prev.glue ? 40 : seatOf(prev) === seatOf(clip) ? 140 : this.oneVoice ? 200 : 340);
           if (me.cancelled || token !== this.token) { how = 'cut'; break; }
         }
         me.clip = clip; me.res = res; me.clipAt = Date.now(); me.clipEnd = me.clipAt + (res.ms || clip.ms || 0);

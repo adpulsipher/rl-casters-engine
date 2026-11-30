@@ -176,9 +176,10 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
     } catch (e) { log(`Could not load the voice pack (${e.message}). Using live voices instead.`); seatPack.pbp = seatPack.color = null; }
   }
 
-  // the live voices, for any caster without a pack
+  // the live voices, for any caster without a pack (2.5: and to say your name, callMyName)
   let live = null;
-  if (!seatPack.pbp || !seatPack.color) {
+  const nameLive = cfg.callMyName && !!cfg.myName;
+  if (!seatPack.pbp || !seatPack.color || nameLive) {
     const other = cfg.playByPlay === 'male' ? 'female' : 'male';
     const roles = { pbp: { voice: cfg.playByPlay }, color: { voice: other } };
     if (cfg.language === 'fr') {
@@ -242,7 +243,15 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   if (duo && tts.seats) { label.pbp = seatName('pbp') || 'Caster 1   '; label.color = seatName('color') || 'Caster 2   '; }
   if (duo) log('Two casters calling the game: they take turns a stretch of play at a time, and the other one jumps in on the big moments.');
   else if (tts.seats && cfg.twoCasters !== 'roles') log('Two casters: one on play-by-play, one on analysis (a pack with its own analyst only has the lines for its own job).');
-  const speaker = new Speaker({ tts, player, log, oneVoice, onLine: (c) => { log(`  ${label[c.seat || c.role]}: ${c.say || c.text}`); if (capture) capture.note('say', { role: c.role, ...(c.seat ? { seat: c.seat } : {}), mood: c.mood, text: c.text, ...(c.say ? { say: c.say } : {}) }); },
+  // 2.5: your name in the calls about you; with a pack, the live voice says it just before the
+  // pack's line, so it's made now, in each caster's live voice and mood, ready for the match
+  const nameVoice = nameLive && live && tts !== live ? live : null;
+  if (nameLive) {
+    const said = require('./words').speakName(cfg.myName, cfg.pronunciations);
+    log(`Your name: the casters call you "${said}"` + (nameVoice ? ' (the live voice says it before the pack\'s lines about you).' : '.'));
+    if (nameVoice) for (const role of ['pbp', 'color']) for (const mood of ['hype', 'lively', 'calm']) nameVoice.prefetch({ role, mood, text: said + (mood === 'calm' ? '.' : '!') }, 1);
+  }
+  const speaker = new Speaker({ tts, player, log, oneVoice, nameVoice, onLine: (c) => { log(`  ${label[c.seat || c.role]}: ${c.say || c.text}`); if (capture) capture.note('say', { role: c.role, ...(c.seat ? { seat: c.seat } : {}), mood: c.mood, text: c.text, ...(c.say ? { say: c.say } : {}) }); },
     onLineEnd: (c, how) => { if (capture) capture.note('said', { text: c.text, how }); },
     onDrop: (seg, why) => { if (capture) capture.note('drop', { why, prio: seg.prio, texts: seg.clips.map((c) => c.text) }); } });
   // RL Career Hub: the season around this match (event, stage, series, form, season stats), if it's installed

@@ -112,7 +112,8 @@ namespace Casters {
     Slider vol, crowdVol, reverbAmt;
     Label seatNote, status, lVer;
     LinkLabel lNew;
-    CheckBox chHub, chCheck;
+    CheckBox chHub, chCheck, chName;
+    TextBox tName, tSaid;
     ListView lv, lu;
     Button bCombine, bCheck, bFolder, bDownload, bPage, bData, bSave, bCancel;
     ProgressBar pb;
@@ -212,6 +213,17 @@ namespace Casters {
       AddRow(gC, "Reverb on the casters", cReverb);
       AddRow(gC, "Reverb amount", reverbAmt.Panel);
       AddRow(gC, "Shot speeds in", cUnits);
+      // 2.5: your own name in the calls about you
+      chName = new CheckBox { Text = "Say my name in the calls about me", AutoSize = true, Margin = new Padding(3, 12, 3, 3) };
+      AddRow(gC, (Label)null, chName);
+      tName = new TextBox { Width = 200, Margin = new Padding(3, 5, 3, 3) };
+      tSaid = new TextBox { Width = 200, Margin = new Padding(3, 5, 3, 3) };
+      AddRow(gC, "My name in the match", tName);
+      AddRow(gC, "Say it like", tSaid);
+      var noteN = NewLabel("Type it the way it sounds, like \"Tech Tron\". With a voice pack that hasn't recorded your name, the live voice says it just before the pack's line.", small);
+      noteN.ForeColor = grey; noteN.MaximumSize = new Size((int)(420 * scale), 0); noteN.Margin = new Padding(3, 0, 3, 3);
+      AddRow(gC, (Label)null, noteN);
+      chName.CheckedChanged += (s, e) => { tName.Enabled = tSaid.Enabled = chName.Checked; };
       var noteC = NewLabel("Two different voice packs make two casters. Live voices are built in and say every line; a pack says the lines it recorded. The reverb is the casters' mics going through the arena's speakers and ringing round the room, like at a LAN. The casters use these settings the next time they start.", small);
       noteC.ForeColor = grey; noteC.MaximumSize = new Size((int)(580 * scale), 0); noteC.Margin = new Padding(3, 14, 3, 3);
       AddRow(gC, (Label)null, noteC);
@@ -380,6 +392,9 @@ namespace Casters {
       cUnits.SelectedIndex = Str(c, "units") == "mph" ? 1 : 0;
       chHub.Checked = Str(c, "careerHub") != "off";
       chCheck.Checked = Bool(c, "checkLines");
+      chName.Checked = Bool(c, "callMyName");
+      tName.Text = Str(c, "myName") ?? ""; tSaid.Text = Str(c, "myNameSaid") ?? "";
+      tName.Enabled = tSaid.Enabled = chName.Checked;
       vol.Value = (int)Num(c, "volume"); crowdVol.Value = (int)Num(c, "crowdVolume"); reverbAmt.Value = (int)Num(c, "reverbLevel");
     }
     void FillSeats(string keepP, string keepA) {
@@ -521,6 +536,9 @@ namespace Casters {
         { "units", cUnits.SelectedIndex == 1 ? "mph" : "kph" },
         { "careerHub", chHub.Checked ? "auto" : "off" },
         { "checkLines", chCheck.Checked },
+        { "callMyName", chName.Checked && tName.Text.Trim().Length > 0 },
+        { "myName", tName.Text.Trim() },
+        { "myNameSaid", tSaid.Text.Trim() },
       };
       SetBusy(true, "Saving...");
       engine.Send(new Dictionary<string, object> { { "cmd", "save" }, { "config", cfg } });
