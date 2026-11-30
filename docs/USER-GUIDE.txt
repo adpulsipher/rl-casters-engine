@@ -1,10 +1,11 @@
 RL CAREER CASTERS  v2.5.0
 =========================
 
-Two AI casters for your Rocket League / RL Career Hub matches: a male
-play-by-play caster who calls the action and a female analyst who breaks
-down goals on the replay. Both run on your own PC, so there's no account,
-no internet needed after setup, and nothing to pay for.
+Two AI casters for your Rocket League / RL Career Hub matches, who call the
+action and break down the goals on the replay: the built-in live voices, or
+voice packs recorded ahead of time (a different pack for each caster makes a
+two-person booth). They run on your own PC, so there's no account, no
+internet needed after setup, and nothing to pay for.
 
 They call goals (with the scorer, assister and score), saves, epic saves,
 demos, crossbar hits, big hits, the last minute, overtime and the final
@@ -77,34 +78,34 @@ two voice packs, a settings window, and the crowd.
   No line is said three times in a match.
 - RL Career Casters Settings: a normal Windows window with three tabs, open
   the moment you click it. Casters: the language, the voice for each caster,
-  how much they talk, the volume, the crowd. Voice packs: what's here, how
-  many lines and names, add-ons to combine (no more .bat), and Check for
-  updates, which looks on GitHub for a newer version of the casters, packs
-  missing lines the newest casters can say, newer releases of your packs, and
-  public packs you don't have yet (with a Download button). More: RL Career
-  Hub on or off, and your version.
+  how much they talk, the volume, the crowd and the reverb, your name. Voice
+  packs: what's here, how many lines and names, add-ons to combine (no more
+  .bat), and Check for updates, which looks on GitHub for a newer version of
+  the casters, packs missing lines the newest casters can say, newer
+  releases of your packs, and public packs you don't have yet (with a
+  Download button). More: RL Career Hub on or off, and your version.
 - Two casters: pick a different voice pack for the second caster and you
   have a two-person booth. Both call the game: one has the mic for a stretch
   of play, and the other comes in with a reply, their take on what was just
   called, and carries on from there. When a play one of them is calling ends
   in a goal or a big save, the other calls it over the top and the first
-  trails off under them, the way real casters do. Each caster only says the lines their own
-  pack recorded. A pack can also share the booth with a live voice, and the
-  live voices on their own are two casters too. To have one on play-by-play
-  and one on analysis instead, set "Two casters" in the settings.
+  trails off under them, the way real casters do. Each caster only says the
+  lines their own pack recorded. A pack can also share the booth with a live
+  voice, and the live voices on their own are two casters too. To have one
+  on play-by-play and one on analysis instead, set "Two casters" in the
+  settings.
 - Voice packs say which language they're recorded in. The casters only use
   packs in their language (packs from before 2.5 are English).
 - LAN events sound like LAN events. At RL Career Hub's Worlds and Majors
   (and any event held in a city) the crowd roars when a goal goes in: small
   in a blowout, bigger when it takes the lead or levels it, huge late in a
   close game and in overtime, lifts for a big save that matters, and cheers
-  the final whistle of a close one.
-  It dips while the casters talk. The casters get the arena's reverb too:
-  their mics go through the PA and ring round the room, the way they do at a
-  LAN. Both can be set to every match, or off, in the settings, with a level
-  for each. The demos are called as a LAN, so you can hear it. Put your own
-  sounds (WAV: goal-small, goal-big, goal-huge, ooh, end) in Casters\crowd to
-  use them instead.
+  the final whistle of a close one. It dips while the casters talk. The
+  casters get the arena's reverb too: their mics go through the PA and ring
+  round the room, the way they do at a LAN. Both can be set to every match,
+  or off, in the settings, with a level for each. The demos are called as a
+  LAN, so you can hear it. Put your own sounds (WAV: goal-small, goal-big,
+  goal-huge, save, ooh, end) in Casters\crowd to use them instead.
 - Your name in the calls: turn on "Say my name in the calls about me" in the
   settings, type your name as it shows in the match, and how it's said
   ("Tech Tron"). With live voices, every line about you says it. With a

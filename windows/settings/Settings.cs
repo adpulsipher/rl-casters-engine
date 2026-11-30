@@ -131,7 +131,7 @@ namespace Casters {
       AutoScaleMode = AutoScaleMode.Dpi;
       Font = font;
       Text = "RL Career Casters Settings";
-      ClientSize = new Size(640, 650);
+      ClientSize = new Size(660, 720);
       FormBorderStyle = FormBorderStyle.FixedDialog;
       MaximizeBox = false;
       StartPosition = FormStartPosition.CenterScreen;

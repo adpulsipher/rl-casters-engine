@@ -50,7 +50,7 @@ def streams():
 
 def run(f, i):
     out = f'{OUT}/{os.path.basename(f)}.json'
-    cmd = ['node', os.path.join(HERE, 'simulate.js'), f, '--out', out, '--pack', PACK, '--inventory', INVENTORY, '--seed', str(int(opt('--seed0', '100')) + i)]
+    cmd = ['node', os.path.join(HERE, 'simulate.js'), f, '--out', out, '--pack', PACK, '--inventory', INVENTORY, '--seed', str(int(opt('--seed0', '100')) + i)] + (['--duo'] if '--duo' in sys.argv else [])
     if i % 2 == 0: cmd.append('--hub')
     if i % 5 == 0: cmd += ['--transcript', out.replace('.json', '.txt')]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
