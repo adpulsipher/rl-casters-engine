@@ -163,3 +163,65 @@
 ## wrap_rout
 0	Ce match était plié tôt, et ils n'ont jamais relâché.
 1	Une performance dominante du début à la fin.
+## spec_empty_back
+0	Plus de boost derrière !
+1	Le dernier défenseur n'a plus de boost !
+2	À sec en défense !
+3	Plus rien dans le réservoir derrière. C'est dangereux !
+## spec_nobody_back
+0	Personne derrière pour {team} !
+1	{team} sont tous montés !
+2	{team} ont laissé le but grand ouvert !
+## spec_nobody_back_g
+0	Personne derrière !
+1	Le but est grand ouvert !
+2	Tout le monde est monté !
+## spec_low_team
+0	Regardez les jauges : {team} sont à court de boost.
+1	{team} doivent récupérer du boost avant la prochaine attaque.
+2	{team} sont à court de boost en ce moment, et l'adversaire le sait.
+## spec_boost_control
+0	C'est une gestion du boost intelligente. Ils affament l'adversaire.
+1	Tous les gros boosts de ce côté ont disparu. Ce n'est pas un hasard.
+2	Gagner la bataille du boost, c'est gagner le match. Ils le font.
+## bd_kickoff
+0	Tout vient directement de l'engagement.
+1	L'engagement, quelques touches, et c'est au fond.
+2	À peine quelques secondes après l'engagement.
+## bd_def
+0	Regardez où ça commence : {name}, tout au fond de son camp.
+1	Tout part de la défense, avec {name}.
+2	{name} récupère le ballon dans son camp pour lancer l'action.
+## bd_save
+0	Et tout part d'un arrêt de {name}.
+1	D'un arrêt de {name} d'un côté à un but de l'autre.
+## bd_mid
+0	Tout part d'une récupération au milieu.
+1	Ils l'interceptent au milieu et ils foncent.
+## bd_press
+0	Ils le récupèrent haut sur le terrain, et ils ne le gâchent pas.
+1	Le pressing le récupère en pleine zone de danger.
+## bd_passes
+0	Ça fait {a} passes dans l'action.
+1	{a} passes, et toutes parfaites.
+## bd_one_pass
+0	Une passe, et c'est au fond.
+1	Une seule passe ouvre tout.
+## bd_quick
+0	D'un bout à l'autre en quelques secondes.
+1	Voilà à quelle vitesse ça peut aller.
+## bd_patient
+0	Une construction patiente. Ils ont attendu l'ouverture.
+1	Ils l'ont fait tourner jusqu'à ce que l'occasion arrive.
+## bd_solo
+0	C'est tout {name}, du début à la fin.
+1	{name} fait tout tout seul.
+## bd_demo
+0	Et la démolition juste avant les laisse à un de moins.
+1	La démolition est la clé. Ils sont à un de moins quand ça rentre.
+## bd_nobody
+0	Et regardez la défense : personne n'était derrière.
+1	Personne derrière pour l'arrêter.
+## bd_empty
+0	Et le dernier défenseur n'avait plus de boost pour y arriver.
+1	Plus de boost derrière, et ça fait la différence.

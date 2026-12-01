@@ -208,6 +208,22 @@ Start it again for the redos and export.
 3. Put the zip next to `RL Career Casters.exe` and start the casters. The first import of
    10,000 lines takes a few minutes and uses about 2 GB of disk.
 
+## The studio image and the storage (2.6)
+
+`Dockerfile` is the plain PyTorch image with `setup.sh` already run (vLLM's CUDA 12.9 build, which
+runs on CUDA 12.9 and 13 drivers). `.github/workflows/studio-image.yml` builds it and pushes
+`ghcr.io/adpulsipher/rl-casters-studio:<SETUP_ID>` whenever `setup.sh`, `Dockerfile` or `SETUP_ID`
+change. Change `SETUP_ID` (and `SETUP_ID` in `app/studio.js`: a test checks they match) whenever
+the setup changes, so old images aren't used with new code. The package has to be public
+(GitHub > Packages > rl-casters-studio > Package settings) for RunPod to pull it; the casters check
+it's there before renting and use the plain image if not. `setup.sh` sees the image's
+`/opt/venv/.rlcc-setup` and skips the install.
+
+With "Keep the voice model on RunPod storage", the GPU mounts a network volume named
+"RL Career Casters studio" (60 GB) at `/workspace`, so `HF_HOME=/workspace/hf` (the model) and
+`VLLM_CACHE_ROOT=/workspace/vllm-cache` are kept between packs. The code and the pack being made
+live in `/root`, not on the volume.
+
 ## If something goes wrong
 
 - **The voice server won't start:** the end of its log is printed, and the full log is

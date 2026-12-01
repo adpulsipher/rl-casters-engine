@@ -202,6 +202,86 @@ const LINES = {
     "This one was over early, and they never let up.",
     "A dominant performance from start to finish.",
   ],
+  spec_empty_back: [
+    "No boost at the back!",
+    "The last man back is out of boost!",
+    "Running on empty in defense!",
+    "Nothing in the tank at the back. This is dangerous!",
+  ],
+  spec_nobody_back: [
+    "Nobody back for {team}!",
+    "{team} are all up the field!",
+    "{team} have left the net wide open!",
+  ],
+  spec_nobody_back_g: [
+    "Nobody back!",
+    "The net is wide open!",
+    "Everyone is up the field!",
+  ],
+  spec_low_team: [
+    "Look at the boost meters: {team} are running on fumes.",
+    "{team} need to grab some boost before the next attack.",
+    "{team} are low on boost right now, and the other side know it.",
+  ],
+  spec_boost_control: [
+    "That's smart boost control. They're starving the other side.",
+    "Every big boost on that side has gone. That's no accident.",
+    "Win the boost battle and you win the game. They're doing it.",
+  ],
+  bd_kickoff: [
+    "It all comes straight from the kickoff.",
+    "Kickoff, a few touches, and it's in.",
+    "Barely any time off the kickoff.",
+  ],
+  bd_def: [
+    "Look where this starts: {name}, deep in their own end.",
+    "It starts all the way back in defense, with {name}.",
+    "{name} wins it back in their own end to start it.",
+  ],
+  bd_save: [
+    "And it all starts with a save from {name}.",
+    "From a {name} save at one end to a goal at the other.",
+  ],
+  bd_mid: [
+    "It starts with a turnover in midfield.",
+    "They pick it off in the middle and go.",
+  ],
+  bd_press: [
+    "They win it back high up the field, and they don't waste it.",
+    "The pressure wins it right in the danger zone.",
+  ],
+  bd_passes: [
+    "That's {a} passes in the move.",
+    "{a} passes, and every one of them on the money.",
+  ],
+  bd_one_pass: [
+    "One pass, and it's in.",
+    "A single pass opens it all up.",
+  ],
+  bd_quick: [
+    "End to end in a few seconds.",
+    "That's how fast it can happen.",
+  ],
+  bd_patient: [
+    "Patient build-up. They waited for the gap.",
+    "They worked it around until the chance came.",
+  ],
+  bd_solo: [
+    "That's all {name}, start to finish.",
+    "{name} does it all alone.",
+  ],
+  bd_demo: [
+    "And the demo just before it leaves them a player short.",
+    "The demo is the key. They're a man down when it goes in.",
+  ],
+  bd_nobody: [
+    "And look at the defense: nobody was back.",
+    "Nobody back to stop it.",
+  ],
+  bd_empty: [
+    "And the last man back had no boost to get there.",
+    "No boost at the back, and that's the difference.",
+  ],
 };
 
 const META = {
@@ -238,6 +318,24 @@ const META = {
   wrap_shutout: { role: 'color', mood: 'calm' },
   wrap_seesaw: { role: 'color', mood: 'calm' },
   wrap_rout: { role: 'color', mood: 'calm' },
+  spec_empty_back: { role: 'pbp', mood: 'lively' },
+  spec_nobody_back: { role: 'pbp', mood: 'lively' },
+  spec_nobody_back_g: { role: 'pbp', mood: 'lively' },
+  spec_low_team: { role: 'color', mood: 'calm' },
+  spec_boost_control: { role: 'color', mood: 'calm' },
+  bd_kickoff: { role: 'color', mood: 'lively' },
+  bd_def: { role: 'color', mood: 'lively' },
+  bd_save: { role: 'color', mood: 'lively' },
+  bd_mid: { role: 'color', mood: 'lively' },
+  bd_press: { role: 'color', mood: 'lively' },
+  bd_passes: { role: 'color', mood: 'lively' },
+  bd_one_pass: { role: 'color', mood: 'lively' },
+  bd_quick: { role: 'color', mood: 'lively' },
+  bd_patient: { role: 'color', mood: 'calm' },
+  bd_solo: { role: 'color', mood: 'lively' },
+  bd_demo: { role: 'color', mood: 'lively' },
+  bd_nobody: { role: 'color', mood: 'lively' },
+  bd_empty: { role: 'color', mood: 'lively' },
 };
 
 module.exports = { LINES, META };

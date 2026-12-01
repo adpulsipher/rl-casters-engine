@@ -93,10 +93,24 @@ from Settings.
   verdict on it (a deserved win, or a coin flip?), then the series.
 - Lines about the crowd ("the building is shaking") only when the crowd is
   there: at a LAN, or with the crowd on for every match.
-- These 132 new lines are in the live voices now. A voice pack needs them
-  recorded: Voice packs shows the pack's "newer lines not recorded", and
-  Make a voice pack > "New lines for <your pack>" records just those (a
-  about half an hour of GPU time, around a dollar, most of it setting up).
+- Spectating (watching a match you're not in): the game sends each car's
+  boost and speed, and where it picked up boost. The casters use it to work
+  out roughly where the cars are, and call "Nobody back!", "No boost at the
+  back!", a team running low on boost, and boost control. Checked against 37
+  real matches: nobody back was right every time it was said, the others
+  91-96%.
+- Goal replays broken down: on some big goals, the casters talk through the
+  replay using everything they kept from the play: where it started (the
+  kickoff, a save, deep in defense, a turnover), how many passes, how fast,
+  a solo goal, and what a careful look shows (a demo just before, nobody
+  back, no boost at the back). Only when there are at least two things worth
+  saying. (The game doesn't send car positions during a replay, just the
+  touches again, so the casters use what they saw the first time.) Checked
+  against 37 matches: 30 of 31 breakdown lines true.
+- These new lines (about 700 with the names) are in the live voices now. A
+  voice pack needs them recorded: select it on the Voice packs tab and click
+  "Record missing lines" (about half an hour of GPU time, mostly setting up:
+  around $2).
 
 New in 2.5: commentary instead of a stream of quick calls, two casters from
 two voice packs, a settings window, and the crowd.
@@ -484,7 +498,9 @@ The easy way (2.6): RL Career Casters Settings > Make a voice pack.
 2. Make a RunPod account (runpod.io), add some credit ($10 covers a full
    pack), and make an API key: Settings > API Keys.
 3. In Make a voice pack: give the pack a name, pick the three clips, type
-   what you say in each (or leave it empty and it's written down for you),
+   what you say in each (or leave it empty and it's written down for you,
+   on this PC, before the GPU is rented: the first time downloads a speech
+   recognizer, Whisper, about 636 MB),
    tick the box, paste the key, click Check the price, then Make it.
    Each clip is checked as you pick it (length, level, clipping, background
    noise or music, silence), and the play button plays it. A clip with a
@@ -503,6 +519,19 @@ The easy way (2.6): RL Career Casters Settings > Make a voice pack.
    the GPU deletes itself. If only the download fails, "Download again"
    fetches it within those 45 minutes. Whatever happens, the GPU stops a
    third past the estimated time.
+   Faster starts: the GPU starts from the studio's own ready-made setup
+   (ghcr.io/adpulsipher/rl-casters-studio) when it's published, instead of
+   spending about 15 minutes installing the voice model's software. If it
+   isn't published, the GPU installs everything, as before.
+   "Keep the voice model on RunPod storage between packs" (off unless you
+   tick it): the first pack makes 60 GB of RunPod storage (about $4.20 a
+   month, charged whether or not you're making a pack) and puts the voice
+   model on it; later packs start a few minutes sooner. The storage is in
+   one data center, so the GPU has to be a Secure Cloud one from there; if
+   none is free, a GPU elsewhere is used and downloads the model as usual.
+   Check the price says where your storage is, and "Delete the storage"
+   deletes it (or delete it on runpod.io > Storage). If your RunPod
+   balance stays at $0, RunPod can delete the storage itself.
 - New lines later: select the pack on the Voice packs tab and click "Record
   missing lines" (or choose "New lines for <your pack>" under Make). Only
   the lines the pack doesn't have yet are recorded, into an add-on. A pack

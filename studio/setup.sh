@@ -7,6 +7,16 @@ cd "$(dirname "$0")"
 
 export HF_HOME=/workspace/hf
 mkdir -p /workspace/hf
+SETUP_ID=$(cat SETUP_ID 2>/dev/null || echo none)
+
+# 2.6: already done, in the studio's own image (ghcr.io/adpulsipher/rl-casters-studio, built by
+# .github/workflows/studio-image.yml from this script): only the link to the environment
+if [ -f /opt/venv/.rlcc-setup ] && [ "$(cat /opt/venv/.rlcc-setup)" = "$SETUP_ID" ]; then
+  echo "== already set up ($SETUP_ID, from the studio image)"
+  ln -sfn /opt/venv /workspace/venv
+  grep -q 'HF_HOME=/workspace/hf' ~/.bashrc 2>/dev/null || echo 'export HF_HOME=/workspace/hf' >> ~/.bashrc
+  exit 0
+fi
 
 echo "== system tools"
 if command -v apt-get >/dev/null; then
@@ -31,8 +41,9 @@ export UV_CACHE_DIR=/root/.cache/uv UV_LINK_MODE=copy   # local disk: /workspace
 # Community Cloud) it fails with "libcudart.so.13: cannot open shared object file", so use
 # vLLM's own CUDA 12.9 build of the same release there.
 drv=$(nvidia-smi 2>/dev/null | grep -o 'CUDA Version: [0-9]*' | grep -o '[0-9]*$' || true)
-if [ -n "$drv" ] && [ "$drv" -lt 13 ]; then
-  echo "   (driver supports CUDA $drv: using vLLM's CUDA 12.9 build)"
+# (the image is built without a GPU, for every host: STUDIO_CUDA=cu129, which runs on CUDA 12.9 and 13 drivers)
+if [ "${STUDIO_CUDA:-}" = cu129 ] || { [ -n "$drv" ] && [ "$drv" -lt 13 ]; }; then
+  echo "   (driver supports CUDA ${drv:-?}: using vLLM's CUDA 12.9 build)"
   TB=cu129
   B=https://wheels.vllm.ai/0.32.0/cu129/vllm/
   W=$(curl -s "$B" | grep -o 'href="[^"]*manylinux_2_28_x86_64.whl"' | head -1 | sed 's/^href="//; s/"$//')
@@ -52,6 +63,7 @@ echo "== line checker and audio tools"
 uv pip install soundfile scipy requests transformers faster-whisper --torch-backend "$TB"
 
 grep -q 'HF_HOME=/workspace/hf' ~/.bashrc 2>/dev/null || echo 'export HF_HOME=/workspace/hf' >> ~/.bashrc
+echo "$SETUP_ID" > /opt/venv/.rlcc-setup
 
 echo
 echo "Setup done. In every new terminal, first run:"

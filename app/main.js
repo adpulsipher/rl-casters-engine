@@ -69,7 +69,7 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
 
   // 2.6: making a voice pack on a rented GPU (started, out of sight, by the settings window)
   if (argv.includes('--studio')) {
-    try { return await require('./studio').runStudio(argValue(argv, '--studio'), log, { resume: argv.includes('--resume') }); }
+    try { return await require('./studio').runStudio(argValue(argv, '--studio'), log, { resume: argv.includes('--resume'), modelRoot: path.join(dataDir, 'model') }); }
     catch (e) { log(`Studio: ${e.message}`); return 1; }
   }
 

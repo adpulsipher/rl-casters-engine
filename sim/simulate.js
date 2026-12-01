@@ -56,6 +56,7 @@ const APP = process.env.RLCC_APP || path.join(__dirname, '..', 'app'); // RLCC_A
 const { keyOf } = require(path.join(APP, 'pack.js'));
 const INV = JSON.parse(fs.readFileSync(opt('--inventory', path.join(__dirname, 'data', 'inventory.json')), 'utf8'));
 const lineMs = new Map(Object.entries(INV.current));
+const NEWCATS = new Set(Object.keys(require(path.join(APP, 'lines4.js')).LINES));
 if (PACK === 'full') for (const [k, v] of Object.entries(INV.new)) lineMs.set(k, v);
 // lines added to the bank after the inventory was made (2.6 on, no fill-ins): the pack voice's pace
 if (PACK === 'full') {
@@ -74,9 +75,10 @@ const voice = {
   strict: true,
   info: { name: 'Sim', players: packPlayers, teams: packTeams, oneVoice: true },
   size: lineMs.size,
-  find(c) { return lineMs.has(keyOf(c.role, c.mood || 'lively', c.text)); },
+  // (a category added after the inventory - 2.6 on - is there for every name and team: a full pack has them)
+  find(c) { return lineMs.has(keyOf(c.role, c.mood || 'lively', c.text)) || (PACK === 'full' && NEWCATS.has(c.cat)); },
   has(c) { return this.find(c); },
-  durationOf(c) { return lineMs.get(keyOf(c.role, c.mood || 'lively', c.text)) || 0; },
+  durationOf(c) { return lineMs.get(keyOf(c.role, c.mood || 'lively', c.text)) || (NEWCATS.has(c.cat) ? Math.round(470 + 97.5 * Math.min(c.text.length, 40) + 42.6 * Math.max(c.text.length - 40, 0)) : 0); },
   request(c) { const ms = this.durationOf(c); return ms ? new Promise((r) => setTimeout(() => r({ file: 'sim', ms }), 12)) : Promise.reject(new Error('not in pack')); },
   prefetch() {}, dropBackground() {}, get queued() { return 0; }, get busy() { return false; }, get avgRenderMs() { return 0; },
 };

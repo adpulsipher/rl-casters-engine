@@ -87,6 +87,39 @@ def python():
     return v if os.path.exists(v) and not FAKE else sys.executable
 
 
+class BadGpu(RuntimeError):
+    pass
+
+
+def gpu_check():
+    """2.6: a GPU that can't be used (busy, broken, held by something else) is found before the
+    setup, so the casters can rent another one instead of failing hours later"""
+    if FAKE:
+        return
+    try:
+        r = subprocess.run(['nvidia-smi', '--query-gpu=name,memory.total,compute_mode', '--format=csv,noheader'], capture_output=True, text=True, timeout=60)
+        log('GPU: ' + (r.stdout.strip() or r.stderr.strip()))
+    except Exception as e:  # noqa: BLE001
+        log(f'GPU: nvidia-smi failed ({e})')
+    code = 'import torch,sys\nx=torch.ones(1024,1024,device="cuda");y=(x@x).sum().item();torch.cuda.synchronize();print("GPUOK",y)'
+    err = ''
+    for attempt in range(4):
+        try:
+            r = subprocess.run(['python3', '-c', code], capture_output=True, text=True, timeout=120)
+            if 'GPUOK' in r.stdout:
+                log('GPU check: OK')
+                return
+            err = (r.stderr.strip().splitlines() or ['no output'])[-1]
+            if 'No module named' in err:
+                log('GPU check: no torch here to check with, going on')
+                return
+        except Exception as e:  # noqa: BLE001
+            err = str(e)
+        log(f'GPU check failed ({err}), trying again')
+        time.sleep(15)
+    raise BadGpu(f'This GPU can\'t be used ({err[-160:]}).')
+
+
 def transcribe_missing():
     """a clip with no words typed for it: write down what's said in it (faster-whisper)"""
     p = os.path.join(HERE, 'settings.json')
@@ -99,8 +132,10 @@ def transcribe_missing():
             texts[m] = 'Placeholder words for a test run.'
     else:
         set_phase('setup', 'Writing down what you say in your clips...')
+        # (on the GPU, or on the CPU if the GPU won't take it: three short clips, under a minute)
         code = ('import json,sys,glob\nfrom faster_whisper import WhisperModel\n'
-                'w=WhisperModel("medium.en",device="cuda",compute_type="float16")\nout={}\n'
+                'try:\n w=WhisperModel("medium.en",device="cuda",compute_type="float16")\n'
+                'except Exception as e:\n print("on the CPU:",e,file=sys.stderr)\n w=WhisperModel("medium.en",device="cpu",compute_type="int8")\nout={}\n'
                 'for m in sys.argv[1:]:\n f=sorted(glob.glob("clips/"+m+".*"))[0]\n'
                 ' seg,_=w.transcribe(f,beam_size=5)\n out[m]=" ".join(x.text.strip() for x in seg)\n'
                 'print("TEXTS"+json.dumps(out))')
@@ -122,7 +157,17 @@ def transcribe_missing():
 def job(addon):
     try:
         if not FAKE:
-            set_phase('setup', 'Setting up the GPU (installing the voice model, about 20 minutes)...')
+            set_phase('setup', 'Checking the GPU...')
+            gpu_check()
+            try:
+                with open(os.path.join(HERE, 'SETUP_ID')) as f:
+                    ready = open('/opt/venv/.rlcc-setup').read().strip() == f.read().strip()
+            except OSError:
+                ready = False
+            kept = os.path.isdir('/workspace/hf/hub') and any('drama' in d.lower() for d in os.listdir('/workspace/hf/hub'))
+            set_phase('setup', 'Getting the voice model ready (about 5 minutes)...' if ready and kept
+                      else 'Getting the voice model ready (downloading it, about 10 minutes)...' if ready
+                      else 'Setting up the GPU (installing the voice model, about 20 minutes)...')
             run(['bash', os.path.join(HERE, 'setup.sh')])
         transcribe_missing()
         set_phase('recording', 'Recording the lines...')
@@ -135,6 +180,8 @@ def job(addon):
             raise RuntimeError('The studio finished but made no pack (nothing new to record?).')
         z = zips[-1]
         set_phase('done', 'The voice pack is ready.', result={'name': os.path.basename(z), 'bytes': os.path.getsize(z), 'path': z}, ready_at=time.time())
+    except BadGpu as e:
+        set_phase('error', str(e), error=str(e), code='bad-gpu', ready_at=time.time())
     except Exception as e:  # noqa: BLE001 (everything goes back to the casters)
         set_phase('error', str(e), error=str(e), ready_at=time.time())
 

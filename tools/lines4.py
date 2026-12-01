@@ -210,6 +210,90 @@ cat('wrap_rout', 'color', 'calm', [
  ("A dominant performance from start to finish.", "Une performance dominante du début à la fin."),
 ])
 
+# ---------------------------------------------------------------- spectating: boost and where the cars are
+cat('spec_empty_back', 'pbp', 'lively', [
+ ("No boost at the back!", "Plus de boost derrière !"),
+ ("The last man back is out of boost!", "Le dernier défenseur n'a plus de boost !"),
+ ("Running on empty in defense!", "À sec en défense !"),
+ ("Nothing in the tank at the back. This is dangerous!", "Plus rien dans le réservoir derrière. C'est dangereux !"),
+])
+cat('spec_nobody_back', 'pbp', 'lively', [
+ ("Nobody back for {team}!", "Personne derrière pour {team} !"),
+ ("{team} are all up the field!", "{team} sont tous montés !"),
+ ("{team} have left the net wide open!", "{team} ont laissé le but grand ouvert !"),
+])
+cat('spec_nobody_back_g', 'pbp', 'lively', [
+ ("Nobody back!", "Personne derrière !"),
+ ("The net is wide open!", "Le but est grand ouvert !"),
+ ("Everyone is up the field!", "Tout le monde est monté !"),
+])
+cat('spec_low_team', 'color', 'calm', [
+ ("Look at the boost meters: {team} are running on fumes.", "Regardez les jauges : {team} sont à court de boost."),
+ ("{team} need to grab some boost before the next attack.", "{team} doivent récupérer du boost avant la prochaine attaque."),
+ ("{team} are low on boost right now, and the other side know it.", "{team} sont à court de boost en ce moment, et l'adversaire le sait."),
+])
+cat('spec_boost_control', 'color', 'calm', [
+ ("That's smart boost control. They're starving the other side.", "C'est une gestion du boost intelligente. Ils affament l'adversaire."),
+ ("Every big boost on that side has gone. That's no accident.", "Tous les gros boosts de ce côté ont disparu. Ce n'est pas un hasard."),
+ ("Win the boost battle and you win the game. They're doing it.", "Gagner la bataille du boost, c'est gagner le match. Ils le font."),
+])
+
+# ---------------------------------------------------------------- breaking down the replay: the story of the move
+cat('bd_kickoff', 'color', 'lively', [
+ ("It all comes straight from the kickoff.", "Tout vient directement de l'engagement."),
+ ("Kickoff, a few touches, and it's in.", "L'engagement, quelques touches, et c'est au fond."),
+ ("Barely any time off the kickoff.", "À peine quelques secondes après l'engagement."),
+])
+cat('bd_def', 'color', 'lively', [
+ ("Look where this starts: {name}, deep in their own end.", "Regardez où ça commence : {name}, tout au fond de son camp."),
+ ("It starts all the way back in defense, with {name}.", "Tout part de la défense, avec {name}."),
+ ("{name} wins it back in their own end to start it.", "{name} récupère le ballon dans son camp pour lancer l'action."),
+])
+cat('bd_save', 'color', 'lively', [
+ ("And it all starts with a save from {name}.", "Et tout part d'un arrêt de {name}."),
+ ("From a {name} save at one end to a goal at the other.", "D'un arrêt de {name} d'un côté à un but de l'autre."),
+])
+cat('bd_mid', 'color', 'lively', [
+ ("It starts with a turnover in midfield.", "Tout part d'une récupération au milieu."),
+ ("They pick it off in the middle and go.", "Ils l'interceptent au milieu et ils foncent."),
+])
+cat('bd_press', 'color', 'lively', [
+ ("They win it back high up the field, and they don't waste it.", "Ils le récupèrent haut sur le terrain, et ils ne le gâchent pas."),
+ ("The pressure wins it right in the danger zone.", "Le pressing le récupère en pleine zone de danger."),
+])
+cat('bd_passes', 'color', 'lively', [
+ ("That's {a} passes in the move.", "Ça fait {a} passes dans l'action."),
+ ("{a} passes, and every one of them on the money.", "{a} passes, et toutes parfaites."),
+])
+cat('bd_one_pass', 'color', 'lively', [
+ ("One pass, and it's in.", "Une passe, et c'est au fond."),
+ ("A single pass opens it all up.", "Une seule passe ouvre tout."),
+])
+cat('bd_quick', 'color', 'lively', [
+ ("End to end in a few seconds.", "D'un bout à l'autre en quelques secondes."),
+ ("That's how fast it can happen.", "Voilà à quelle vitesse ça peut aller."),
+])
+cat('bd_patient', 'color', 'calm', [
+ ("Patient build-up. They waited for the gap.", "Une construction patiente. Ils ont attendu l'ouverture."),
+ ("They worked it around until the chance came.", "Ils l'ont fait tourner jusqu'à ce que l'occasion arrive."),
+])
+cat('bd_solo', 'color', 'lively', [
+ ("That's all {name}, start to finish.", "C'est tout {name}, du début à la fin."),
+ ("{name} does it all alone.", "{name} fait tout tout seul."),
+])
+cat('bd_demo', 'color', 'lively', [
+ ("And the demo just before it leaves them a player short.", "Et la démolition juste avant les laisse à un de moins."),
+ ("The demo is the key. They're a man down when it goes in.", "La démolition est la clé. Ils sont à un de moins quand ça rentre."),
+])
+cat('bd_nobody', 'color', 'lively', [
+ ("And look at the defense: nobody was back.", "Et regardez la défense : personne n'était derrière."),
+ ("Nobody back to stop it.", "Personne derrière pour l'arrêter."),
+])
+cat('bd_empty', 'color', 'lively', [
+ ("And the last man back had no boost to get there.", "Et le dernier défenseur n'avait plus de boost pour y arriver."),
+ ("No boost at the back, and that's the difference.", "Plus de boost derrière, et ça fait la différence."),
+])
+
 js = ["'use strict';",
 "// Engine 2.6's lines: the two casters going back and forth (x_: a take, then the other caster",
 "// agreeing or disagreeing with it, and sometimes a come-back), and the story of the match for",

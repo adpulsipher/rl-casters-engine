@@ -18,6 +18,8 @@ const keyOf = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
 // The ball can't go faster than 6000 uu/s (216 km/h): a speed above 250 can only be uu/s.
 const KMH = 1 / 0.036;
 
+const { Tracker } = require('./tracker');
+
 class GameModel {
   constructor({ now = () => Date.now(), log = () => {} } = {}) {
     this.now = now;
@@ -27,6 +29,8 @@ class GameModel {
   }
 
   reset() {
+    if (!this.tracker) this.tracker = new Tracker(this);
+    this.tracker.reset();
     this.m = {
       active: false, phase: 'idle', joinedLate: false, initialized: false,
       overtime: false, paused: false, stateReplay: false, goalReplay: false,
@@ -37,7 +41,7 @@ class GameModel {
       kickoff: null, kickoffs: 0, pressure: { team: -1, since: 0, active: false, calledAt: 0 },
       lastShot: null, lastSave: null, pendingSave: null, pendingMiss: null, lastClear: null,
       lastGoal: null, goals: [], demos: [], demolished: new Map(), counts: new Map(),
-      marks: new Set(), roundAt: 0, lastLiveAt: 0,
+      marks: new Set(), roundAt: 0, lastLiveAt: 0, passes: [], demoLog: [],
     };
   }
 
@@ -111,6 +115,7 @@ class GameModel {
         if (m.phase === 'ended') break;
         m.goalReplay = false;
         m.phase = 'countdown'; m.countdownAt = now;
+        this.tracker.onKickoff(now);
         m.kickoffs++;
         m.pendingMiss = null; m.lastShot = null;
         const ot = m.overtime || (m.time === 0 && m.score[0] === m.score[1] && m.kickoffs > 1);
@@ -128,6 +133,8 @@ class GameModel {
         emit('kickoff_go', { overtime: m.overtime });
         break;
       case 'UpdateState': this.update(d, emit); break;
+      // 2.6, spectating: where a car was when it took a boost
+      case 'BoostPickup': { const b = this.tracker.onBoost(d, this.now()); if (b && this.live() && !d.bReplay) emit('boost', b); break; }
       case 'ClockUpdatedSeconds': this.clock(d.TimeSeconds, d.bOvertime, emit); break;
       case 'BallHit': this.ballHit(d, emit); break;
       case 'StatfeedEvent': this.statfeed(d, emit); break;
@@ -207,6 +214,7 @@ class GameModel {
       if (typeof g.Ball.TeamNum === 'number') m.ballTeam = g.Ball.TeamNum;
     }
     if (Array.isArray(d.Players)) {
+      if (m.spectator || d.Players.some((p) => p && typeof p.Boost === 'number')) this.tracker.onState(d.Players, this.now());
       const perTeam = [0, 0];
       for (const p of d.Players) {
         if (!p || !p.Name) continue;
@@ -277,6 +285,7 @@ class GameModel {
     const prev = m.lastTouch;
     const t = { at: now, name: p.Name, team, x, y, z, a, zone, surface, pre, post, multi: ps.some((q) => (q.TeamNum === 1 ? 1 : 0) !== team) };
     m.touches.push(t);
+    this.tracker.onTouch(p.Name, team, x, y, now);
     if (m.touches.length > 60) m.touches.shift();
     m.lastTouch = t;
     m.lastLiveAt = now;
@@ -315,6 +324,8 @@ class GameModel {
     if (!fifty && prev && prev.team === team && prev.name !== p.Name && now - prev.at < 2000 && prev.post > 500 && !kickoffContact
       && Math.hypot(x - prev.x, y - prev.y) >= 500 && !scramble && !prev.multi) {
       emit('pass', { team, from: prev.name, to: p.Name, zone, forward: a - prev.a });
+      m.passes.push({ at: now, team });
+      if (m.passes.length > 30) m.passes.shift();
       kinds.push('pass');
     }
     // a clear: struck hard out of your own third
@@ -341,7 +352,8 @@ class GameModel {
       emit('rebound', { team, name: p.Name });
       kinds.push('rebound');
     }
-    emit('touch', { name: p.Name, team, zone, surface, speed: post, kinds, chain: m.chain.count, run: m.run.count, x, y, z });
+    const car = this.tracker.cars.get(p.Name);
+    emit('touch', { name: p.Name, team, zone, surface, speed: post, kinds, chain: m.chain.count, run: m.run.count, x, y, z, sup: !!(car && car.sup) });
 
   }
 
@@ -393,6 +405,8 @@ class GameModel {
       const vHit = vic ? this.lastHitOf(vic, 5000) : null;
       const defender = inEnd || !!(vHit && vHit.team === vt && this.zoneOf(vt, vHit.y) === 'def');
       m.pendingDemo = { at: now, att, vic, team, victimTeam: vt, down, inEnd, defender };
+      m.demoLog.push({ at: now, victimTeam: vt });
+      if (m.demoLog.length > 20) m.demoLog.shift();
     } else if (key === 'assist') {
       if (main) this.count(main.Name, 'assists');
     } else if (key !== 'goal') {
@@ -433,6 +447,38 @@ class GameModel {
     const last = m.goals[m.goals.length - 1];
     if (last) { last.team = team; last.scorer = g.scorer; }
     emit('goal_fixed', g);
+  }
+
+  // 2.6: the story of the move, for breaking down the replay: where it started, how it got there,
+  // and what made it possible (a demo, nobody back, no boost at the back)
+  breakdown(g, team, scorer, now) {
+    const m = this.m;
+    const live = m.touches.filter((t) => t.at >= m.roundAt - 50 && t.at <= now);
+    // (a defender's last-moment deflection on the way in isn't the end of the move)
+    while (live.length && live[live.length - 1].team !== team && now - live[live.length - 1].at < 700) live.pop();
+    if (!live.length) return null;
+    // the scoring team's last spell on the ball: everything since the other team last touched it
+    // (a 50/50 is not a turnover)
+    let i = live.length - 1;
+    while (i >= 0 && (live[i].team === team || live[i].multi)) i--;
+    const spell = live.slice(i + 1).filter((t) => t.team === team);
+    if (!spell.length) return null;
+    const start = spell[0];
+    const kickoff = i < 0 && now - m.roundAt < 12000;
+    const ss = m.lastSave && m.lastSave.team === team && start.at - m.lastSave.at < 5000 && start.at >= m.lastSave.at - 300 ? m.lastSave : null;
+    const passes = m.passes.filter((p) => p.team === team && p.at >= start.at - 50).length;
+    const names = new Set(spell.map((t) => t.name));
+    const solo = names.size === 1 && spell.length >= 3 && scorer && names.has(scorer);
+    const ms = now - start.at;
+    const other = 1 - team;
+    const demo = m.demoLog.some((d) => d.victimTeam === other && now - d.at < 4000);
+    const s = m.spec && m.spec[other];
+    const nobody = !!(s && s.nb && now - s.nb < 4000);
+    const empty = !!(s && s.emptyAt && now - s.emptyAt < 6000);
+    return {
+      origin: kickoff ? 'kickoff' : ss ? 'save' : start.zone === 'def' ? 'def' : start.zone === 'att' ? 'press' : 'mid',
+      originName: ss ? ss.name : start.name, passes, touches: spell.length, ms, solo, demo, nobody, empty,
+    };
   }
 
   goal(d, emit) {
@@ -478,6 +524,7 @@ class GameModel {
       before, after, late, overtime: m.overtime, types, buildup, goals: nGoals, assists: nAssists, hattrick: nGoals === 3,
       lastToucher: lt && lt.Name,
     };
+    if (!own) g.bd = this.breakdown(g, team, scorer, now);
     m.lastGoal = g;
     m.goals.push({ at: now, team, scorer, late: g.late, overtime: !!m.overtime });
     // checked against the scoreboard when it counts the goal (unless it already has)
@@ -525,6 +572,34 @@ class GameModel {
     }
     // (no near-miss guessing: tested on 140 real matches, a hard shot off the back wall and a shot
     // just wide look the same in the Stats API - under 35% of such calls would be right)
+    // 2.6, spectating: where the cars probably are (tracker.js), and the boost
+    if (m.spectator && this.live()) {
+      const T = this.tracker, lt = m.lastTouch;
+      if (!m.spec) m.spec = [{}, {}];
+      for (const team of [0, 1]) {
+        const s = m.spec[team];
+        // nobody back: every car of a team up the field while the other team has the ball
+        const nb = !!(lt && lt.team !== team && now - lt.at < 2500 && T.nobodyBack(team, now));
+        if (nb && !s.nb) { s.nb = now; emit('nobody_back', { team }); } else if (!nb && s.nb && now - s.nb > 4000) s.nb = 0;
+        // no boost at the back: the car furthest back, clear of the rest, empty, with the other team coming
+        if (lt && lt.team !== team && this.attackY(lt.team, lt.y) > 0 && (!s.emptyAt || now - s.emptyAt > 20000)) {
+          const g = T.lastBack(team, now);
+          const gap = g && g.others.length ? Math.min(...g.others.map((o) => o.w.a)) - g.w.a : 0;
+          if (g && g.w.sure && g.w.r < 1200 && gap >= 2000 && typeof g.boost === 'number' && g.boost < 8) { s.emptyAt = now; emit('empty_back', { team, name: g.name }); }
+        }
+      }
+      // one team's boost far below the other's, and still so four seconds later (boost comes and goes fast)
+      if (!m.specBoostAt || now - m.specBoostAt > 4000) {
+        m.specBoostAt = now;
+        const b = [T.teamBoost(0), T.teamBoost(1)];
+        for (const team of [0, 1]) {
+          const low = b[0] !== null && b[1] !== null && b[team] < 20 && b[1 - team] > 55;
+          const s = m.spec[team];
+          if (low && s.lowOnce) emit('boost_low', { team, mine: b[team], theirs: b[1 - team] });
+          s.lowOnce = low;
+        }
+      }
+    }
     // pressure: most of the last ten seconds' touches in one team's attacking half
     if (this.live()) {
       const recent = m.touches.filter((t) => now - t.at < 10000);

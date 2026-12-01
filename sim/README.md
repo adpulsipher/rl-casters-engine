@@ -52,3 +52,18 @@ team names and form), `--pace quiet` (the chatter setting), `--latency 200` (ms 
 `grade.py` prints a report out of 100, grouped as timing, coverage, accuracy, pace, repetition,
 flow and robustness, with examples of any wrong calls, and saves every match's result and some
 transcripts in `sim/out/<tag>/`.
+
+## Spectating (2.6)
+
+`replay2stream.py <replay> <out_dir> --spectator` writes what a *spectator* gets instead: every
+car's boost, speed, on the ground or a wall, supersonic and demolished in each `UpdateState`, and
+`BoostPickup` events. Its answer key adds every car's real position five times a second
+(`tracks`) and every boost pickup (`boost_pickup`, with steals).
+- `node sim/check_breakdown.js <dir>`: checks each line of a goal replay breakdown (where the move
+  started, the passes, solo, quick, a demo, nobody back) against the answer key.
+
+- `node sim/eval_tracker.js <dir>`: how close the tracker's guesses (app/engine/tracker.js) are
+  to where the cars really were, and how often "nobody back" and "no boost at the back" are true.
+- `node sim/check_spectator.js <dir>`: after `simulate.js --out <dir>/o_<name>.json`, checks every
+  spectator call (nobody back, no boost at the back, low boost, boost control) against the
+  answer key.

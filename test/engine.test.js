@@ -917,6 +917,73 @@ test('the scoreboard decides whose goal it was: a goal given to the wrong team i
   assert.deepStrictEqual(c.model.m.score, [2, 2]);
   c.close();
 });
+test('spectating: boost steals, nobody back and no boost at the back, from where the cars probably are (2.6)', () => {
+  const { GameModel } = require('../app/engine/model');
+  let now = 1000;
+  const M = new GameModel({ now: () => now });
+  const out = [];
+  const H = (e, d) => { out.push(...M.handle(e, d)); out.push(...M.tick()); };
+  const players = (boost, extra = {}) => ['A1', 'A2', 'A3', 'B1', 'B2', 'B3'].map((n) => ({ Name: n, TeamNum: n[0] === 'A' ? 0 : 1, Boost: (extra[n] !== undefined ? extra[n] : boost), Speed: 0, bOnGround: true, bSupersonic: false, bDemolished: false, bHasCar: true }));
+  const S = (boost, extra) => H('UpdateState', { Players: players(boost, extra), Game: { Teams: [{ TeamNum: 0, Score: 0 }, { TeamNum: 1, Score: 0 }], TimeSeconds: 200, Ball: { Speed: 1000 } } });
+  H('MatchCreated', {}); H('CountdownBegin', {}); now += 3000; H('RoundStarted', {});
+  S(50);
+  // Blue's A1 takes Orange's corner boost: a steal
+  now += 500; H('BoostPickup', { Player: { Name: 'A1', TeamNum: 0 }, Location: { X: 3072, Y: 4096, Z: 70 }, BoostType: 'BoostType_Pill', BoostAmount: 100 });
+  const steal = out.find((m) => m.type === 'boost');
+  assert.ok(steal && steal.corner && steal.steal && steal.name === 'A1');
+  // all of Blue up in Orange's half, Orange on the ball: nobody back
+  for (const [n, y] of [['A2', 2500], ['A3', 3500]]) H('BoostPickup', { Player: { Name: n, TeamNum: 0 }, Location: { X: 0, Y: y, Z: 17 }, BoostType: 'BoostType_Pad' });
+  now += 200; S(40);
+  H('BallHit', { Players: [{ Name: 'B1', TeamNum: 1 }], Ball: { PreHitSpeed: 500, PostHitSpeed: 1500, Location: { X: 0, Y: 2000, Z: 100 } } });
+  now += 200; S(40);
+  assert.ok(out.some((m) => m.type === 'nobody_back' && m.team === 0), out.map((m) => m.type).join(','));
+  // a clear: Blue's A1 drops right back (a pad by his own goal) with no boost, the rest stay up
+  now += 6000; out.length = 0;
+  H('BoostPickup', { Player: { Name: 'A1', TeamNum: 0 }, Location: { X: 0, Y: -4240, Z: 17 }, BoostType: 'BoostType_Pad' });
+  for (const [n, y] of [['A2', 1500], ['A3', 2200]]) H('BoostPickup', { Player: { Name: n, TeamNum: 0 }, Location: { X: 0, Y: y, Z: 17 }, BoostType: 'BoostType_Pad' });
+  S(60, { A1: 3 });
+  H('BallHit', { Players: [{ Name: 'B2', TeamNum: 1 }], Ball: { PreHitSpeed: 500, PostHitSpeed: 1500, Location: { X: 0, Y: -2500, Z: 100 } } });
+  now += 100; S(60, { A1: 3 });
+  const empty = out.find((m) => m.type === 'empty_back');
+  assert.ok(empty && empty.team === 0 && empty.name === 'A1', out.map((m) => m.type).join(','));
+  // a player in the match gets none of this
+  const P = new GameModel({ now: () => now });
+  P.handle('MatchCreated', {}); P.handle('CountdownBegin', {}); P.handle('RoundStarted', {});
+  P.handle('UpdateState', { Players: [{ Name: 'A1', TeamNum: 0 }], Game: {} });
+  assert.strictEqual(P.m.spectator, false);
+});
+test('a goal replay broken down from the move: where it started, the passes, and what a careful look shows (2.6)', () => {
+  const { GameModel } = require('../app/engine/model');
+  let now = 1000;
+  const M = new GameModel({ now: () => now });
+  const out = [];
+  const H = (e, d) => { out.push(...M.handle(e, d)); out.push(...M.tick()); };
+  const players = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3'].map((n) => ({ Name: n, TeamNum: n[0] === 'A' ? 0 : 1, Boost: 50, Speed: 1200, bOnGround: true, bSupersonic: false, bDemolished: false, bHasCar: true }));
+  const S = () => H('UpdateState', { Players: players, Game: { Teams: [{ TeamNum: 0, Score: 0 }, { TeamNum: 1, Score: 0 }], TimeSeconds: 200, Ball: { Speed: 1000 } } });
+  const hit = (n, y) => { H('BallHit', { Players: [{ Name: n, TeamNum: n[0] === 'A' ? 0 : 1 }], Ball: { PreHitSpeed: 800, PostHitSpeed: 1800, Location: { X: 0, Y: y, Z: 100 } } }); now += 200; S(); };
+  H('MatchCreated', {}); H('CountdownBegin', {}); now += 3000; H('RoundStarted', {}); S();
+  // Orange attack, Blue wins it deep in their own end and goes the length of the field in two passes
+  now += 15000; hit('B1', -2000); now += 1500; hit('B2', -3000);
+  now += 1000; hit('A1', -3800); now += 1500; hit('A2', 0); now += 1500; hit('A3', 3500);
+  now += 600; H('GoalScored', { Scorer: { Name: 'A3', TeamNum: 0 }, ImpactLocation: { X: 0, Y: 5120, Z: 300 } });
+  const g = out.find((m) => m.type === 'goal');
+  assert.deepStrictEqual(g.bd && { o: g.bd.origin, n: g.bd.originName, p: g.bd.passes, t: g.bd.touches }, { o: 'def', n: 'A1', p: 2, t: 3 });
+  // the director only breaks it down when there are two things worth saying, and each line is true
+  const { d } = debateDirector();
+  d.name = (n) => n;
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const make = d.breakdownClips({ bd: g.bd, scorer: 'A3' });
+    const x = make && make(1e9);
+    if (!x) continue;
+    for (const c of x) seen.add(c.cat);
+    assert.ok(x.every((c) => ['bd_def', 'bd_passes', 'bd_quick'].includes(c.cat)), x.map((c) => c.cat).join(','));
+    assert.ok(x.some((c) => c.cat === 'bd_def' && /A1/.test(c.text)));
+  }
+  assert.ok(seen.has('bd_def') && seen.has('bd_passes'), [...seen].join(','));
+  // nothing worth saying (a scramble in midfield, nothing else): no breakdown
+  for (let i = 0; i < 50; i++) assert.strictEqual(d.breakdownClips({ bd: { origin: 'mid', passes: 0, touches: 2, ms: 3000 }, scorer: 'A3' }), null);
+});
 test('the studio records the same lines the casters can say (studio/spec.json is up to date)', () => {
   const file = require('fs').readFileSync(require('path').join(__dirname, '..', 'studio', 'spec.json'), 'utf8');
   assert.deepStrictEqual(JSON.parse(file), C.studioSpec(), 'run: node -e "require(\'fs\').writeFileSync(\'studio/spec.json\', JSON.stringify(require(\'./app/engine/catalog\').studioSpec(), null, 1) + \'\\n\')"');
@@ -958,6 +1025,27 @@ test('the clips are checked before anything is rented: length, level, clipping, 
   const all = await checkClips({ hype: good, lively: good, calm: wav('calm', voice(9, { noise: 0.0005 })) });
   assert.ok(all.lively.notes.some((n) => /same recording/.test(n)), 'the same clip picked twice');
   assert.strictEqual((await checkClip(path.join(dir, 'nope.wav'))).level, 'bad');
+});
+test('the studio image and the storage: same setup id as the GPU script, storage where the cards are (2.6)', () => {
+  const studio = require('../app/studio');
+  const fs = require('fs');
+  assert.strictEqual(fs.readFileSync(path.join(__dirname, '..', 'studio', 'SETUP_ID'), 'utf8').trim(), studio.SETUP_ID);
+  assert.ok(/SETUP_ID/.test(fs.readFileSync(path.join(__dirname, '..', 'studio', 'setup.sh'), 'utf8')));
+  const rp = new studio.RunPod('k');
+  const gpus = [
+    { id: 'NVIDIA H100 NVL', cloud: 'SECURE', price: 3.19 }, { id: 'NVIDIA H200', cloud: 'SECURE', price: 3.59 }, { id: 'NVIDIA H100 NVL', cloud: 'COMMUNITY', price: 2.5 },
+  ];
+  const dcs = [
+    { id: 'A', region: 'EUROPE', networkVolumeTypes: ['STANDARD'], gpuAvailability: [{ id: 'NVIDIA H200', availability: 'LOW' }] },
+    { id: 'B', region: 'NORTH_AMERICA', networkVolumeTypes: ['STANDARD'], gpuAvailability: [{ id: 'NVIDIA H100 NVL', availability: 'HIGH' }] },
+    { id: 'C', region: 'ASIA', networkVolumeTypes: [], gpuAvailability: [{ id: 'NVIDIA H100 NVL', availability: 'HIGH' }, { id: 'NVIDIA H200', availability: 'HIGH' }] },
+  ];
+  assert.strictEqual(rp.bestDc(gpus, dcs), 'B'); // (C can't hold storage)
+  assert.deepStrictEqual(rp.inDc('B', gpus, dcs).map((g) => g.cloud + ' ' + g.id), ['SECURE NVIDIA H100 NVL']);
+  assert.deepStrictEqual(rp.inDc('Z', gpus, dcs), []);
+  // less setup with the image, less again with the model kept
+  const t = (o) => studio.estimate(6000, [{ id: 'NVIDIA H100 NVL', perMin: 150, cloud: 'SECURE', price: 3 }], { setupMin: studio.setupMinutes(o) }).best.minutes;
+  assert.ok(t({}) > t({ image: true }) && t({ image: true }) > t({ image: true, kept: true }));
 });
 test('the studio price: the cheapest free GPU, setup included, and full cards left out', () => {
   const S = require('../app/studio');

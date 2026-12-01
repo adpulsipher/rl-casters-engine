@@ -321,6 +321,7 @@ class Settings {
       lines: est.lines, options: est.options, maxPrice: Number(msg.maxPrice) || 99, maxHours: est.best ? est.best.maxHours : 6,
       ref: `v${this.version}`, outDir: this.exeDir, created: new Date().toISOString(),
       copyTo: msg.copyTo && fs.existsSync(msg.copyTo) ? msg.copyTo : null,
+      keepModel: msg.keepModel === true,
     };
     // the money: a prepaid account that can't cover it would stop halfway, and lose it all
     const bal = await new (require('./studio').RunPod)(msg.key).balance();
@@ -492,11 +493,21 @@ class Settings {
           const pick = this.studioPick(names, opts);
           const lines = await this.studioLines(msg.addonPack, names, opts);
           const withoutHub = hub ? await this.studioLines(msg.addonPack, names, { ...opts, hub: false, hubTeams: false }) : lines;
-          let gpus, balance = null;
-          try { const rp = new studio.RunPod(msg.key); gpus = await rp.gpus(); balance = await rp.balance(); } catch (e) {
+          let gpus, balance = null, vol = null, dcs = [];
+          const rp = new studio.RunPod(msg.key);
+          try { gpus = await rp.gpus(); balance = await rp.balance(); } catch (e) {
             return send({ t: 'studio-estimate', error: e.status === 401 || e.status === 403 ? 'RunPod didn\'t accept that API key.' : `Couldn't reach RunPod: ${e.message}` });
           }
-          const est = studio.estimate(lines, gpus);
+          // 2.6: the studio image (setup already done) and the storage (the model kept)
+          const image = await studio.imageReady();
+          try { vol = await rp.studioVolume(); } catch (e) {}
+          if (vol && msg.keepModel) { try { dcs = await rp.dataCenters(); } catch (e) {} }
+          const here = vol && msg.keepModel && dcs.length ? rp.inDc(vol.dc, gpus, dcs) : null;
+          const setupMin = studio.setupMinutes({ image, kept: !!(vol && msg.keepModel && here && here.length) });
+          let est = studio.estimate(lines, here && here.length ? here : gpus, { setupMin });
+          // (none free where the storage is: the job goes elsewhere without it, so price that)
+          const away = !!(here && !here.length);
+          if (away) est = studio.estimate(lines, gpus, { setupMin: studio.setupMinutes({ image }) });
           this.lastEstimate = est; this.lastPick = pick;
           this.log(`Studio price: ${lines} lines (${withoutHub} without the RL Career Hub players); cards listed: ${gpus.map((g) => `${g.name} ${g.cloud} $${g.price} ${g.availability}`).join(', ') || 'none'}`);
           return send({
@@ -504,7 +515,26 @@ class Settings {
             players: pick.nPlayers, teams: pick.nTeams,
             hubPlayers: names.extraPlayers.length, hubTeams: names.extraTeams.length,
             balance: balance ? balance.amount : null, short: !!(balance && balance.prepaid && est.best && balance.amount < est.best.cost * 1.15),
+            image, setupMin, storage: vol ? { id: vol.id, dc: vol.dc, size: vol.size || studio.VOLUME_GB, month: Math.round((vol.size || studio.VOLUME_GB) * studio.VOLUME_PRICE * 100) / 100 } : null,
+            storageAway: away, storageNew: { size: studio.VOLUME_GB, month: Math.round(studio.VOLUME_GB * studio.VOLUME_PRICE * 100) / 100 },
           });
+        }
+        // 2.6: the storage deleted (and the voice model on it), from Settings
+        case 'studio-storage-delete': {
+          if (!msg.key) return send({ t: 'studio-storage', error: 'Paste your RunPod API key first.' });
+          const studio = require('./studio');
+          const rp = new studio.RunPod(msg.key);
+          try {
+            const vol = await rp.studioVolume();
+            if (!vol) return send({ t: 'studio-storage', ok: true, text: 'There is no storage to delete.' });
+            const cur = this.studioLatest();
+            if (cur && !/^(finished|failed|cancelled)$/.test(cur.phase || '') && cur.storage) return send({ t: 'studio-storage', error: 'A voice pack is being made with the storage: wait until it\'s done.' });
+            await rp.deleteVolume(vol.id);
+            this.log(`Studio: deleted the storage ${vol.id} (${vol.dc})`);
+            return send({ t: 'studio-storage', ok: true, text: `Deleted your storage (${vol.size || studio.VOLUME_GB} GB in ${vol.dc}). Nothing more is charged for it.` });
+          } catch (e) {
+            return send({ t: 'studio-storage', error: `Couldn't delete the storage: ${e.message}. Delete it on runpod.io > Storage.` });
+          }
         }
         case 'studio-start': {
           const job = await this.studioStart(msg);
@@ -529,7 +559,18 @@ class Settings {
           child.on('exit', (code) => { if (this.testRun === child) this.testRun = null; send({ t: 'test-done', code, text: code ? last : '' }); });
           return send({ t: 'test', ok: true });
         }
-        case 'studio-status': return send({ t: 'studio-status', job: this.studioLatest() });
+        case 'studio-status': {
+          const j = this.studioLatest();
+          // 2.6: the words written down from the clips, kept with them for the pack's add-ons later
+          if (j && j.texts && j.name && !this.textsKept) {
+            const r = this.remembered()[pack.norm(j.name)];
+            if (r && ['hype', 'lively', 'calm'].some((m) => !String((r.texts || {})[m] || '').trim() && j.texts[m])) {
+              this.textsKept = true;
+              this.rememberClips(j.name, r.clips, { ...j.texts, ...Object.fromEntries(Object.entries(r.texts || {}).filter(([, v]) => String(v || '').trim())) });
+            }
+          }
+          return send({ t: 'studio-status', job: j });
+        }
         case 'studio-cancel': {
           const j = this.studioLatest();
           if (j && j.cancelFile) fs.writeFileSync(j.cancelFile, 'cancel');

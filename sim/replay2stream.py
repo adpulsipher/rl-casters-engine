@@ -4,11 +4,13 @@
 really happened (touches, passes, 50/50s, kickoffs, saves, near misses...) to grade the
 engine against.
 
-The stream is what a *player* in the match sees: no SPECTATOR fields (boost, car speed).
+The stream is what a *player* in the match sees: no SPECTATOR fields (boost, car speed). With
+--spectator it is what a spectator sees instead: each car's boost, speed, on the ground or a wall,
+supersonic, demolished, and BoostPickup events; and the answer key gets every car's real path.
 Goal replays aren't in replay files, so one is inserted after each goal (random length,
 sometimes skipped), and the replayed touches are sent again during it, like the game does.
 
-usage: replay2stream.py <replay> <out_dir> [--seed N]
+usage: replay2stream.py <replay> <out_dir> [--seed N] [--spectator]
 """
 import sys, os, json, gzip, random, collections
 import numpy as np
@@ -51,11 +53,12 @@ def team_names(path):
     return out
 
 
-def convert(path, out_dir, seed=0):
+def convert(path, out_dir, seed=0, spectator=False):
     rnd = random.Random(seed)
     G = ['BallRigidBody', 'SecondsRemaining', 'CurrentTime', 'ReplicatedStateName']
-    meta, arr = s.get_ndarray_with_info_from_replay_filepath(path, G, ['PlayerRigidBody'], fps=FPS)
+    meta, arr = s.get_ndarray_with_info_from_replay_filepath(path, G, ['PlayerRigidBody', 'PlayerBoost', 'PlayerDemolishedBy'], fps=FPS)
     gi = {n: i for i, n in enumerate(meta['column_headers']['global_headers'])}
+    NG, NP = len(meta['column_headers']['global_headers']), len(meta['column_headers']['player_headers'])
     rm = meta['replay_meta']
     roster = []
     for team, key in ((0, 'team_zero'), (1, 'team_one')):
@@ -67,6 +70,14 @@ def convert(path, out_dir, seed=0):
     byid = {p['id']: p for p in roster}
     names = [p['name'] for p in roster]
     events = s.get_stats_events(path)['events']
+
+    # every car, frame by frame (columns in roster order: team zero, then team one)
+    def car(i, k):
+        b = NG + k * NP
+        pos, v = arr[i, b:b + 3], arr[i, b + 6:b + 9]
+        demo = not np.isnan(arr[i, b + 13]) and arr[i, b + 13] >= 0
+        boost = 0.0 if np.isnan(arr[i, b + 12]) else float(arr[i, b + 12]) / 255.0 * 100.0
+        return pos, float(np.linalg.norm(v)), boost, demo
 
     T0 = float(arr[0, gi['current time']])
     T = arr[:, gi['current time']].astype(float) - T0
@@ -92,7 +103,7 @@ def convert(path, out_dir, seed=0):
     P = lambda p: {'Name': p['name'], 'Shortcut': names.index(p['name']) + 1, 'TeamNum': p['team']}
 
     # ---------------------------------------------------------------- facts (replay seconds)
-    touches, stats, demos = [], [], []
+    touches, stats, demos, pickups = [], [], [], []
     truth = collections.defaultdict(list)
     for e in events:
         st, pl, tm = e['meta']['stream'], e['payload']['payload'], e['meta']['timing']
@@ -103,6 +114,9 @@ def convert(path, out_dir, seed=0):
         elif st == 'timeline':
             p = who(pl.get('player_id'))
             if p: stats.append({'t': pl['time'] - T0, 'kind': pl['kind'], 'p': p})
+        elif st == 'boost_pickups':
+            p = who(pl.get('player_id') or pl.get('player') or e['meta'].get('primary_player'))
+            if p: pickups.append({'t': t, 'p': p, 'pos': e['meta'].get('player_position') or pl.get('player_position'), 'pl': pl})
         elif st == 'demolition':
             a, v = who(pl.get('attacker')), who(pl.get('victim'))
             if a and v: demos.append({'t': pl['time'] - T0, 'a': a, 'v': v})
@@ -113,7 +127,7 @@ def convert(path, out_dir, seed=0):
                               'receiver': (who(pl.get('receiver')) or {}).get('name'),
                               'team': 0 if e['meta'].get('team_is_team_0') else 1,
                               'payload': json.loads(json.dumps(pl, default=str))})
-    for L in (touches, stats, demos):
+    for L in (touches, stats, demos, pickups):
         L.sort(key=lambda x: x['t'])
 
     def last_touch_before(t):
@@ -167,10 +181,21 @@ def convert(path, out_dir, seed=0):
     score = [0, 0]
     live = {'last_team': 255, 'ot': False, 'replay': False}
 
+    def spec(i, k):
+        # what a spectator gets for one car (the Stats API's SPECTATOR fields)
+        if not spectator: return {}
+        pos, sp, boost, demo = car(i, k)
+        _, _, before, _ = car(max(0, i - 1), k)
+        x, y, z = float(pos[0]), float(pos[1]), float(pos[2])
+        wall = not demo and z > 60 and (abs(x) > 3950 or abs(y) > 4980)
+        return {'bHasCar': not demo, 'Speed': 0.0 if demo else sp, 'Boost': int(round(boost)), 'bBoosting': bool(boost < before - 0.05),
+                'bOnGround': bool(not demo and z < 40), 'bOnWall': bool(wall), 'bPowersliding': False,
+                'bDemolished': bool(demo), 'bSupersonic': bool(not demo and sp >= 2200)}
+
     def state_msg(i):
         return {'e': 'UpdateState', 'd': {'MatchGuid': '', 'Players': [{**P(p), 'Score': pstats[p['name']]['score'], 'Goals': pstats[p['name']]['Goal'],
             'Shots': pstats[p['name']]['Shot'], 'Assists': pstats[p['name']]['Assist'], 'Saves': pstats[p['name']]['Save'],
-            'Touches': pstats[p['name']]['touch'], 'CarTouches': 0, 'Demos': pstats[p['name']]['demo']} for p in roster],
+            'Touches': pstats[p['name']]['touch'], 'CarTouches': 0, 'Demos': pstats[p['name']]['demo'], **spec(i, k)} for k, p in enumerate(roster)],
             'Game': {'Teams': [{'Name': teams[0], 'TeamNum': 0, 'Score': score[0]}, {'Name': teams[1], 'TeamNum': 1, 'Score': score[1]}],
                      'PlaylistId': 6, 'TimeSeconds': int(secs[i]), 'bOvertime': live['ot'],
                      'Ball': {'Speed': float(speed[i]), 'TeamNum': live['last_team']}, 'bReplay': live['replay'],
@@ -178,7 +203,7 @@ def convert(path, out_dir, seed=0):
 
     emit(0, {'e': 'MatchCreated', 'd': {}}, 0.0)
     emit(0, {'e': 'MatchInitialized', 'd': {}}, 0.2)
-    ti = si = di = 0
+    ti = si = di = bi = 0
     clock_last = None
     for ri, r in enumerate(rounds):
         go_t, end = T[r['go']], r['end']
@@ -224,7 +249,22 @@ def convert(path, out_dir, seed=0):
                 pstats[x['a']['name']]['demo'] += 1
                 emit(x['t'], {'e': 'StatfeedEvent', 'd': {'EventName': 'Demolish', 'Type': 'Demolition', 'MainTarget': P(x['a']), 'SecondaryTarget': P(x['v'])}})
                 truth['demo'].append({'time': to_stream(x['t']), 'attacker': x['a']['name'], 'victim': x['v']['name'], 'team': x['a']['team']})
+            while spectator and bi < len(pickups) and pickups[bi]['t'] <= t:
+                x = pickups[bi]; bi += 1
+                if x['t'] < go_t - 0.05 or not x['pos']: continue
+                pl = x['pl']
+                big = pl.get('pad_type') == 'big'
+                emit(x['t'], {'e': 'BoostPickup', 'd': {'Player': P(x['p']), 'Location': {'X': x['pos'][0], 'Y': x['pos'][1], 'Z': x['pos'][2]},
+                     'BoostAmount': float(pl.get('collected_amount') or 0), 'BoostType': 'BoostType_Pill' if big else 'BoostType_Pad', 'bReplay': False}})
+                truth['boost_pickup'].append({'time': to_stream(x['t']), 'player': x['p']['name'], 'team': x['p']['team'], 'big': big,
+                                              'steal': bool(pl.get('is_steal')), 'half': pl.get('field_half'), 'zone': pl.get('pad_zone'), 'pos': x['pos'],
+                                              'after': pl.get('boost_after')})
             emit(t, state_msg(i))
+            if spectator and (i - r['go']) % 6 == 0:  # the answer key: every car five times a second
+                st = to_stream(t)
+                for k, p in enumerate(roster):
+                    pos, sp, boost, demo = car(i, k)
+                    truth['tracks'].append([round(st, 2), p['name'], round(float(pos[0])), round(float(pos[1])), round(float(pos[2])), round(boost), round(sp), bool(demo)])
             sv = int(secs[i])
             if clock_last is None or sv != clock_last:
                 clock_last = sv
@@ -305,7 +345,7 @@ def convert(path, out_dir, seed=0):
                 i += int(FPS * 1.0); continue
             i += 1
     for k, L in truth.items():
-        if k in ('touch', 'save', 'shot', 'demo', 'goal', 'near_miss', 'woodwork'):
+        if k in ('touch', 'save', 'shot', 'demo', 'goal', 'near_miss', 'woodwork', 'boost_pickup', 'tracks'):
             continue
         for x in L:
             x['time'] = to_stream(x['time'])
@@ -315,7 +355,7 @@ def convert(path, out_dir, seed=0):
     base = os.path.splitext(os.path.basename(path))[0]
     os.makedirs(out_dir, exist_ok=True)
     with gzip.open(os.path.join(out_dir, base + '.jsonl.gz'), 'wt') as f:
-        f.write(json.dumps({'t': 0, 'k': 'header', 'source': 'replay', 'replay': os.path.basename(path), 'players': names, 'seed': seed}) + '\n')
+        f.write(json.dumps({'t': 0, 'k': 'header', 'source': 'replay', 'replay': os.path.basename(path), 'players': names, 'seed': seed, 'spectator': spectator}) + '\n')
         for t, r in out:
             f.write(json.dumps({'t': int(round(t * 1000)), **r}) + '\n')
     summary = {'replay': os.path.basename(path), 'teams': teams, 'players': roster, 'score': score, 'overtime': bool(goals and goals[-1]['ot']),
@@ -327,4 +367,4 @@ def convert(path, out_dir, seed=0):
 
 if __name__ == '__main__':
     seed = int(sys.argv[sys.argv.index('--seed') + 1]) if '--seed' in sys.argv else 0
-    print(json.dumps(convert(sys.argv[1], sys.argv[2], seed)))
+    print(json.dumps(convert(sys.argv[1], sys.argv[2], seed, spectator='--spectator' in sys.argv)))

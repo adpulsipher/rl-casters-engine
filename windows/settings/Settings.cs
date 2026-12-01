@@ -125,7 +125,7 @@ namespace Casters {
     readonly Label[] sClipNote = new Label[3];
     Dictionary<string, object> sClipCheck;
     List<Dictionary<string, object>> sVoices = new List<Dictionary<string, object>>();
-    CheckBox sCloud; ComboBox sCloudDir; List<string> sCloudPaths = new List<string>(); Button sAgain, bRecord;
+    CheckBox sCloud, sKeep; Label sKeepNote; Button sKeepDel; ComboBox sCloudDir; List<string> sCloudPaths = new List<string>(); Button sAgain, bRecord;
     TabControl tabsCtl; TabPage tabMake;
     Button sPrice, sMake, sStop;
     Label sInfo, sState; ProgressBar sBar;
@@ -148,8 +148,16 @@ namespace Casters {
       Font = font;
       Text = "RL Career Casters Settings";
       ClientSize = new Size(660, 720);
-      FormBorderStyle = FormBorderStyle.FixedDialog;
-      MaximizeBox = false;
+      // (resizable, 2.6: taller shows the whole voice pack tab; never smaller than it opens)
+      FormBorderStyle = FormBorderStyle.Sizable;
+      MaximizeBox = true;
+      Load += (s, e) => {
+        MinimumSize = Size;
+        // and taller to start with, when the screen has room
+        var wa = Screen.FromControl(this).WorkingArea;
+        int h = Math.Min(wa.Height - 40, Height + (int)(200 * scale));
+        if (h > Height) { Height = h; Top = Math.Max(wa.Top, wa.Top + (wa.Height - h) / 2); }
+      };
       StartPosition = FormStartPosition.CenterScreen;
       try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
       Build();
@@ -331,6 +339,22 @@ namespace Casters {
       sCloudDir = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280, Margin = new Padding(3, 5, 3, 3), Enabled = false };
       rowC.Controls.Add(sCloud); rowC.Controls.Add(sCloudDir);
       AddRow(gS, (Label)null, rowC);
+      // 2.6: the voice model kept on RunPod storage between packs
+      sKeep = new CheckBox { Text = "Keep the voice model on RunPod storage between packs", AutoSize = true, Margin = new Padding(3, 8, 3, 0) };
+      AddRow(gS, (Label)null, sKeep);
+      sKeepNote = NewLabel("60 GB of RunPod storage, about $4.20 a month whether or not you're making a pack, until you delete it. Each pack starts a few minutes sooner. It's in one data center, so the GPU has to come from there (Secure Cloud): if none is free there, a GPU elsewhere is used without it.", small);
+      sKeepNote.ForeColor = grey; sKeepNote.MaximumSize = new Size((int)(560 * scale), 0); sKeepNote.Margin = new Padding(20, 0, 3, 3);
+      AddRow(gS, (Label)null, sKeepNote);
+      sKeepDel = NewButton("Delete the storage"); sKeepDel.Visible = false; sKeepDel.Margin = new Padding(20, 0, 3, 6);
+      AddRow(gS, (Label)null, sKeepDel);
+      sKeep.CheckedChanged += (s, e) => { sEstimate = null; sInfo.Text = ""; StudioKeepSave(); StudioButtons(); };
+      sKeepDel.Click += (s, e) => {
+        var st = Obj(sEstimate, "storage");
+        string where = st != null ? " (" + Num(st, "size") + " GB in " + Str(st, "dc") + ")" : "";
+        if (MessageBox.Show(this, "Delete your RunPod storage" + where + "?\r\n\r\nThe voice model on it is deleted for good, and nothing more is charged for it. The next pack downloads the model again (and makes new storage if the box is ticked).", "RL Career Casters", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
+        sKeepDel.Enabled = false;
+        engine.Send(new Dictionary<string, object> { { "cmd", "studio-storage-delete" }, { "key", sKey.Text.Trim() } });
+      };
       sCloud.CheckedChanged += (s, e) => { sCloudDir.Enabled = sCloud.Checked; if (sCloud.Checked && sCloudDir.SelectedIndex < 0) { int f = sCloudPaths.FindIndex(x => !x.StartsWith("?")); if (f >= 0) sCloudDir.SelectedIndex = f; } };
       sCloudDir.SelectionChangeCommitted += (s, e) => {
         int ci = sCloudDir.SelectedIndex;
@@ -361,6 +385,11 @@ namespace Casters {
       AddRow(gS, (Label)null, sBar);
       sState = NewLabel("", small); sState.MaximumSize = new Size((int)(580 * scale), 0); sState.Margin = new Padding(3, 2, 3, 3);
       AddRow(gS, (Label)null, sState);
+      // room below the last line, and the scroll range redone when the messages grow, so the
+      // window always scrolls down to the bottom of them
+      AddRow(gS, (Label)null, new Panel { Width = 1, Height = (int)(28 * scale), Margin = new Padding(0) });
+      EventHandler relayout = (s, e) => { gS.PerformLayout(); gS.AutoScrollMinSize = new Size(0, gS.GetPreferredSize(new Size(gS.ClientSize.Width, 0)).Height); };
+      sState.TextChanged += relayout; sInfo.TextChanged += relayout; sBar.VisibleChanged += relayout; gS.Resize += relayout;
       sName.TextChanged += (s, e) => StudioButtons();
       sKey.TextChanged += (s, e) => { sEstimate = null; StudioButtons(); };
       sConsent.CheckedChanged += (s, e) => StudioButtons();
@@ -538,6 +567,7 @@ namespace Casters {
           }
           sCloudDir.Items.Add("Another folder...");
           FillRemembered();
+          StudioKeepLoad();
           int hp = (int)Num(m, "hubPlayers");
           if (hp > 0) { sHub.Text = "Also record all " + Fmt(hp) + " other players in my RL Career Hub save (a lot more lines)"; sHub.Visible = true; }
           int ht = (int)Num(m, "hubTeams");
@@ -547,6 +577,11 @@ namespace Casters {
           break;
         }
         case "studio-status": sJob = Obj(m, "job"); StudioShow(); break;
+        case "studio-storage":
+          sKeepDel.Enabled = true;
+          if (Str(m, "error") != null) MessageBox.Show(this, Str(m, "error"), "RL Career Casters", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+          else { sKeepDel.Visible = false; sEstimate = null; sInfo.ForeColor = SystemColors.ControlText; sInfo.Text = Str(m, "text") ?? ""; StudioButtons(); }
+          break;
         case "studio-started":
           sJob = Obj(m, "job"); StudioShow();
           if (!Bool(m, "ok")) MessageBox.Show(this, Str(m, "text") ?? "", "RL Career Casters", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -563,6 +598,14 @@ namespace Casters {
               ? "RunPod didn't list any of the GPUs the studio runs on (H200, H100). Check that your API key can read RunPod's GPU list, or try again later."
               : "The GPUs the studio runs on (H200, H100) are all taken on RunPod right now. Try again in a while.";
             else sInfo.Text = (Bool(m, "short") ? "Your RunPod balance ($" + Num(m, "balance").ToString("0.00") + ") won't cover this: add some credit on runpod.io first. " : "") + Fmt(Num(m, "lines")) + " lines (" + Fmt(Num(m, "players")) + " player names, " + Fmt(Num(m, "teams")) + " teams)." + hubNote + " Cheapest GPU free now: " + Str(best, "name") + " at $" + Num(best, "price").ToString("0.00") + " an hour: about " + Hours(Num(best, "minutes")) + ", about $" + Num(best, "cost").ToString("0.00") + " in all. If that one's taken, the next cheapest is used." + (m.ContainsKey("balance") && m["balance"] != null && !Bool(m, "short") ? " Your RunPod balance: $" + Num(m, "balance").ToString("0.00") + "." : "");
+            if (best != null) {
+              var st = Obj(m, "storage");
+              string more = !Bool(m, "image") ? " (The GPU installs the voice model first, about 20 minutes: the studio's ready-made setup isn't published yet.)" : "";
+              if (st != null) more += " Your storage: " + Num(st, "size") + " GB in " + Str(st, "dc") + ", about $" + Num(st, "month").ToString("0.00") + " a month" + (sKeep.Checked ? (Bool(m, "storageAway") ? "; no GPU is free there now, so this one would download the model again." : ", with the voice model kept on it.") : " (not used while the box is unticked).");
+              else if (sKeep.Checked) more += " The first pack makes the storage (" + Num(Obj(m, "storageNew"), "size") + " GB, about $" + Num(Obj(m, "storageNew"), "month").ToString("0.00") + " a month) and downloads the model onto it.";
+              sInfo.Text += more;
+            }
+            sKeepDel.Visible = Obj(m, "storage") != null; sKeepDel.Enabled = true;
             if (best != null && Bool(m, "short")) sInfo.ForeColor = Color.FromArgb(170, 40, 0);
           }
           StudioButtons();
@@ -845,8 +888,11 @@ namespace Casters {
     void StudioPrice() {
       if (S == null || sKey.Text.Trim().Length == 0) { sInfo.Text = "Paste your RunPod API key first."; return; }
       sPrice.Text = "Checking..."; sPrice.Enabled = false;
-      engine.Send(new Dictionary<string, object> { { "cmd", "studio-estimate" }, { "key", sKey.Text.Trim() }, { "addonPack", AddonOf() }, { "hub", sHub.Visible && sHub.Checked }, { "hubTeams", sHubT.Visible && sHubT.Checked }, { "extra", sExtra.Text }, { "extraTeams", sExtraT.Text } });
+      engine.Send(new Dictionary<string, object> { { "cmd", "studio-estimate" }, { "key", sKey.Text.Trim() }, { "addonPack", AddonOf() }, { "hub", sHub.Visible && sHub.Checked }, { "hubTeams", sHubT.Visible && sHubT.Checked }, { "extra", sExtra.Text }, { "extraTeams", sExtraT.Text }, { "keepModel", sKeep.Checked } });
     }
+    string KeepFile() { string d = Str(S, "dataFolder"); return d == null ? null : Path.Combine(d, "studio-keep-model.txt"); }
+    void StudioKeepSave() { try { string f = KeepFile(); if (f == null || S == null) return; if (sKeep.Checked) File.WriteAllText(f, "yes"); else if (File.Exists(f)) File.Delete(f); } catch { } }
+    void StudioKeepLoad() { try { string f = KeepFile(); if (f != null) sKeep.Checked = File.Exists(f); } catch { } }
     void StudioMake() {
       var best = Obj(sEstimate, "best");
       if (best == null) { StudioPrice(); return; }
@@ -859,6 +905,7 @@ namespace Casters {
         + " an hour (or the next cheapest free GPU) for about " + Hours(Num(best, "minutes")) + ": about $" + Num(best, "cost").ToString("0.00")
         + ". It stops at " + Num(best, "maxHours") + " hours whatever happens.\r\n\r\nYou can close Settings and play: the pack appears next to the casters when it's ready, and the GPU is deleted. Keep this PC on and awake until then."
         + (copyTo != null ? "\r\n\r\nA copy goes to " + copyTo + "." : "")
+        + (sKeep.Checked && Obj(sEstimate, "storage") == null ? "\r\n\r\nThis also makes your RunPod storage for the voice model: " + Num(Obj(sEstimate, "storageNew"), "size") + " GB, about $" + Num(Obj(sEstimate, "storageNew"), "month").ToString("0.00") + " a month until you delete it (\"Delete the storage\", here)." : "")
         + (warns.Count > 0 ? "\r\n\r\nThe clips could be better:\r\n" + string.Join("\r\n", warns.ToArray()) + "\r\n\r\nMake it anyway?" : "");
       if (MessageBox.Show(this, ask, "RL Career Casters", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
       StudioRemember();
@@ -866,7 +913,7 @@ namespace Casters {
       for (int i = 0; i < 3; i++) { clips[moods[i]] = sClip[i].Text; texts[moods[i]] = sText[i].Text.Trim(); }
       engine.Send(new Dictionary<string, object> {
         { "cmd", "studio-start" }, { "key", sKey.Text.Trim() }, { "name", sName.Text.Trim() }, { "addonPack", AddonOf() },
-        { "clips", clips }, { "texts", texts }, { "consent", sConsent.Checked }, { "maxPrice", Num(best, "price") + 1.5 }, { "copyTo", copyTo },
+        { "clips", clips }, { "texts", texts }, { "consent", sConsent.Checked }, { "maxPrice", Num(best, "price") + 1.5 }, { "copyTo", copyTo }, { "keepModel", sKeep.Checked },
       });
       sMake.Enabled = false;
     }
@@ -875,6 +922,9 @@ namespace Casters {
       if (run) studioTimer.Start(); else studioTimer.Stop();
       if (sJob == null) { sState.Text = ""; sBar.Visible = false; StudioButtons(); return; }
       string ph = Str(sJob, "phase");
+      // 2.6: what the casters wrote down from the clips, into the boxes left empty
+      var said = Obj(sJob, "texts");
+      if (said != null) for (int i = 0; i < 3; i++) if (sText[i].Text.Trim().Length == 0 && Str(said, moods[i]) != null) sText[i].Text = Str(said, moods[i]);
       double done = Num(sJob, "done"), total = Num(sJob, "total"), cost = Num(sJob, "cost");
       var sb = new StringBuilder();
       sb.Append(Str(sJob, "name") ?? "Voice pack").Append(": ").Append(Str(sJob, "message") ?? "");

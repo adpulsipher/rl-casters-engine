@@ -61,7 +61,7 @@ const other = (s) => (s === 'color' ? 'pbp' : 'color');
 const seatOf = (c) => (c && (c.seat || c.role)) || 'pbp';
 // the topics a goal sets up (goalStory)
 const GOAL_STORY = new Set(['comeback', 'unanswered', 'momentum', 'response', 'back_level', 'comeback_on', 'bounce_back', 'series_close', 'need_something', 'leading']);
-const TALK = new Set(['color', 'filler', 'topic', 'drift', 'celebrate', 'pbp_flow', 'replay', 'debate']);
+const TALK = new Set(['color', 'filler', 'topic', 'drift', 'celebrate', 'pbp_flow', 'replay', 'debate', 'nobody_back', 'empty_back', 'boost_low']);
 
 // the generic lines that describe a particular situation: only said when it's true
 const FLOW_WHEN = {
@@ -358,7 +358,32 @@ class Director {
         }
         break;
       }
-      case 'touch': this.onTouch(mo); break;
+      case 'touch':
+        this.onTouch(mo);
+        break;
+      // ---- 2.6, spectating: boost, and where the cars are (model.js, tracker.js)
+      case 'nobody_back':
+        if (this.since('nobody_back') < 30000) break;
+        this.call('nobody_back', 60, () => [this.line([['spec_nobody_back', { team: this.teamName(mo.team) }], 'spec_nobody_back_g'], {}, { maxMs: 2400 })], { within: 1200 });
+        break;
+      case 'empty_back':
+        if (this.since('empty_back') < 30000) break;
+        this.call('empty_back', 50, () => [this.line(['spec_empty_back'], {}, { maxMs: 2800 })], { within: 900 });
+        break;
+      case 'boost': {
+        if (!mo.corner || !mo.steal) break;
+        const now = this.now();
+        const st = (this.steals = (this.steals || []).filter((s) => now - s.at < 60000));
+        st.push({ at: now, team: mo.team });
+        if (st.filter((s) => s.team === mo.team).length >= 3) this.topic('boost_control' + mo.team, 24, () => [this.line(['spec_boost_control'])], { forMs: 25000 });
+        break;
+      }
+      case 'boost_low':
+        if (this.since('boost_low' + mo.team) < 60000) break;
+        if (M.danger() >= 0.5) break; // (said now or not at all: in a few seconds it may not be true)
+        this.kindAt.set('boost_low' + mo.team, this.now());
+        this.call('boost_low', 26, () => [this.line([['spec_low_team', { team: this.teamName(mo.team) }]], {}, { maxMs: 4200 })], { within: 2000 });
+        break;
       case 'pass':
         if (this.since('pass') < 7000 || !close) break;
         this.call('pass', 36, () => [this.line(chance(0.45) ? [['pbp_pass', { name: this.name(mo.from) }], 'pbp_pass_g'] : ['pbp_pass_g', ['pbp_pass', { name: this.name(mo.from) }]], {}, { maxMs: this.maxMs(1900) })], { within: 650, gap: 150 });
@@ -794,10 +819,14 @@ class Director {
       ? (g.types.size || g.speed >= 2900 || g.buildup === 'solo' ? (chance(0.75) ? 'x_goal_credit' : 'x_goal_blame')
         : g.buildup === 'counter' ? (chance(0.75) ? 'x_goal_blame' : 'x_goal_credit') : rand(['x_goal_credit', 'x_goal_blame']))
       : null;
+    // 2.6: or one of them breaks the move down: where it started, how it got there, and what
+    // made it (a demo, nobody back, no boost at the back - spectating)
+    const bd = !debate && big ? this.breakdownClips(g) : null;
     const make = () => {
       const intoReplay = this.replayAt && this.model.m.goalReplay ? this.now() - this.replayAt : null;
       const left = intoReplay === null ? 6500 : 8000 - intoReplay;
       if (debate) { const x = this.exchange(debate, { maxMs: Math.max(9000, left + 4000) }); if (x) return x; }
+      if (bd) { const x = bd(Math.max(9000, left + 4000)); if (x) return x; }
       const opener = intoReplay !== null && intoReplay < 1500 && chance(0.3) ? this.line(['an_replay_g'], {}, { maxMs: 2000 }) : null;
       const maxMs = Math.max(4500, Math.min(7000, left - (opener ? opener.ms || 1500 : 0)));
       return [opener, this.line(cats, {}, { maxMs, fallbackMs: 8000 })];
@@ -805,6 +834,39 @@ class Director {
     this.call('replay', 40, make, { within: 7000, gap: 100 });
     const stat = big || g.stakes === 'rout' ? this.goalStat(g) : null; // a blowout's story is its numbers
     if (stat) this.topic('replay_stat', 33, () => [this.line(...stat)], { forMs: 15000 });
+  }
+
+  // the replay broken down, from the move the model kept (model.breakdown): up to three lines,
+  // each only when it's true; at least two things worth saying, or not at all
+  breakdownClips(g) {
+    const b = g.bd;
+    if (!b) return null;
+    const insight = b.demo ? 'bd_demo' : b.nobody ? 'bd_nobody' : b.empty ? 'bd_empty' : null;
+    const N = (n) => ({ name: this.name(n) });
+    const origin = b.origin === 'kickoff' ? ['bd_kickoff']
+      : b.origin === 'save' && b.originName ? [['bd_save', N(b.originName)]]
+        : b.origin === 'def' && b.originName ? [['bd_def', N(b.originName)]]
+          : b.origin === 'press' ? ['bd_press'] : b.origin === 'mid' ? ['bd_mid'] : null;
+    const middle = b.solo && g.scorer ? [['bd_solo', N(g.scorer)]]
+      : b.passes >= 2 && b.passes <= 6 ? [['bd_passes', { a: W.num(b.passes) }]]
+        : b.origin !== 'kickoff' && b.ms < 6000 && (b.origin === 'def' || b.origin === 'save') ? ['bd_quick']
+          : b.passes === 1 ? ['bd_one_pass']
+          : b.ms > 9000 && b.touches >= 5 ? ['bd_patient'] : null;
+    const worth = (origin && origin[0] !== 'bd_mid' ? 1 : 0) + (middle ? 1 : 0) + (insight ? 2 : 0);
+    // more often when there's something only a careful look shows
+    if (worth < 2 || !chance(insight ? 0.8 : 0.55)) return null;
+    return (maxMs) => {
+      const out = [];
+      let ms = 0;
+      for (const cats of [origin, middle, insight && [insight]]) {
+        if (!cats) continue;
+        const c = this.line(cats, {}, { maxMs: 5200 });
+        if (!c) continue;
+        if (ms + (c.ms || 2500) > maxMs && out.length) break;
+        out.push(c); ms += c.ms || 2500;
+      }
+      return out.length >= 2 ? out : null;
+    };
   }
 
   goalStat(g) {

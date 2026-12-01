@@ -22,6 +22,14 @@ const MODELS = {
     needed: ['fr_FR-upmc-medium.onnx', 'tokens.txt', 'espeak-ng-data/fr_dict', 'espeak-ng-data/en_dict', 'espeak-ng-data/phontab', 'espeak-ng-data/phondata'],
     label: 'the French voices',
   },
+  // 2.6: Whisper small.en, for "Make a voice pack": what's said in each clip, written down on this
+  // PC (only the int8 files are kept, about 375 MB)
+  whisper: {
+    name: 'sherpa-onnx-whisper-small.en', url: `${BASE}/asr-models/sherpa-onnx-whisper-small.en.tar.bz2`, mb: 636,
+    keep: /^[^/]+\/(small\.en-encoder\.int8\.onnx|small\.en-decoder\.int8\.onnx|small\.en-tokens\.txt|README\.md)$/,
+    needed: ['small.en-encoder.int8.onnx', 'small.en-decoder.int8.onnx', 'small.en-tokens.txt'],
+    label: 'the speech recognizer for your clips',
+  },
   checker: {
     name: 'sherpa-onnx-nemo-ctc-en-conformer-small', url: `${BASE}/asr-models/sherpa-onnx-nemo-ctc-en-conformer-small.tar.bz2`, mb: 76,
     keep: /^[^/]+\/(model\.int8\.onnx|tokens\.txt|README\.md)$/,
@@ -34,7 +42,7 @@ function modelReady(dir, needed) {
   return fs.existsSync(path.join(dir, '.complete')) && needed.every((f) => fs.existsSync(path.join(dir, f)));
 }
 
-async function downloadFile(url, dest, log) {
+async function downloadFile(url, dest, log, onProgress) {
   const res = await fetch(url, { redirect: 'follow' });
   if (!res.ok || !res.body) throw new Error(`download failed (HTTP ${res.status})`);
   const total = Number(res.headers.get('content-length')) || 0;
@@ -50,6 +58,7 @@ async function downloadFile(url, dest, log) {
       if (pct !== lastPct && Date.now() - lastT > 400) {
         lastPct = pct; lastT = Date.now();
         const mbps = got / 1e6 / Math.max(0.1, (Date.now() - t0) / 1000);
+        if (onProgress) onProgress(got, total);
         process.stdout.write(`\r  Downloading: ${total ? pct + '%' : (got / 1e6).toFixed(0) + ' MB'}  (${(got / 1e6).toFixed(0)}/${(total / 1e6).toFixed(0)} MB, ${mbps.toFixed(1)} MB/s)   `);
       }
     });
@@ -92,7 +101,7 @@ async function extract(archive, destDir, keep, requireFrom, log) {
   });
 }
 
-async function ensureModel({ which, modelRoot, requireFrom, log, url }) {
+async function ensureModel({ which, modelRoot, requireFrom, log, url, onProgress }) {
   const m = MODELS[which];
   const dir = path.join(modelRoot, m.name);
   if (modelReady(dir, m.needed)) return dir;
@@ -101,7 +110,7 @@ async function ensureModel({ which, modelRoot, requireFrom, log, url }) {
   const archive = path.join(modelRoot, m.name + '.tar.bz2');
   for (let attempt = 1; ; attempt++) {
     try {
-      if (!fs.existsSync(archive)) await downloadFile(url || m.url, archive, log);
+      if (!fs.existsSync(archive)) await downloadFile(url || m.url, archive, log, onProgress);
       await extract(archive, dir, m.keep, requireFrom, log);
       if (!m.needed.every((f) => fs.existsSync(path.join(dir, f)))) throw new Error('the download was missing files');
       fs.writeFileSync(path.join(dir, '.complete'), new Date().toISOString());
