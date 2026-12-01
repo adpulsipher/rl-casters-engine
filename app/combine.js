@@ -125,6 +125,9 @@ async function combinePacks({ dirs, log, outDir, name: want = null }) {
       return { ...rest, file: p.file };
     });
     const man = { ...main.man };
+    // (2.6: the caster's name, from an add-on when the pack had none)
+    const real = (c) => !!(c && c.pbp && !/^(caster|play-by-play|analyst)$/i.test(String(c.pbp).trim()));
+    if (!real(man.casters)) { const a = addons.map((z) => z.man.casters).find(real); if (a) man.casters = a; }
     delete man.addon;
     Object.assign(man, {
       created: now.toISOString().replace(/\.\d+Z$/, '+00:00'),

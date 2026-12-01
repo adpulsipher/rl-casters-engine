@@ -64,7 +64,8 @@ async function scanPacks(dirs) {
     const m = main.man;
     const players = new Set(all.flatMap((z) => z.man.players || []));
     const teams = new Set(all.flatMap((z) => z.man.teams || []));
-    const caster = m.casters && m.casters.pbp && !/^(caster|play-by-play|analyst)$/i.test(m.casters.pbp) ? m.casters.pbp : null;
+    const real = (c) => c && c.pbp && !/^(caster|play-by-play|analyst)$/i.test(c.pbp) ? c.pbp : null;
+    const caster = real(m.casters) || all.map((z) => real(z.man.casters)).find(Boolean) || null; // (2.6: or an add-on's)
     out.push({
       name: m.name || path.basename(main.file, '.zip'), language: pack.languageOf(m), caster,
       lines: keys.size, players: players.size, teams: teams.size,
@@ -279,14 +280,17 @@ class Settings {
   }
   // hub: also everyone in your RL Career Hub save (each player is a few hundred lines)
   async studioLines(addonPack, names, opts = {}) {
+    const caster = !!String(opts.caster || '').trim();
     const studio = require('./studio');
     const pick = this.studioPick(names, opts);
     const np = pick.nPlayers, nt = pick.nTeams;
-    const full = studio.countLines(C.studioSpec(), new Array(np).fill(0), new Array(nt).fill('x').map((x, i) => x + i), 5);
+    const full = studio.countLines(C.studioSpec(), new Array(np).fill(0), new Array(nt).fill('x').map((x, i) => x + i), 5, caster);
     if (!addonPack) return full;
     if (!this.packs) await this.state();
     const k = (this.packs || []).find((p) => pack.norm(p.name) === pack.norm(addonPack));
-    return Math.max(k ? k.missing : 0, full - (k ? k.lines : 0), 0);
+    // (a caster name for a pack without its self-introductions: those lines too)
+    const intros = caster && k && !k.caster ? Object.values(C.studioSpec().categories).filter((c) => c.fill === 'caster').reduce((s, c) => s + c.templates.length, 0) : 0;
+    return Math.max(k ? k.missing : 0, full - (k ? k.lines : 0), 0) + intros;
   }
   // the line keys a pack (and its add-ons) already has, the way the studio writes them
   studioHave(name) {
@@ -322,6 +326,8 @@ class Settings {
       ref: `v${this.version}`, outDir: this.exeDir, created: new Date().toISOString(),
       copyTo: msg.copyTo && fs.existsSync(msg.copyTo) ? msg.copyTo : null,
       keepModel: msg.keepModel === true,
+      // 2.6: the caster introduces himself by name ("Hey everyone, Alex here.")
+      caster: String(msg.caster || '').trim().slice(0, 40) || null, casterSay: String(msg.casterSay || '').trim().slice(0, 60) || null,
     };
     // the money: a prepaid account that can't cover it would stop halfway, and lose it all
     const bal = await new (require('./studio').RunPod)(msg.key).balance();
@@ -329,7 +335,7 @@ class Settings {
     if (bal && bal.prepaid && need && bal.amount < need) return { ok: false, text: `Your RunPod balance is $${bal.amount.toFixed(2)}, and this needs about $${est.best.cost.toFixed(2)}. Add some credit on runpod.io (Billing), then try again.` };
     const file = path.join(this.studioDir, `job-${Date.now()}.json`);
     fs.writeFileSync(file, JSON.stringify(job, null, 1));
-    this.rememberClips(job.name, clips, job.texts);
+    this.rememberClips(job.name, clips, job.texts, job.caster ? { name: job.caster, say: job.casterSay } : null);
     this.spawnStudio(file, msg.key);
     this.log(`Studio: making "${job.name}" (${est.lines} lines)`);
     return { ok: true, text: 'Started. You can close this window: it carries on, and the GPU is deleted when it\'s done.' };
@@ -346,7 +352,7 @@ class Settings {
   // to be cloned from the same clips, or the new lines sound like someone else)
   get voicesFile() { return path.join(this.studioDir, 'voices.json'); }
   remembered() { try { return JSON.parse(fs.readFileSync(this.voicesFile, 'utf8')); } catch (e) { return {}; } }
-  rememberClips(name, clips, texts) {
+  rememberClips(name, clips, texts, caster) {
     try {
       const key = pack.norm(name);
       const dir = path.join(this.studioDir, 'voices', key.replace(/\s+/g, '-') || 'pack');
@@ -358,7 +364,7 @@ class Settings {
         kept[m] = to;
       }
       const all = this.remembered();
-      all[key] = { name, clips: kept, texts: texts || {} };
+      all[key] = { name, clips: kept, texts: texts || {}, ...(caster || (all[key] && all[key].caster) ? { caster: caster || all[key].caster } : {}) };
       fs.writeFileSync(this.voicesFile, JSON.stringify(all, null, 1));
     } catch (e) { this.log(`Studio: couldn't keep the clips: ${e.message}`); }
   }
@@ -488,7 +494,7 @@ class Settings {
           if (!msg.key) return send({ t: 'studio-estimate', error: 'Paste your RunPod API key first.' });
           const studio = require('./studio');
           const names = this.studioNames();
-          const opts = { hub: msg.hub === true, hubTeams: msg.hubTeams === true, extra: msg.extra, extraTeams: msg.extraTeams };
+          const opts = { hub: msg.hub === true, hubTeams: msg.hubTeams === true, extra: msg.extra, extraTeams: msg.extraTeams, caster: msg.caster };
           const hub = opts.hub || opts.hubTeams;
           const pick = this.studioPick(names, opts);
           const lines = await this.studioLines(msg.addonPack, names, opts);

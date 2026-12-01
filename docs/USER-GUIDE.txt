@@ -505,6 +505,10 @@ The easy way (2.6): RL Career Casters Settings > Make a voice pack.
    Each clip is checked as you pick it (length, level, clipping, background
    noise or music, silence), and the play button plays it. A clip with a
    real problem has to be fixed before Make it.
+   Caster name (optional): the caster introduces himself at the start of a
+   broadcast ("Hey everyone, Alex here.", 14 lines); "Say it like" spells
+   it the way it sounds. A pack made without one can get them later:
+   "Record missing lines" with a caster name typed in.
    Names: the 115 most popular players and 32 main teams. Add more in Extra
    players and Extra teams ("Name=how to say it" spells one out), or tick
    the boxes for everyone in your RL Career Hub save (a lot more lines).

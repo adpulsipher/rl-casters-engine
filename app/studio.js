@@ -142,7 +142,7 @@ async function imageReady(tag = SETUP_ID) {
 
 // ------------------------------------------------------------------ how big, how long, how much
 // the studio's own count (studio_cloud.py expand), for the price before anything is rented
-function countLines(spec, players, teams, perPlayer = 5) {
+function countLines(spec, players, teams, perPlayer = 5, caster = false) {
   const T = new Set(['Blue', 'Orange', ...teams]).size;
   let n = 0;
   for (const c of Object.values(spec.categories)) {
@@ -150,7 +150,7 @@ function countLines(spec, players, teams, perPlayer = 5) {
     if (c.fill == null) n += k;
     else if (c.fill === 'team') n += T * k;
     else if (c.fill === 'name') n += players.length * Math.min(perPlayer, k);
-    else if (c.fill === 'caster') n += 0;
+    else if (c.fill === 'caster') n += caster ? k : 0; // (only with a caster name)
     else n += ((spec.domains && spec.domains[c.fill]) || []).length * k;
   }
   return n;
@@ -354,7 +354,7 @@ class StudioJob {
       lines_per_player: j.perPlayer || 5, two_takes_for: 'none', clips_dir: 'clips',
       clip_texts: { hype: j.texts.hype || '', lively: j.texts.lively || '', calm: j.texts.calm || '' },
       concurrency: (this.card && this.card.concurrency) || 16, output_dir: '/root/studio-output', port: 8000, server_args: ['--stage-init-timeout', '1800'],
-      ...(j.caster ? { caster_name: j.caster } : {}),
+      ...(j.caster ? { caster_name: j.caster, ...(j.casterSay ? { caster_say: j.casterSay } : {}) } : {}),
     };
     if (j.alreadyIn && j.alreadyIn.length) {
       settings.already_in = 'already_in.json';

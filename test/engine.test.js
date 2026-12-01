@@ -1047,6 +1047,20 @@ test('the studio image and the storage: same setup id as the GPU script, storage
   const t = (o) => studio.estimate(6000, [{ id: 'NVIDIA H100 NVL', perMin: 150, cloud: 'SECURE', price: 3 }], { setupMin: studio.setupMinutes(o) }).best.minutes;
   assert.ok(t({}) > t({ image: true }) && t({ image: true }) > t({ image: true, kept: true }));
 });
+test('a caster name adds the lines where the caster introduces himself, and an add-on can carry it (2.6)', () => {
+  const studio = require('../app/studio');
+  const spec = JSON.parse(require('fs').readFileSync(path.join(__dirname, '..', 'studio', 'spec.json'), 'utf8'));
+  const intros = Object.values(spec.categories).filter((c) => c.fill === 'caster').reduce((s, c) => s + c.templates.length, 0);
+  assert.ok(intros >= 10);
+  assert.strictEqual(studio.countLines(spec, ['a'], [], 5, true) - studio.countLines(spec, ['a'], [], 5, false), intros);
+  // a pack made without a name, with an add-on that has one: the casters use the add-on's name
+  const { PackSet } = require('../app/pack');
+  const v = (casters, created) => ({ info: { name: 'Alex', casters, created, players: [], teams: [] }, size: 1 });
+  const set = new PackSet([v({ pbp: 'Caster', color: 'Caster' }, '2026-11-01'), v({ pbp: 'Alex', color: 'Alex' }, '2026-12-01')]);
+  assert.strictEqual(set.info.casters.pbp, 'Alex');
+  const own = new PackSet([v({ pbp: 'explosivegopher' }, '2026-11-01'), v({ pbp: 'Other' }, '2026-12-01')]);
+  assert.strictEqual(own.info.casters.pbp, 'explosivegopher');
+});
 test('the studio price: the cheapest free GPU, setup included, and full cards left out', () => {
   const S = require('../app/studio');
   const spec = C.studioSpec();

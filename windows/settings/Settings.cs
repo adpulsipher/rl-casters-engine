@@ -120,7 +120,7 @@ namespace Casters {
     bool testing;
     ProgressBar pb;
     // 2.6: Make a voice pack
-    TextBox sName, sKey, sExtra, sExtraT; Label sNamesNote; ComboBox sKind; CheckBox sConsent, sRemember, sHub, sHubT;
+    TextBox sName, sKey, sExtra, sExtraT, sCaster, sCasterSay; Label sNamesNote; ComboBox sKind; CheckBox sConsent, sRemember, sHub, sHubT;
     readonly TextBox[] sClip = new TextBox[3], sText = new TextBox[3];
     readonly Label[] sClipNote = new Label[3];
     Dictionary<string, object> sClipCheck;
@@ -290,6 +290,17 @@ namespace Casters {
       AddRow(gS, "Make", sKind);
       sName = new TextBox { Width = 260, Margin = new Padding(3, 5, 3, 3) };
       AddRow(gS, "Pack name", sName);
+      // 2.6: the caster's own name, for the lines where he introduces himself ("Hey everyone, Alex here.")
+      var rowN = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+      sCaster = new TextBox { Width = 150, Margin = new Padding(3, 5, 3, 3) };
+      var lSay = NewLabel("Say it like", small); lSay.Margin = new Padding(12, 8, 3, 3);
+      sCasterSay = new TextBox { Width = 150, Margin = new Padding(3, 5, 3, 3) };
+      rowN.Controls.AddRange(new Control[] { sCaster, lSay, sCasterSay });
+      AddRow(gS, "Caster name", rowN);
+      var casterNote = NewLabel("Optional: the caster introduces himself by name at the start of a broadcast (14 lines). \"Say it like\" spells it the way it sounds. With \"Record missing lines\", a name adds these to a pack that doesn't have them.", small);
+      casterNote.ForeColor = grey; casterNote.MaximumSize = new Size((int)(560 * scale), 0); casterNote.Margin = new Padding(3, 0, 3, 6);
+      AddRow(gS, (Label)null, casterNote);
+      sCaster.TextChanged += (s, e) => { sEstimate = null; sInfo.Text = ""; StudioButtons(); };
       string[] moodNames = { "Hype clip", "Lively clip", "Calm clip" };
       for (int i = 0; i < 3; i++) {
         int k = i;
@@ -848,6 +859,11 @@ namespace Casters {
     void FillRemembered() {
       string pack = AddonOf();
       if (pack == null) return;
+      // the caster's name: the pack's own, or the one it was made with here
+      string named = null;
+      foreach (var k in Packs()) if (string.Equals(Str(k, "name"), pack, StringComparison.OrdinalIgnoreCase)) named = Str(k, "caster");
+      foreach (var v in sVoices) if (string.Equals(Str(v, "name"), pack, StringComparison.OrdinalIgnoreCase) && Obj(v, "caster") != null) { if (named == null) named = Str(Obj(v, "caster"), "name"); sCasterSay.Text = Str(Obj(v, "caster"), "say") ?? ""; }
+      sCaster.Text = named ?? "";
       foreach (var v in sVoices) {
         if (!string.Equals(Str(v, "name"), pack, StringComparison.OrdinalIgnoreCase)) continue;
         var c = Obj(v, "clips"); var tx = Obj(v, "texts");
@@ -888,7 +904,7 @@ namespace Casters {
     void StudioPrice() {
       if (S == null || sKey.Text.Trim().Length == 0) { sInfo.Text = "Paste your RunPod API key first."; return; }
       sPrice.Text = "Checking..."; sPrice.Enabled = false;
-      engine.Send(new Dictionary<string, object> { { "cmd", "studio-estimate" }, { "key", sKey.Text.Trim() }, { "addonPack", AddonOf() }, { "hub", sHub.Visible && sHub.Checked }, { "hubTeams", sHubT.Visible && sHubT.Checked }, { "extra", sExtra.Text }, { "extraTeams", sExtraT.Text }, { "keepModel", sKeep.Checked } });
+      engine.Send(new Dictionary<string, object> { { "cmd", "studio-estimate" }, { "key", sKey.Text.Trim() }, { "addonPack", AddonOf() }, { "hub", sHub.Visible && sHub.Checked }, { "hubTeams", sHubT.Visible && sHubT.Checked }, { "extra", sExtra.Text }, { "extraTeams", sExtraT.Text }, { "keepModel", sKeep.Checked }, { "caster", sCaster.Text.Trim() } });
     }
     string KeepFile() { string d = Str(S, "dataFolder"); return d == null ? null : Path.Combine(d, "studio-keep-model.txt"); }
     void StudioKeepSave() { try { string f = KeepFile(); if (f == null || S == null) return; if (sKeep.Checked) File.WriteAllText(f, "yes"); else if (File.Exists(f)) File.Delete(f); } catch { } }
@@ -913,7 +929,7 @@ namespace Casters {
       for (int i = 0; i < 3; i++) { clips[moods[i]] = sClip[i].Text; texts[moods[i]] = sText[i].Text.Trim(); }
       engine.Send(new Dictionary<string, object> {
         { "cmd", "studio-start" }, { "key", sKey.Text.Trim() }, { "name", sName.Text.Trim() }, { "addonPack", AddonOf() },
-        { "clips", clips }, { "texts", texts }, { "consent", sConsent.Checked }, { "maxPrice", Num(best, "price") + 1.5 }, { "copyTo", copyTo }, { "keepModel", sKeep.Checked },
+        { "clips", clips }, { "texts", texts }, { "consent", sConsent.Checked }, { "maxPrice", Num(best, "price") + 1.5 }, { "copyTo", copyTo }, { "keepModel", sKeep.Checked }, { "caster", sCaster.Text.Trim() }, { "casterSay", sCasterSay.Text.Trim() },
       });
       sMake.Enabled = false;
     }

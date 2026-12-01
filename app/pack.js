@@ -12,6 +12,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const PACK_TYPE = 'rl-career-casters-voicepack';
+const realCaster = (c) => !!(c && c.pbp && !/^(caster|play-by-play|analyst)$/i.test(String(c.pbp).trim()));
 // where each line is kept once it's been turned into a WAV; a new name re-renders them all
 // (2.1: lines are evened out by loudness, so the old renders aren't used)
 const WAV_DIR = 'wav-2.1';
@@ -247,7 +248,9 @@ class PackSet {
     const main = this.voices[0].info;
     const uniq = (k) => [...new Set(this.voices.flatMap((v) => v.info[k] || []))];
     const extra = this.voices.length - 1;
-    this.info = { ...main, name: `${main.name}${extra ? ` + ${extra} add-on${extra > 1 ? 's' : ''}` : ''}`, players: uniq('players'), teams: uniq('teams') };
+    // (2.6: the caster's name can come from an add-on: "Record missing lines" with a name)
+    const named = this.voices.map((v) => v.info.casters).find(realCaster);
+    this.info = { ...main, name: `${main.name}${extra ? ` + ${extra} add-on${extra > 1 ? 's' : ''}` : ''}`, players: uniq('players'), teams: uniq('teams'), ...(named && !realCaster(main.casters) ? { casters: named } : {}) };
     this.strict = true;
   }
   owner(c) { return this.newest.find((v) => v.has(c)) || null; }
