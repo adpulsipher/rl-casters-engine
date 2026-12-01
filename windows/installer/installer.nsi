@@ -230,6 +230,11 @@ FunctionEnd
 !macroend
 
 Function DownloadPack
+  ; an update from Settings (2.6) runs Setup silently: it updates the casters and leaves the
+  ; voice packs as they are (Settings downloads those itself)
+  ${If} ${Silent}
+    Return
+  ${EndIf}
   ${If} ${FileExists} "$dlFile"
   ${OrIf} ${FileExists} "$dlAlt"
     DetailPrint "The $dlName voice pack is already here."

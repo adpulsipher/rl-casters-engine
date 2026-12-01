@@ -147,6 +147,9 @@ async function check({ version, packs, zips, log = () => {} }) {
     const rel = await get(`https://api.github.com/repos/${REPO}/releases/latest`, { json: true });
     res.latest = String(rel.tag_name || '').replace(/^v/, '') || null;
     res.latestUrl = rel.html_url || res.latestUrl;
+    // 2.6: the Setup in that release, for "Update now"
+    const a = (rel.assets || []).find((x) => /^RL[ .]Career[ .]Casters[ .]Setup[ .].*\.exe$/i.test(x.name || ''));
+    if (a) res.setup = { url: a.browser_download_url, file: a.name, bytes: a.size };
   } catch (e) { res.errors.push(`the casters' releases: ${e.message}`); }
   let spec = null;
   try { spec = JSON.parse(await get(`${RAW}/studio/spec.json`)); } catch (e) { res.errors.push(`the newest line list: ${e.message}`); }
@@ -226,6 +229,167 @@ class Settings {
     };
   }
 
+  // ---- the voice pack studio (2.6)
+  get studioDir() { const d = path.join(this.dataDir, 'studio'); fs.mkdirSync(d, { recursive: true }); return d; }
+  // the names to record: the studio's own lists (with how to say each), plus anyone else in your
+  // RL Career Hub world (not you, if the casters call you by name: those stay general)
+  studioNames() {
+    const read = (f) => {
+      for (const d of [path.join(__dirname, 'studio-names'), path.join(__dirname, '..', 'studio')]) {
+        try { return fs.readFileSync(path.join(d, f), 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')); } catch (e) {}
+      }
+      return [];
+    };
+    const listed = (arr) => new Set(arr.map((l) => pack.norm(l.split('=')[0])));
+    const basePlayers = read('players.txt'), baseTeams = read('teams.txt');
+    const haveP = listed(basePlayers), haveT = listed(baseTeams);
+    const cfg = loadConfig(this.dataDir, () => {});
+    const me = cfg.myName ? pack.norm(cfg.myName) : null;
+    let hubPlayers = [], hubTeams = [];
+    try {
+      const { CareerHub } = require('./hub');
+      const st = new CareerHub({}).load();
+      if (st) {
+        hubPlayers = (st.players || []).map((p) => String(p.name || p.handle || p.tag || '').trim()).filter((n) => n && !haveP.has(pack.norm(n)) && pack.norm(n) !== me);
+        hubTeams = (st.teams || []).map((x) => String(x.name || '').trim()).filter((n) => n && !haveT.has(pack.norm(n)));
+      }
+    } catch (e) {}
+    const uniq = (a) => [...new Map(a.map((n) => [pack.norm(n), n])).values()];
+    hubPlayers = uniq(hubPlayers); hubTeams = uniq(hubTeams);
+    return { extraPlayers: hubPlayers, extraTeams: hubTeams, players: basePlayers.length + hubPlayers.length, teams: baseTeams.length + hubTeams.length, haveP, haveT, base: basePlayers.length, baseTeams: baseTeams.length };
+  }
+  // the names this pack records: the studio's own list (the popular players and the main teams),
+  // the players you typed ("Name" or "Name=how to say it"; a listed player with a new way to say
+  // it counts too), and, only if asked, everyone in your RL Career Hub save
+  // opts: hub (every player in the save), hubTeams (every team in it, not their players),
+  // extra / extraTeams (typed: "Name" or "Name=how to say it")
+  studioPick(names, { hub = false, hubTeams = false, extra = '', extraTeams = '' } = {}) {
+    const typed = (v) => [...new Map((Array.isArray(v) ? v : String(v || '').split(/[,\r\n]+/))
+      .map((x) => String(x).trim()).filter((x) => x && x.split('=')[0].trim())
+      .map((x) => [pack.norm(x.split('=')[0]), x])).values()];
+    const fresh = (list, have, more) => list.filter((x) => { const k = pack.norm(x.split('=')[0]); return !have.has(k) && !more.has(k); }).length;
+    const tp = typed(extra), tt = typed(extraTeams);
+    const hubP = hub ? names.extraPlayers : [];
+    const hubT = hub || hubTeams ? names.extraTeams : [];
+    return {
+      players: [...tp, ...hubP], teams: [...tt, ...hubT],
+      nPlayers: names.base + hubP.length + fresh(tp, names.haveP, new Set(hubP.map((n) => pack.norm(n)))),
+      nTeams: names.baseTeams + hubT.length + fresh(tt, names.haveT, new Set(hubT.map((n) => pack.norm(n)))),
+    };
+  }
+  // hub: also everyone in your RL Career Hub save (each player is a few hundred lines)
+  async studioLines(addonPack, names, opts = {}) {
+    const studio = require('./studio');
+    const pick = this.studioPick(names, opts);
+    const np = pick.nPlayers, nt = pick.nTeams;
+    const full = studio.countLines(C.studioSpec(), new Array(np).fill(0), new Array(nt).fill('x').map((x, i) => x + i), 5);
+    if (!addonPack) return full;
+    if (!this.packs) await this.state();
+    const k = (this.packs || []).find((p) => pack.norm(p.name) === pack.norm(addonPack));
+    return Math.max(k ? k.missing : 0, full - (k ? k.lines : 0), 0);
+  }
+  // the line keys a pack (and its add-ons) already has, the way the studio writes them
+  studioHave(name) {
+    const normPy = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const keys = new Set();
+    for (const z of this.zips || []) {
+      if (pack.norm(z.man.name || '') !== pack.norm(name)) continue;
+      for (const l of z.man.lines || []) keys.add(`${l.role}|${l.mood}|${normPy(l.text)}`);
+    }
+    return [...keys];
+  }
+  async studioStart(msg) {
+    const cur = this.studioLatest();
+    if (cur && !/^(finished|failed|cancelled)$/.test(cur.phase || '') && Date.now() - (cur.updated || 0) < 10 * 60000) return { ok: false, text: 'A voice pack is already being made.' };
+    if (!msg.key) return { ok: false, text: 'Paste your RunPod API key first.' };
+    if (!msg.consent) return { ok: false, text: 'Tick the box to confirm everyone in the clips agreed.' };
+    const clips = msg.clips || {};
+    for (const m of ['hype', 'lively', 'calm']) if (!clips[m] || !fs.existsSync(clips[m])) return { ok: false, text: `Pick the ${m} clip.` };
+    const name = String(msg.name || '').trim().replace(/[<>:"/\\|?*]+/g, '');
+    if (!name && !msg.addonPack) return { ok: false, text: 'Give the pack a name.' };
+    const checked = await require('./cliptest').checkClips(clips);
+    const bad = ['hype', 'lively', 'calm'].filter((m) => checked[m].level === 'bad');
+    if (bad.length) return { ok: false, text: `The ${bad.join(' and ')} clip${bad.length > 1 ? 's need' : ' needs'} fixing first: ${checked[bad[0]].notes[0]}` };
+    if (!this.packs) await this.state();
+    const names = this.studioNames();
+    const est = this.lastEstimate || require('./studio').estimate(await this.studioLines(msg.addonPack, names), []);
+    const cfg = loadConfig(this.dataDir, () => {});
+    const job = {
+      name: msg.addonPack || name, clips, texts: msg.texts || {}, consent: true, language: cfg.language || 'en',
+      players: this.lastPick ? this.lastPick.players : [], teams: this.lastPick ? this.lastPick.teams : [], useDefaultNames: true, perPlayer: 5,
+      alreadyIn: msg.addonPack ? this.studioHave(msg.addonPack) : null,
+      lines: est.lines, options: est.options, maxPrice: Number(msg.maxPrice) || 99, maxHours: est.best ? est.best.maxHours : 6,
+      ref: `v${this.version}`, outDir: this.exeDir, created: new Date().toISOString(),
+      copyTo: msg.copyTo && fs.existsSync(msg.copyTo) ? msg.copyTo : null,
+    };
+    // the money: a prepaid account that can't cover it would stop halfway, and lose it all
+    const bal = await new (require('./studio').RunPod)(msg.key).balance();
+    const need = est.best ? est.best.cost * 1.15 : 0;
+    if (bal && bal.prepaid && need && bal.amount < need) return { ok: false, text: `Your RunPod balance is $${bal.amount.toFixed(2)}, and this needs about $${est.best.cost.toFixed(2)}. Add some credit on runpod.io (Billing), then try again.` };
+    const file = path.join(this.studioDir, `job-${Date.now()}.json`);
+    fs.writeFileSync(file, JSON.stringify(job, null, 1));
+    this.rememberClips(job.name, clips, job.texts);
+    this.spawnStudio(file, msg.key);
+    this.log(`Studio: making "${job.name}" (${est.lines} lines)`);
+    return { ok: true, text: 'Started. You can close this window: it carries on, and the GPU is deleted when it\'s done.' };
+  }
+  // its own process, out of sight, so it carries on when this window closes; the key goes in its
+  // environment, never on disk
+  spawnStudio(file, key, more = []) {
+    const exe = process.execPath;
+    const args = [...(/node(\.exe)?$/i.test(exe) ? [process.argv[1]] : []), '--studio', file, '--data', this.dataDir, ...more];
+    const { spawn } = require('child_process');
+    spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, RLCC_RUNPOD_KEY: key } }).unref();
+  }
+  // 2.6: each pack's three clips, kept in the Casters folder, for its add-ons later (the voice has
+  // to be cloned from the same clips, or the new lines sound like someone else)
+  get voicesFile() { return path.join(this.studioDir, 'voices.json'); }
+  remembered() { try { return JSON.parse(fs.readFileSync(this.voicesFile, 'utf8')); } catch (e) { return {}; } }
+  rememberClips(name, clips, texts) {
+    try {
+      const key = pack.norm(name);
+      const dir = path.join(this.studioDir, 'voices', key.replace(/\s+/g, '-') || 'pack');
+      fs.mkdirSync(dir, { recursive: true });
+      const kept = {};
+      for (const m of ['hype', 'lively', 'calm']) {
+        const to = path.join(dir, m + (path.extname(clips[m]) || '.wav').toLowerCase());
+        if (path.resolve(clips[m]) !== path.resolve(to)) fs.copyFileSync(clips[m], to);
+        kept[m] = to;
+      }
+      const all = this.remembered();
+      all[key] = { name, clips: kept, texts: texts || {} };
+      fs.writeFileSync(this.voicesFile, JSON.stringify(all, null, 1));
+    } catch (e) { this.log(`Studio: couldn't keep the clips: ${e.message}`); }
+  }
+  // Google Drive and OneDrive: their folders on this PC
+  cloudFolders() {
+    const out = [];
+    const add = (name, dir) => { if (dir && fs.existsSync(dir) && !out.some((x) => path.resolve(x.path).toLowerCase() === path.resolve(dir).toLowerCase())) out.push({ name, path: dir }); };
+    add('OneDrive', process.env.OneDriveConsumer); add('OneDrive', process.env.OneDrive); add('OneDrive (work)', process.env.OneDriveCommercial);
+    const home = process.env.USERPROFILE || require('os').homedir();
+    add('Google Drive', path.join(home, 'My Drive')); add('Google Drive', path.join(home, 'Google Drive'));
+    if (process.platform === 'win32') for (const l of 'DEFGHIJKLMNOPQRSTUVWXYZ') { add('Google Drive', `${l}:\\My Drive`); add('Google Drive', `${l}:\\Google Drive`); }
+    // not here: say how to get it (Google Drive for desktop makes a G: drive that uploads what's put in it)
+    if (!out.some((x) => x.name === 'Google Drive')) {
+      const installed = !!process.env.LOCALAPPDATA && fs.existsSync(path.join(process.env.LOCALAPPDATA, 'Google', 'DriveFS'));
+      out.push({ name: 'Google Drive', path: null, missing: installed ? 'off' : 'none' });
+    }
+    return out;
+  }
+  studioLatest() {
+    let files = [];
+    try { files = fs.readdirSync(this.studioDir).filter((f) => /^job-\d+\.json$/.test(f)).sort(); } catch (e) {}
+    const f = files[files.length - 1];
+    if (!f) return null;
+    const base = path.join(this.studioDir, f.replace(/\.json$/, ''));
+    let st = {};
+    try { st = JSON.parse(fs.readFileSync(base + '.status.json', 'utf8')); st.updated = fs.statSync(base + '.status.json').mtimeMs; } catch (e) { st = { phase: 'starting', message: 'Starting...', updated: Date.now() }; }
+    let job = {};
+    try { job = JSON.parse(fs.readFileSync(base + '.json', 'utf8')); } catch (e) {}
+    delete st.token; delete st.base; // (the GPU's pass: only the job needs it)
+    return { ...st, name: job.name, lines: job.lines, cancelFile: base + '.cancel', jobFile: base + '.json' };
+  }
+
   async handle(msg) {
     const send = this.send;
     try {
@@ -278,7 +442,107 @@ class Settings {
           } finally { this.busy = false; }
           return send(await this.state());
         }
-        case 'quit': return null;
+        // ---- 2.6: update the casters: download the new Setup, and once this window has closed,
+        // install it over this copy, silently, and open the settings again
+        case 'update': {
+          if (this.busy) return send({ t: 'error', text: 'Wait for the last job to finish.' });
+          if (process.platform !== 'win32') return send({ t: 'done', op: 'update', ok: false, text: 'Updating from here works on Windows.' });
+          const name = path.basename(String(msg.file || '')).replace(/[<>:"/\\|?*]+/g, '');
+          if (!/^https:\/\/github\.com\/adpulsipher\/rl-casters-engine\/releases\/download\//.test(String(msg.url || '')) || !/^RL[ .]Career[ .]Casters[ .]Setup[ .].*\.exe$/i.test(name)) return send({ t: 'error', text: 'That is not the casters\' Setup from GitHub.' });
+          this.busy = true;
+          const dest = path.join(this.dataDir, name);
+          try {
+            const total = Number(msg.bytes) || 0;
+            await download(msg.url, dest, {
+              onProgress: (got, all) => {
+                const n = all || total;
+                send({ t: 'progress', op: 'update', text: `Downloading the update: ${Math.round(got / 1e6)} of ${Math.round(n / 1e6) || '?'} MB`, pct: n ? Math.min(100, Math.round((got / n) * 100)) : -1 });
+              },
+            });
+            if (total && fs.statSync(dest).size !== total) throw new Error('the download was cut short');
+            startUpdater({ setup: dest, exeDir: this.exeDir, waitFor: [process.pid, Number(msg.windowPid) || 0].filter(Boolean), log: this.log });
+            send({ t: 'done', op: 'update', ok: true, restart: true, text: 'Installing the update: the settings open again when it\'s done.' });
+          } catch (e) {
+            send({ t: 'done', op: 'update', ok: false, text: `Couldn't download the update: ${e.message}` });
+          } finally { this.busy = false; }
+          return null;
+        }
+        // ---- 2.6: make a voice pack (app/studio.js)
+        case 'studio-info': {
+          const n = this.studioNames();
+          const voices = Object.values(this.remembered()).filter((v) => v.clips && ['hype', 'lively', 'calm'].every((m) => fs.existsSync(v.clips[m])));
+          return send({ t: 'studio-info', hubPlayers: n.extraPlayers.length, hubTeams: n.extraTeams.length, players: n.base, teams: n.baseTeams, job: this.studioLatest(), voices, clouds: this.cloudFolders() });
+        }
+        // 2.6: the clips, checked on this PC before anything is rented
+        case 'studio-clips': return send({ t: 'studio-clips', result: await require('./cliptest').checkClips(msg.clips || {}) });
+        // the pack was made but didn't download: fetch it again from the GPU that still has it
+        case 'studio-resume': {
+          const j = this.studioLatest();
+          if (!j || j.phase !== 'download-failed') return send({ t: 'studio-status', job: j });
+          if (!msg.key) return send({ t: 'error', text: 'Paste your RunPod API key first.' });
+          this.spawnStudio(j.jobFile, msg.key, ['--resume']);
+          return send({ t: 'studio-status', job: { ...j, phase: 'downloading', message: 'Downloading your pack again...' } });
+        }
+        case 'studio-estimate': {
+          if (!msg.key) return send({ t: 'studio-estimate', error: 'Paste your RunPod API key first.' });
+          const studio = require('./studio');
+          const names = this.studioNames();
+          const opts = { hub: msg.hub === true, hubTeams: msg.hubTeams === true, extra: msg.extra, extraTeams: msg.extraTeams };
+          const hub = opts.hub || opts.hubTeams;
+          const pick = this.studioPick(names, opts);
+          const lines = await this.studioLines(msg.addonPack, names, opts);
+          const withoutHub = hub ? await this.studioLines(msg.addonPack, names, { ...opts, hub: false, hubTeams: false }) : lines;
+          let gpus, balance = null;
+          try { const rp = new studio.RunPod(msg.key); gpus = await rp.gpus(); balance = await rp.balance(); } catch (e) {
+            return send({ t: 'studio-estimate', error: e.status === 401 || e.status === 403 ? 'RunPod didn\'t accept that API key.' : `Couldn't reach RunPod: ${e.message}` });
+          }
+          const est = studio.estimate(lines, gpus);
+          this.lastEstimate = est; this.lastPick = pick;
+          this.log(`Studio price: ${lines} lines (${withoutHub} without the RL Career Hub players); cards listed: ${gpus.map((g) => `${g.name} ${g.cloud} $${g.price} ${g.availability}`).join(', ') || 'none'}`);
+          return send({
+            t: 'studio-estimate', lines, withoutHub, hub, why: est.why, best: est.best, options: est.options.slice(0, 6),
+            players: pick.nPlayers, teams: pick.nTeams,
+            hubPlayers: names.extraPlayers.length, hubTeams: names.extraTeams.length,
+            balance: balance ? balance.amount : null, short: !!(balance && balance.prepaid && est.best && balance.amount < est.best.cost * 1.15),
+          });
+        }
+        case 'studio-start': {
+          const job = await this.studioStart(msg);
+          return send({ t: 'studio-started', ok: !!job.ok, text: job.text, job: this.studioLatest() });
+        }
+        // 2.6: Test: the start of the demo match with the settings on the screen, saved or not
+        case 'test': {
+          if (this.testRun) { try { this.testRun.kill(); } catch (e) {} this.testRun = null; }
+          if (msg.stop) return send({ t: 'test-done', stopped: true });
+          const over = {};
+          for (const k of KEYS) if (msg.config && msg.config[k] !== undefined && msg.config[k] !== null) over[k] = msg.config[k];
+          const file = path.join(this.dataDir, 'test-settings.json');
+          fs.writeFileSync(file, JSON.stringify(over));
+          const exe = process.execPath;
+          const args = [...(/node(\.exe)?$/i.test(exe) ? [process.argv[1]] : []), '--test', '--exit', '--try', file, '--data', this.dataDir];
+          const { spawn } = require('child_process');
+          const child = spawn(exe, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+          this.testRun = child;
+          let last = '';
+          const lines = (b) => { for (const l of String(b).split(/\r?\n/)) if (l.trim()) last = l.trim(); };
+          child.stdout.on('data', lines); child.stderr.on('data', lines);
+          child.on('exit', (code) => { if (this.testRun === child) this.testRun = null; send({ t: 'test-done', code, text: code ? last : '' }); });
+          return send({ t: 'test', ok: true });
+        }
+        case 'studio-status': return send({ t: 'studio-status', job: this.studioLatest() });
+        case 'studio-cancel': {
+          const j = this.studioLatest();
+          if (j && j.cancelFile) fs.writeFileSync(j.cancelFile, 'cancel');
+          // a pack that didn't download: nothing is running, so the GPU is deleted from here
+          if (j && j.phase === 'download-failed' && j.pod && msg.key) {
+            let gone = false;
+            try { gone = await new (require('./studio').RunPod)(msg.key).deletePod(j.pod); } catch (e) {}
+            const sf = j.jobFile.replace(/\.json$/, '.status.json');
+            try { const st = JSON.parse(fs.readFileSync(sf, 'utf8')); fs.writeFileSync(sf, JSON.stringify({ ...st, phase: 'cancelled', message: gone ? 'Let go. The GPU was deleted.' : 'Let go. Check runpod.io > Pods that the GPU is gone.', token: null, deleted: gone }, null, 1)); } catch (e) {}
+          }
+          return send({ t: 'studio-status', job: this.studioLatest() });
+        }
+        case 'quit': if (this.testRun) { try { this.testRun.kill(); } catch (e) {} } return null;
         default: return send({ t: 'error', text: `Unknown request: ${msg && msg.cmd}` });
       }
     } catch (e) {
@@ -290,6 +554,28 @@ class Settings {
 
 // Opens the window and serves it until it closes. headless: talk JSON over this
 // process's own stdin/stdout instead (tests, and builds without Windows).
+// 2.6: a hidden PowerShell that waits for Settings (and this engine) to close, runs the new Setup
+// silently over this copy (/S, /D=this folder), and opens Settings again. If the casters are
+// running, Setup can't replace them: it says so and leaves everything as it was.
+function startUpdater({ setup, exeDir, waitFor, log = () => {} }) {
+  const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
+  const ps = [
+    "$ErrorActionPreference = 'SilentlyContinue'",
+    `foreach ($id in @(${waitFor.join(',')})) { $p = Get-Process -Id $id; if ($p) { $p.WaitForExit(30000) | Out-Null } }`,
+    'Start-Sleep -Milliseconds 800',
+    `$r = Start-Process -FilePath ${q(setup)} -ArgumentList ('/S /D=' + ${q(exeDir)}) -Wait -PassThru`,
+    `$s = Join-Path ${q(exeDir)} 'RL Career Casters Settings.exe'`,
+    "if ($r.ExitCode -ne 0) { Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show('The update didn''t install (RL Career Casters may be running). Close the casters and try Update now again.', 'RL Career Casters') | Out-Null }"
+      + ` else { Remove-Item -LiteralPath ${q(setup)} -Force }`,
+    'if (Test-Path -LiteralPath $s) { Start-Process -FilePath $s }',
+  ].join('\n');
+  const { spawn } = require('child_process');
+  log(`Updating with ${path.basename(setup)} once Settings has closed.`);
+  // (encoded: nothing in the paths can upset the command line)
+  spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')],
+    { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+}
+
 async function runSettings({ exeDir, dataDir, version, log, headless = false }) {
   const { spawn } = require('child_process');
   let child = null, write, ready = false;

@@ -39,7 +39,7 @@ def build_settings(out):
         if os.path.exists(out): print('mcs not found: using the settings.exe already built'); return
         sys.exit('mcs (mono) is needed to build the settings window: apt install mono-mcs libmono-system-windows-forms4.0-cil libmono-system-web-extensions4.0-cil')
     subprocess.check_call(['mcs', '-target:winexe', '-optimize+', '-nologo', '-out:' + out, '-win32icon:' + ico,
-                           '-r:System.Windows.Forms.dll', '-r:System.Drawing.dll', '-r:System.Web.Extensions.dll', src])
+                           '-r:System.Windows.Forms.dll', '-r:System.Drawing.dll', '-r:System.Web.Extensions.dll', '-r:System.Security.dll', src])
     print('built', out)
 
 
@@ -52,6 +52,11 @@ def main():
     a = ap.parse_args()
 
     build_settings(os.path.join(a.app, 'settings.exe'))
+    # 2.6: the studio's name lists, so "Make a voice pack" can count and skip them (app/settings.js)
+    names = os.path.join(a.app, 'studio-names')
+    os.makedirs(names, exist_ok=True)
+    for f in ('players.txt', 'teams.txt'):
+        shutil.copyfile(os.path.join(HERE, '..', 'studio', f), os.path.join(names, f))
     b = parse_blob(blob_of(a.base))
     (key, gz), = b['assets']
     man, files, _ = parse_runtime(gz)

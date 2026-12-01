@@ -1,8 +1,8 @@
 // RL Career Casters Settings (2.5): the settings window, as a small Windows program so it opens
 // straight away. It shows itself first, then starts "RL Career Casters.exe --settings --headless"
 // out of sight, which reads the packs and config, saves, combines and downloads: one JSON message
-// a line each way (see app/settings.js). This window only shows things and asks; it never
-// changes a file itself.
+// a line each way (see app/settings.js). This window only shows things and asks; the one file it
+// writes itself is the RunPod key for "Make a voice pack", locked to this Windows account (2.6).
 //
 // Built by tools/build.py (mcs, .NET Framework 4: in every Windows 10 and 11).
 using System;
@@ -12,6 +12,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
@@ -115,8 +116,23 @@ namespace Casters {
     CheckBox chHub, chCheck, chName;
     TextBox tName, tSaid;
     ListView lv, lu;
-    Button bCombine, bCheck, bFolder, bDownload, bPage, bData, bSave, bCancel;
+    Button bCombine, bCheck, bFolder, bDownload, bPage, bData, bSave, bCancel, bTest;
+    bool testing;
     ProgressBar pb;
+    // 2.6: Make a voice pack
+    TextBox sName, sKey, sExtra, sExtraT; Label sNamesNote; ComboBox sKind; CheckBox sConsent, sRemember, sHub, sHubT;
+    readonly TextBox[] sClip = new TextBox[3], sText = new TextBox[3];
+    readonly Label[] sClipNote = new Label[3];
+    Dictionary<string, object> sClipCheck;
+    List<Dictionary<string, object>> sVoices = new List<Dictionary<string, object>>();
+    CheckBox sCloud; ComboBox sCloudDir; List<string> sCloudPaths = new List<string>(); Button sAgain, bRecord;
+    TabControl tabsCtl; TabPage tabMake;
+    Button sPrice, sMake, sStop;
+    Label sInfo, sState; ProgressBar sBar;
+    List<string> sKindValues = new List<string>();
+    Dictionary<string, object> sEstimate, sJob;
+    readonly Timer studioTimer = new Timer { Interval = 5000 };
+    static readonly string[] moods = { "hype", "lively", "calm" };
     readonly Timer timer = new Timer { Interval = 40 };
     List<string> pbpValues = new List<string>(), anaValues = new List<string>();
     static readonly string[] chatValues = { "sparse", "quiet", "normal", "chatty" };
@@ -144,7 +160,7 @@ namespace Casters {
       timer.Tick += (s, e) => Pump();
       timer.Start();
       Shown += (s, e) => { Activate(); };
-      FormClosing += (s, e) => { closing = true; timer.Stop(); engine.Quit(); };
+      FormClosing += (s, e) => { closing = true; timer.Stop(); studioTimer.Stop(); StudioRemember(); engine.Quit(); };
     }
 
     // ------------------------------------------------------------------ look
@@ -183,7 +199,7 @@ namespace Casters {
       root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
       root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
       Controls.Add(root);
-      var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(12, 4) };
+      var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(12, 4) }; tabsCtl = tabs;
       root.Controls.Add(tabs, 0, 0);
 
       // ---- Casters
@@ -244,7 +260,8 @@ namespace Casters {
       addP(lv, 50);
       var rowP = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 6, 0, 6) };
       bCombine = NewButton("Combine add-ons"); bCheck = NewButton("Check for updates"); bFolder = NewButton("Open folder");
-      rowP.Controls.AddRange(new Control[] { bCombine, bCheck, bFolder });
+      bRecord = NewButton("Record missing lines");
+      rowP.Controls.AddRange(new Control[] { bCombine, bRecord, bCheck, bFolder });
       addP(rowP, 0);
       var lUp = NewLabel("Updates and more voice packs (from GitHub)", head); lUp.Margin = new Padding(0, 6, 0, 4);
       addP(lUp, 0);
@@ -254,6 +271,125 @@ namespace Casters {
       bDownload = NewButton("Download"); bPage = NewButton("Open its page");
       rowU.Controls.AddRange(new Control[] { bDownload, bPage });
       addP(rowU, 0);
+
+      // ---- Make a voice pack (2.6)
+      var tabS = new TabPage("Make a voice pack") { UseVisualStyleBackColor = true }; tabMake = tabS;
+      var gS = NewGrid(); tabS.Controls.Add(gS); tabs.TabPages.Add(tabS);
+      var introS = NewLabel("Three clips of one voice, and the casters make a whole voice pack from them on a GPU rented from RunPod with your own account. It takes a few hours and you pay RunPod for that time; the GPU is deleted when it's done.", small);
+      introS.ForeColor = grey; introS.MaximumSize = new Size((int)(580 * scale), 0); introS.Margin = new Padding(3, 0, 3, 6);
+      AddRow(gS, (Label)null, introS);
+      sKind = NewCombo();
+      AddRow(gS, "Make", sKind);
+      sName = new TextBox { Width = 260, Margin = new Padding(3, 5, 3, 3) };
+      AddRow(gS, "Pack name", sName);
+      string[] moodNames = { "Hype clip", "Lively clip", "Calm clip" };
+      for (int i = 0; i < 3; i++) {
+        int k = i;
+        var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+        sClip[i] = new TextBox { Width = 330, ReadOnly = true, Margin = new Padding(3, 5, 3, 3) };
+        var b = NewButton("Pick..."); b.Margin = new Padding(3, 3, 3, 3);
+        b.Click += (s, e) => {
+          using (var d = new OpenFileDialog { Title = "The " + moods[k] + " clip", Filter = "Audio (wav, mp3, m4a, flac, ogg)|*.wav;*.mp3;*.m4a;*.flac;*.ogg" })
+            if (d.ShowDialog(this) == DialogResult.OK) { sClip[k].Text = d.FileName; CheckClips(); StudioButtons(); }
+        };
+        // play it: in whatever plays sound on this PC
+        var play = NewButton("\u25B6"); play.Margin = new Padding(0, 3, 3, 3); play.AutoSize = false; play.Size = new Size((int)(34 * scale), b.Height > 0 ? b.Height : (int)(28 * scale)); play.Padding = new Padding(0);
+        new ToolTip().SetToolTip(play, "Play it");
+        play.Click += (s, e) => { if (File.Exists(sClip[k].Text)) Open(sClip[k].Text); };
+        row.Controls.Add(sClip[i]); row.Controls.Add(b); row.Controls.Add(play);
+        AddRow(gS, moodNames[i], row);
+        sClipNote[i] = NewLabel("", small); sClipNote[i].MaximumSize = new Size((int)(430 * scale), 0); sClipNote[i].Margin = new Padding(3, 0, 3, 2);
+        { int r = gS.RowCount; gS.RowCount = r + 1; gS.RowStyles.Add(new RowStyle(SizeType.AutoSize)); gS.Controls.Add(sClipNote[i], 1, r); }
+        sText[i] = new TextBox { Width = 410, Margin = new Padding(3, 2, 3, 6) };
+        AddRow(gS, "  What you say", sText[i]);
+      }
+      var clipNote = NewLabel("8 to 15 seconds each, one person, no music, the same mic: shouting a goal, an everyday call, a calm bit of analysis. Leave \"What you say\" empty and it's written down for you.", small);
+      clipNote.ForeColor = grey; clipNote.MaximumSize = new Size((int)(560 * scale), 0); clipNote.Margin = new Padding(3, 0, 3, 6);
+      AddRow(gS, (Label)null, clipNote);
+      sExtra = new TextBox { Width = 410, Height = 46, Multiline = true, ScrollBars = ScrollBars.Vertical, Margin = new Padding(3, 6, 3, 3) };
+      AddRow(gS, "Extra players", sExtra);
+      sExtraT = new TextBox { Width = 410, Height = 46, Multiline = true, ScrollBars = ScrollBars.Vertical, Margin = new Padding(3, 6, 3, 3) };
+      AddRow(gS, "Extra teams", sExtraT);
+      sNamesNote = NewLabel("", small); sNamesNote.ForeColor = grey; sNamesNote.MaximumSize = new Size((int)(560 * scale), 0); sNamesNote.Margin = new Padding(3, 0, 3, 3);
+      AddRow(gS, (Label)null, sNamesNote);
+      sHub = new CheckBox { Text = "Also record the players in my RL Career Hub save", AutoSize = true, Checked = false, Visible = false, Margin = new Padding(3, 4, 3, 3) };
+      AddRow(gS, (Label)null, sHub);
+      sHubT = new CheckBox { Text = "Also record the teams in my RL Career Hub save (not their players)", AutoSize = true, Checked = false, Visible = false, Margin = new Padding(3, 2, 3, 3) };
+      AddRow(gS, (Label)null, sHubT);
+      sConsent = new CheckBox { Text = "This is my voice, or the person in the clips agreed to this", AutoSize = true, Margin = new Padding(3, 6, 3, 3) };
+      AddRow(gS, (Label)null, sConsent);
+      sKey = new TextBox { Width = 330, UseSystemPasswordChar = true, Margin = new Padding(3, 5, 3, 3) };
+      AddRow(gS, "RunPod API key", sKey);
+      sRemember = new CheckBox { Text = "Remember it (locked to my Windows account)", AutoSize = true, Checked = true, Margin = new Padding(3, 3, 3, 3) };
+      AddRow(gS, (Label)null, sRemember);
+      var keyLink = new LinkLabel { Text = "Get a key: runpod.io > Settings > API Keys (add a few dollars of credit first)", AutoSize = true, Margin = new Padding(3, 2, 3, 6) };
+      keyLink.LinkArea = new LinkArea(11, 9);
+      keyLink.LinkClicked += (s, e) => Open("https://www.runpod.io/console/user/settings");
+      AddRow(gS, (Label)null, keyLink);
+      var rowC = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 0) };
+      sCloud = new CheckBox { Text = "When it's done, also copy it to", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
+      sCloudDir = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280, Margin = new Padding(3, 5, 3, 3), Enabled = false };
+      rowC.Controls.Add(sCloud); rowC.Controls.Add(sCloudDir);
+      AddRow(gS, (Label)null, rowC);
+      sCloud.CheckedChanged += (s, e) => { sCloudDir.Enabled = sCloud.Checked; if (sCloud.Checked && sCloudDir.SelectedIndex < 0) { int f = sCloudPaths.FindIndex(x => !x.StartsWith("?")); if (f >= 0) sCloudDir.SelectedIndex = f; } };
+      sCloudDir.SelectionChangeCommitted += (s, e) => {
+        int ci = sCloudDir.SelectedIndex;
+        if (ci >= 0 && ci < sCloudPaths.Count && sCloudPaths[ci].StartsWith("?")) {
+          // Google Drive isn't on this PC (or isn't running): how to get it
+          string how = sCloudPaths[ci] == "?off"
+            ? "Google Drive for desktop is installed but not running or not signed in. Start it from the Start menu and sign in: it adds a drive (usually G:) with My Drive in it. Then open Settings again and Google Drive shows here."
+            : "Google Drive needs Google Drive for desktop (free, from Google). It adds a drive (usually G:) with My Drive in it, and anything put there is uploaded to your Google Drive.\r\n\r\nInstall it, sign in, then open Settings again and Google Drive shows here.\r\n\r\nOpen the download page now?";
+          if (MessageBox.Show(this, how, "RL Career Casters", sCloudPaths[ci] == "?off" ? MessageBoxButtons.OK : MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+            Open("https://www.google.com/drive/download/");
+          int first = sCloudPaths.FindIndex(x => !x.StartsWith("?"));
+          sCloudDir.SelectedIndex = first;
+          return;
+        }
+        if (sCloudDir.SelectedIndex != sCloudDir.Items.Count - 1) return; // "Another folder..."
+        using (var d = new FolderBrowserDialog { Description = "Where should a copy of the voice pack go?" })
+          if (d.ShowDialog(this) == DialogResult.OK) { sCloudPaths.Insert(0, d.SelectedPath); sCloudDir.Items.Insert(0, d.SelectedPath); sCloudDir.SelectedIndex = 0; }
+          else sCloudDir.SelectedIndex = sCloudPaths.FindIndex(x => !x.StartsWith("?"));
+      };
+      var rowS = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 4, 0, 0) };
+      sPrice = NewButton("Check the price"); sMake = NewButton("Make it"); sStop = NewButton("Stop"); sAgain = NewButton("Download again");
+      sAgain.Visible = false;
+      rowS.Controls.AddRange(new Control[] { sPrice, sMake, sAgain, sStop });
+      AddRow(gS, (Label)null, rowS);
+      sInfo = NewLabel("", small); sInfo.MaximumSize = new Size((int)(580 * scale), 0); sInfo.Margin = new Padding(3, 4, 3, 3);
+      AddRow(gS, (Label)null, sInfo);
+      sBar = new ProgressBar { Width = (int)(560 * scale), Height = 14, Margin = new Padding(3, 4, 3, 3), Visible = false };
+      AddRow(gS, (Label)null, sBar);
+      sState = NewLabel("", small); sState.MaximumSize = new Size((int)(580 * scale), 0); sState.Margin = new Padding(3, 2, 3, 3);
+      AddRow(gS, (Label)null, sState);
+      sName.TextChanged += (s, e) => StudioButtons();
+      sKey.TextChanged += (s, e) => { sEstimate = null; StudioButtons(); };
+      sConsent.CheckedChanged += (s, e) => StudioButtons();
+      sHub.CheckedChanged += (s, e) => { sEstimate = null; sInfo.Text = ""; StudioButtons(); };
+      sExtra.TextChanged += (s, e) => { sEstimate = null; StudioButtons(); };
+      sExtraT.TextChanged += (s, e) => { sEstimate = null; StudioButtons(); };
+      sHubT.CheckedChanged += (s, e) => { sEstimate = null; sInfo.Text = ""; StudioButtons(); };
+      sKind.SelectedIndexChanged += (s, e) => { sEstimate = null; sName.Enabled = sKind.SelectedIndex <= 0; FillRemembered(); StudioButtons(); };
+      sPrice.Click += (s, e) => StudioPrice();
+      sMake.Click += (s, e) => StudioMake();
+      sStop.Click += (s, e) => {
+        bool failed = Str(sJob, "phase") == "download-failed";
+        string q = failed ? "Let this pack go? The GPU that has it is deleted, and it would have to be made again." : "Stop making the pack? The GPU is deleted and what's recorded so far is lost.";
+        if (MessageBox.Show(this, q, "RL Career Casters", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+          engine.Send(new Dictionary<string, object> { { "cmd", "studio-cancel" }, { "key", sKey.Text.Trim() } });
+      };
+      sAgain.Click += (s, e) => {
+        if (sKey.Text.Trim().Length == 0) { MessageBox.Show(this, "Paste your RunPod API key first.", "RL Career Casters"); return; }
+        engine.Send(new Dictionary<string, object> { { "cmd", "studio-resume" }, { "key", sKey.Text.Trim() } });
+      };
+      bRecord.Click += (s, e) => {
+        if (lv.SelectedItems.Count == 0 || !(lv.SelectedItems[0].Tag is string)) return;
+        string name = (string)lv.SelectedItems[0].Tag;
+        int i = sKindValues.IndexOf(name);
+        if (i < 0) { MessageBox.Show(this, "Only English packs can get new lines from here.", "RL Career Casters"); return; }
+        tabsCtl.SelectedTab = tabMake;
+        sKind.SelectedIndex = i;
+      };
+      studioTimer.Tick += (s, e) => { if (!closing && S != null) engine.Send(new Dictionary<string, object> { { "cmd", "studio-status" } }); };
 
       // ---- More
       var tabM = new TabPage("More") { UseVisualStyleBackColor = true };
@@ -278,8 +414,10 @@ namespace Casters {
       status.ForeColor = grey; status.AutoEllipsis = true; status.AutoSize = false; status.Dock = DockStyle.Fill;
       status.TextAlign = ContentAlignment.MiddleLeft; status.Margin = new Padding(3, 4, 3, 0);
       var btns = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 6, 0, 0) };
-      bSave = NewButton("Save"); bCancel = NewButton("Cancel");
-      btns.Controls.AddRange(new Control[] { bSave, bCancel });
+      bTest = NewButton("Test"); bSave = NewButton("Save"); bCancel = NewButton("Cancel");
+      bTest.Margin = new Padding(3, 3, 18, 3);
+      new ToolTip().SetToolTip(bTest, "Hear the start of a match with these settings, before saving them");
+      btns.Controls.AddRange(new Control[] { bTest, bSave, bCancel });
       bot.Controls.Add(pb, 0, 0); bot.SetColumnSpan(pb, 2);
       bot.Controls.Add(status, 0, 1); bot.Controls.Add(btns, 1, 1);
       root.Controls.Add(bot, 0, 1);
@@ -303,9 +441,13 @@ namespace Casters {
       bDownload.Click += (s, e) => Download();
       lu.DoubleClick += (s, e) => Download();
       bPage.Click += (s, e) => { var u = Selected(lu); string page = Str(u, "page"); if (page != null) Open(page); };
-      lNew.LinkClicked += (s, e) => { if (lNew.Tag is string) Open((string)lNew.Tag); };
+      lNew.LinkClicked += (s, e) => {
+        if ((lNew.Tag as string) == "update") { var st = Obj(check, "setup"); if (st != null) { var d = new Dictionary<string, object>(st); d["kind"] = "update"; UpdateCasters(d); } }
+        else if (lNew.Tag is string) Open((string)lNew.Tag);
+      };
       bCancel.Click += (s, e) => Close();
       bSave.Click += (s, e) => Save();
+      bTest.Click += (s, e) => Test();
     }
 
     // ------------------------------------------------------------------ helpers
@@ -356,8 +498,9 @@ namespace Casters {
           bool first = S == null;
           string keepP = Value(cPbp, pbpValues), keepA = Value(cAna, anaValues);
           S = m;
-          if (first) { LoadConfig(Obj(S, "config")); SetBusy(false, ""); }
+          if (first) { LoadConfig(Obj(S, "config")); SetBusy(false, ""); StudioLoad(); engine.Send(new Dictionary<string, object> { { "cmd", "studio-info" } }); }
           else FillSeats(keepP, keepA);
+          FillKinds();
           lVer.Text = "RL Career Casters " + Str(S, "version");
           FillPacks();
           break;
@@ -369,9 +512,62 @@ namespace Casters {
         case "checked": check = m; SetBusy(false, "Checked GitHub."); FillPacks(); FillUpdates(); break;
         case "done":
           SetBusy(false, Str(m, "text") ?? "");
+          if (Bool(m, "restart")) { saved = true; Close(); break; }
           if (!Bool(m, "ok")) MessageBox.Show(this, Str(m, "text") ?? "", "RL Career Casters", MessageBoxButtons.OK, MessageBoxIcon.Warning);
           break;
         case "saved": saved = true; Close(); break;
+        case "test":
+          testing = true; bTest.Text = "Stop the test";
+          status.Text = "Playing a test: the start of a match with these settings (the first one takes longer while the voices load)...";
+          UpdateButtons();
+          break;
+        case "test-done":
+          testing = false; bTest.Text = "Test";
+          status.Text = Bool(m, "stopped") ? "" : Num(m, "code") != 0 ? "The test stopped: " + (Str(m, "text") ?? "") : "Test finished.";
+          UpdateButtons();
+          break;
+        case "studio-clips": sClipCheck = Obj(m, "result"); ShowClipCheck(); StudioButtons(); break;
+        case "studio-info": {
+          sJob = Obj(m, "job");
+          sVoices = List(m, "voices");
+          sCloudDir.Items.Clear(); sCloudPaths.Clear();
+          foreach (var c in List(m, "clouds")) {
+            string missing = Str(c, "missing");
+            sCloudDir.Items.Add(missing == null ? Str(c, "name") + "  (" + Str(c, "path") + ")" : Str(c, "name") + (missing == "off" ? "  (not signed in: how to fix)" : "  (how to add it)"));
+            sCloudPaths.Add(missing == null ? Str(c, "path") : "?" + missing);
+          }
+          sCloudDir.Items.Add("Another folder...");
+          FillRemembered();
+          int hp = (int)Num(m, "hubPlayers");
+          if (hp > 0) { sHub.Text = "Also record all " + Fmt(hp) + " other players in my RL Career Hub save (a lot more lines)"; sHub.Visible = true; }
+          int ht = (int)Num(m, "hubTeams");
+          if (ht > 0) { sHubT.Text = "Also record the " + Fmt(ht) + " other teams in my RL Career Hub save (not their players)"; sHubT.Visible = true; }
+          if (Num(m, "players") > 0) sNamesNote.Text = "Names: the " + Fmt(Num(m, "players")) + " most popular players and " + Fmt(Num(m, "teams")) + " main teams, plus any you add above (one per line or with commas; \"Name=how to say it\" to spell it out). About 150 lines a player, 210 a team.";
+          StudioShow();
+          break;
+        }
+        case "studio-status": sJob = Obj(m, "job"); StudioShow(); break;
+        case "studio-started":
+          sJob = Obj(m, "job"); StudioShow();
+          if (!Bool(m, "ok")) MessageBox.Show(this, Str(m, "text") ?? "", "RL Career Casters", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+          else sInfo.Text = Str(m, "text") ?? "";
+          break;
+        case "studio-estimate": {
+          sPrice.Text = "Check the price";
+          if (Str(m, "error") != null) { sEstimate = null; sInfo.ForeColor = Color.FromArgb(170, 40, 0); sInfo.Text = Str(m, "error"); }
+          else {
+            sEstimate = m; sInfo.ForeColor = SystemColors.ControlText;
+            var best = Obj(m, "best");
+            string hubNote = Bool(m, "hub") && Num(m, "withoutHub") < Num(m, "lines") ? " Without your RL Career Hub save it's " + Fmt(Num(m, "withoutHub")) + " lines." : "";
+            if (best == null) sInfo.Text = Str(m, "why") == "none"
+              ? "RunPod didn't list any of the GPUs the studio runs on (H200, H100). Check that your API key can read RunPod's GPU list, or try again later."
+              : "The GPUs the studio runs on (H200, H100) are all taken on RunPod right now. Try again in a while.";
+            else sInfo.Text = (Bool(m, "short") ? "Your RunPod balance ($" + Num(m, "balance").ToString("0.00") + ") won't cover this: add some credit on runpod.io first. " : "") + Fmt(Num(m, "lines")) + " lines (" + Fmt(Num(m, "players")) + " player names, " + Fmt(Num(m, "teams")) + " teams)." + hubNote + " Cheapest GPU free now: " + Str(best, "name") + " at $" + Num(best, "price").ToString("0.00") + " an hour: about " + Hours(Num(best, "minutes")) + ", about $" + Num(best, "cost").ToString("0.00") + " in all. If that one's taken, the next cheapest is used." + (m.ContainsKey("balance") && m["balance"] != null && !Bool(m, "short") ? " Your RunPod balance: $" + Num(m, "balance").ToString("0.00") + "." : "");
+            if (best != null && Bool(m, "short")) sInfo.ForeColor = Color.FromArgb(170, 40, 0);
+          }
+          StudioButtons();
+          break;
+        }
         case "error":
           SetBusy(false, Str(m, "text") ?? "");
           MessageBox.Show(this, Str(m, "text") ?? "", "RL Career Casters", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -435,6 +631,10 @@ namespace Casters {
         ? "One caster: both seats use the same pack. For two casters, pick a different voice pack (or the live voice) for the second caster. Add-ons are part of their pack, the same voice."
         : "";
     }
+    double MissingNewest(Dictionary<string, object> k) {
+      if (check != null) foreach (var x in List(check, "packs")) if (Str(x, "name") == Str(k, "name") && x.ContainsKey("missingNewest") && x["missingNewest"] != null) return Num(x, "missingNewest");
+      return 0;
+    }
     string PackStatus(Dictionary<string, object> k) {
       int pending = (int)Num(k, "pending");
       if (pending > 0) return pending + " add-on" + (pending > 1 ? "s" : "") + " to combine";
@@ -466,6 +666,15 @@ namespace Casters {
     void FillUpdates() {
       lu.BeginUpdate(); lu.Items.Clear();
       if (check != null) {
+        // 2.6: a newer version of the casters, installed from here
+        var setup = Obj(check, "setup");
+        if (setup != null && NewerOut()) {
+          var it = new ListViewItem("Update RL Career Casters to " + Str(check, "latest") + " (installs it here and opens Settings again)");
+          it.SubItems.Add(Fmt(Num(setup, "bytes") / 1000000) + " MB");
+          var tag = new Dictionary<string, object>(setup); tag["kind"] = "update"; it.Tag = tag;
+          it.Font = new Font(lu.Font, FontStyle.Bold);
+          lu.Items.Add(it);
+        }
         foreach (var c in List(check, "packs"))
           foreach (var u in List(c, "updates")) {
             var it = new ListViewItem("Update for " + Str(c, "name") + ": " + Str(u, "title"));
@@ -480,11 +689,10 @@ namespace Casters {
         if (lu.Items.Count == 0) lu.Items.Add(new ListViewItem("Nothing new: your voice packs are up to date.") { ForeColor = grey });
         string latest = Str(check, "latest");
         if (latest != null) {
-          bool newer = false;
-          try { newer = new Version(latest) > new Version(Str(S, "version")); } catch { }
-          if (newer) {
-            string t = "RL Career Casters " + latest + " is out. Get it from GitHub";
-            lNew.Text = t; lNew.LinkArea = new LinkArea(0, t.Length); lNew.Tag = Str(check, "latestUrl");
+          if (NewerOut()) {
+            bool can = Obj(check, "setup") != null;
+            string t = "RL Career Casters " + latest + " is out. " + (can ? "Update now" : "Get it from GitHub");
+            lNew.Text = t; lNew.LinkArea = new LinkArea(t.Length - (can ? 10 : 18), can ? 10 : 18); lNew.Tag = can ? (object)"update" : Str(check, "latestUrl");
           } else { lNew.Text = "This is the newest version."; lNew.LinkArea = new LinkArea(0, 0); }
         }
       }
@@ -497,12 +705,14 @@ namespace Casters {
         foreach (var x in Packs()) if (Str(x, "name") == (string)lv.SelectedItems[0].Tag) { k = x; break; }
       bool ready = S != null && !busy;
       bCombine.Enabled = ready && k != null && Num(k, "pending") > 0;
+      if (bRecord != null) bRecord.Enabled = ready && k != null && Str(k, "language") != "fr" && (Num(k, "missing") > 0 || MissingNewest(k) > 0);
       bCheck.Enabled = ready;
       var u = Selected(lu);
       bDownload.Enabled = ready && u != null && Str(u, "url") != null;
       bPage.Enabled = u != null && Str(u, "page") != null;
       bFolder.Enabled = bData.Enabled = S != null;
       bSave.Enabled = ready;
+      if (bTest != null) bTest.Enabled = ready;
     }
     void SetBusy(bool b, string text) {
       busy = b;
@@ -513,15 +723,34 @@ namespace Casters {
     }
 
     // ------------------------------------------------------------------ what the buttons do
+    bool NewerOut() {
+      try { return check != null && Str(check, "latest") != null && new Version(Str(check, "latest")) > new Version(Str(S, "version")); } catch { return false; }
+    }
+    void UpdateCasters(Dictionary<string, object> u) {
+      if (busy || S == null) return;
+      if (MessageBox.Show(this, "Update RL Career Casters to " + Str(check, "latest") + "?\r\n\r\nSettings downloads it, closes, installs it here and opens again. Your settings and voice packs stay as they are. Close the casters first if they're running.", "RL Career Casters", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+      SetBusy(true, "Downloading the update...");
+      engine.Send(new Dictionary<string, object> { { "cmd", "update" }, { "url", Str(u, "url") }, { "file", Str(u, "file") }, { "bytes", Num(u, "bytes") }, { "windowPid", Process.GetCurrentProcess().Id } });
+    }
     void Download() {
       var u = Selected(lu);
       if (u == null || Str(u, "url") == null || busy || S == null) return;
+      if (Str(u, "kind") == "update") { UpdateCasters(u); return; }
       SetBusy(true, "Downloading " + Str(u, "file") + "...");
       engine.Send(new Dictionary<string, object> { { "cmd", "download" }, { "url", Str(u, "url") }, { "file", Str(u, "file") }, { "bytes", Num(u, "bytes") } });
     }
+    void Test() {
+      if (S == null || busy) return;
+      if (testing) { engine.Send(new Dictionary<string, object> { { "cmd", "test" }, { "stop", true } }); return; }
+      engine.Send(new Dictionary<string, object> { { "cmd", "test" }, { "config", Cfg() } });
+    }
     void Save() {
       if (S == null || busy) return;
-      var cfg = new Dictionary<string, object> {
+      SetBusy(true, "Saving...");
+      engine.Send(new Dictionary<string, object> { { "cmd", "save" }, { "config", Cfg() } });
+    }
+    Dictionary<string, object> Cfg() {
+      return new Dictionary<string, object> {
         { "language", Lang() },
         { "playByPlayPack", Value(cPbp, pbpValues) },
         { "analystPack", Value(cAna, anaValues) },
@@ -540,8 +769,141 @@ namespace Casters {
         { "myName", tName.Text.Trim() },
         { "myNameSaid", tSaid.Text.Trim() },
       };
-      SetBusy(true, "Saving...");
-      engine.Send(new Dictionary<string, object> { { "cmd", "save" }, { "config", cfg } });
+    }
+
+    // ------------------------------------------------------------------ make a voice pack (2.6)
+    static string Hours(double min) { return min < 90 ? Math.Round(min) + " minutes" : (min / 60).ToString("0.#") + " hours"; }
+    bool StudioRunning() {
+      string ph = Str(sJob, "phase");
+      return sJob != null && ph != null && ph != "finished" && ph != "failed" && ph != "cancelled" && ph != "download-failed";
+    }
+    bool StudioStuck() { return Str(sJob, "phase") == "download-failed"; }
+    // the clips are checked on this PC as they're picked (app/cliptest.js)
+    void CheckClips() {
+      var clips = new Dictionary<string, object>();
+      bool any = false;
+      for (int i = 0; i < 3; i++) { clips[moods[i]] = sClip[i].Text; if (sClip[i].Text.Length > 0) any = true; }
+      sClipCheck = null;
+      if (!any) { ShowClipCheck(); return; }
+      for (int i = 0; i < 3; i++) if (sClip[i].Text.Length > 0) { sClipNote[i].ForeColor = grey; sClipNote[i].Text = "Checking..."; }
+      engine.Send(new Dictionary<string, object> { { "cmd", "studio-clips" }, { "clips", clips } });
+    }
+    string ClipLevel(int i) { var r = Obj(sClipCheck, moods[i]); return r == null ? null : Str(r, "level"); }
+    void ShowClipCheck() {
+      for (int i = 0; i < 3; i++) {
+        var r = Obj(sClipCheck, moods[i]);
+        if (r == null || sClip[i].Text.Length == 0) { sClipNote[i].Text = ""; continue; }
+        var notes = new List<string>();
+        object nv; if (r.TryGetValue("notes", out nv) && nv is IEnumerable) foreach (var n in (IEnumerable)nv) notes.Add(Convert.ToString(n));
+        string lvl = Str(r, "level"), secs = Num(r, "seconds") > 0 ? Num(r, "seconds").ToString("0.0") + " s. " : "";
+        sClipNote[i].ForeColor = lvl == "bad" ? Color.FromArgb(170, 40, 0) : lvl == "warn" ? Color.FromArgb(170, 90, 0) : Color.FromArgb(20, 120, 40);
+        sClipNote[i].Text = (lvl == "bad" ? "\u2717 " : lvl == "warn" ? "\u26A0 " : "\u2713 ") + secs + (notes.Count > 0 ? string.Join(" ", notes.ToArray()) : "Sounds good.");
+      }
+    }
+    // an add-on: the clips its pack was made from, if this PC made it (the same voice, or the new
+    // lines sound like someone else)
+    void FillRemembered() {
+      string pack = AddonOf();
+      if (pack == null) return;
+      foreach (var v in sVoices) {
+        if (!string.Equals(Str(v, "name"), pack, StringComparison.OrdinalIgnoreCase)) continue;
+        var c = Obj(v, "clips"); var tx = Obj(v, "texts");
+        for (int i = 0; i < 3; i++) { sClip[i].Text = Str(c, moods[i]) ?? ""; sText[i].Text = Str(tx, moods[i]) ?? ""; }
+        sInfo.ForeColor = SystemColors.ControlText; sInfo.Text = "Using the clips " + pack + " was made from.";
+        CheckClips();
+        return;
+      }
+      sInfo.ForeColor = Color.FromArgb(170, 90, 0);
+      sInfo.Text = "Pick the same three clips " + pack + " was made from, so the new lines sound like the rest of it.";
+    }
+    void FillKinds() {
+      int keep = sKind.SelectedIndex; string keepV = keep >= 0 && keep < sKindValues.Count ? sKindValues[keep] : null;
+      sKind.Items.Clear(); sKindValues.Clear();
+      sKind.Items.Add("A new voice pack"); sKindValues.Add("");
+      foreach (var k in PacksIn("en")) { sKind.Items.Add("New lines for " + Str(k, "name") + " (an add-on)"); sKindValues.Add(Str(k, "name")); }
+      int i = keepV == null ? 0 : Math.Max(0, sKindValues.IndexOf(keepV));
+      sKind.SelectedIndex = i;
+    }
+    // the key, locked to this Windows account (DPAPI): never in config.json
+    string KeyFile() { string d = Str(S, "dataFolder"); return d == null ? null : Path.Combine(d, "runpod.key"); }
+    static readonly byte[] keySalt = Encoding.UTF8.GetBytes("RL Career Casters studio");
+    void StudioLoad() {
+      try {
+        string f = KeyFile();
+        if (f != null && File.Exists(f)) sKey.Text = Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(f), keySalt, DataProtectionScope.CurrentUser));
+      } catch { }
+    }
+    void StudioRemember() {
+      try {
+        string f = KeyFile(); if (f == null || S == null) return;
+        string k = sKey.Text.Trim();
+        if (sRemember.Checked && k.Length > 0) File.WriteAllBytes(f, ProtectedData.Protect(Encoding.UTF8.GetBytes(k), keySalt, DataProtectionScope.CurrentUser));
+        else if (!sRemember.Checked && File.Exists(f)) File.Delete(f);
+      } catch { }
+    }
+    string AddonOf() { int i = sKind.SelectedIndex; return i > 0 && i < sKindValues.Count ? sKindValues[i] : null; }
+    void StudioPrice() {
+      if (S == null || sKey.Text.Trim().Length == 0) { sInfo.Text = "Paste your RunPod API key first."; return; }
+      sPrice.Text = "Checking..."; sPrice.Enabled = false;
+      engine.Send(new Dictionary<string, object> { { "cmd", "studio-estimate" }, { "key", sKey.Text.Trim() }, { "addonPack", AddonOf() }, { "hub", sHub.Visible && sHub.Checked }, { "hubTeams", sHubT.Visible && sHubT.Checked }, { "extra", sExtra.Text }, { "extraTeams", sExtraT.Text } });
+    }
+    void StudioMake() {
+      var best = Obj(sEstimate, "best");
+      if (best == null) { StudioPrice(); return; }
+      for (int i = 0; i < 3; i++) if (ClipLevel(i) == "bad") { MessageBox.Show(this, "The " + moods[i] + " clip needs fixing first:\r\n\r\n" + sClipNote[i].Text, "RL Career Casters", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+      var warns = new List<string>();
+      for (int i = 0; i < 3; i++) if (ClipLevel(i) == "warn") warns.Add(moods[i] + ": " + sClipNote[i].Text.Substring(2));
+      string copyTo = sCloud.Checked && sCloudDir.SelectedIndex >= 0 && sCloudDir.SelectedIndex < sCloudPaths.Count && !sCloudPaths[sCloudDir.SelectedIndex].StartsWith("?") ? sCloudPaths[sCloudDir.SelectedIndex] : null;
+      string what = AddonOf() != null ? "new lines for " + AddonOf() : "\"" + sName.Text.Trim() + "\"";
+      string ask = "Make " + what + "?\r\n\r\nThis rents the " + Str(best, "name") + " GPU on your RunPod account at $" + Num(best, "price").ToString("0.00")
+        + " an hour (or the next cheapest free GPU) for about " + Hours(Num(best, "minutes")) + ": about $" + Num(best, "cost").ToString("0.00")
+        + ". It stops at " + Num(best, "maxHours") + " hours whatever happens.\r\n\r\nYou can close Settings and play: the pack appears next to the casters when it's ready, and the GPU is deleted. Keep this PC on and awake until then."
+        + (copyTo != null ? "\r\n\r\nA copy goes to " + copyTo + "." : "")
+        + (warns.Count > 0 ? "\r\n\r\nThe clips could be better:\r\n" + string.Join("\r\n", warns.ToArray()) + "\r\n\r\nMake it anyway?" : "");
+      if (MessageBox.Show(this, ask, "RL Career Casters", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+      StudioRemember();
+      var clips = new Dictionary<string, object>(); var texts = new Dictionary<string, object>();
+      for (int i = 0; i < 3; i++) { clips[moods[i]] = sClip[i].Text; texts[moods[i]] = sText[i].Text.Trim(); }
+      engine.Send(new Dictionary<string, object> {
+        { "cmd", "studio-start" }, { "key", sKey.Text.Trim() }, { "name", sName.Text.Trim() }, { "addonPack", AddonOf() },
+        { "clips", clips }, { "texts", texts }, { "consent", sConsent.Checked }, { "maxPrice", Num(best, "price") + 1.5 }, { "copyTo", copyTo },
+      });
+      sMake.Enabled = false;
+    }
+    void StudioShow() {
+      bool run = StudioRunning();
+      if (run) studioTimer.Start(); else studioTimer.Stop();
+      if (sJob == null) { sState.Text = ""; sBar.Visible = false; StudioButtons(); return; }
+      string ph = Str(sJob, "phase");
+      double done = Num(sJob, "done"), total = Num(sJob, "total"), cost = Num(sJob, "cost");
+      var sb = new StringBuilder();
+      sb.Append(Str(sJob, "name") ?? "Voice pack").Append(": ").Append(Str(sJob, "message") ?? "");
+      if (ph == "recording" && total > 0) sb.Append("\r\n").Append(Fmt(done)).Append(" of ").Append(Fmt(total)).Append(" lines recorded.");
+      if (Str(sJob, "gpu") != null) sb.Append("\r\n").Append(Str(sJob, "gpu")).Append(" at $").Append(Num(sJob, "price").ToString("0.00")).Append(" an hour").Append(cost > 0 ? ", about $" + cost.ToString("0.00") + " so far." : ".");
+      if (ph == "failed" && Bool(sJob, "deleted") == false && Str(sJob, "pod") != null) sb.Append("\r\nCheck runpod.io > Pods that the GPU is gone.");
+      sState.Text = sb.ToString();
+      sState.ForeColor = ph == "failed" ? Color.FromArgb(170, 40, 0) : SystemColors.ControlText;
+      sBar.Visible = run;
+      if (run) {
+        if (ph == "recording" && total > 0) { sBar.Style = ProgressBarStyle.Continuous; sBar.Value = (int)Math.Max(0, Math.Min(100, 100 * done / total)); }
+        else sBar.Style = ProgressBarStyle.Marquee;
+      }
+      if (ph == "finished") engine.Send(new Dictionary<string, object> { { "cmd", "state" } });
+      StudioButtons();
+    }
+    void StudioButtons() {
+      if (sMake == null) return;
+      bool run = StudioRunning(), ready = S != null && !run;
+      bool clips = true; foreach (var c in sClip) if (c.Text.Length == 0) clips = false;
+      bool named = AddonOf() != null || sName.Text.Trim().Length > 0;
+      sPrice.Enabled = ready && sKey.Text.Trim().Length > 0 && sPrice.Text != "Checking...";
+      sMake.Enabled = ready && clips && named && sConsent.Checked && Obj(sEstimate, "best") != null && !Bool(sEstimate, "short");
+      bool stuck = StudioStuck();
+      sStop.Enabled = run || stuck;
+      sStop.Visible = run || stuck;
+      sStop.Text = stuck ? "Let it go" : "Stop";
+      sAgain.Visible = stuck;
+      sAgain.Enabled = stuck && sKey.Text.Trim().Length > 0;
     }
   }
 }

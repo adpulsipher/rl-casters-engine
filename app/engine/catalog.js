@@ -7,17 +7,19 @@
 const OLD = require('../lines');
 const { LINES: NEW, META: META2 } = require('../lines2');
 const { LINES: NEW3, EXTRA, META: META3 } = require('../lines3');
+const { LINES: NEW4, META: META4 } = require('../lines4');
 const W = require('../words');
 
 for (const k of Object.keys(NEW)) if (OLD[k]) throw new Error(`line category ${k} is defined twice`);
 for (const k of Object.keys(NEW3)) if (OLD[k] || NEW[k]) throw new Error(`line category ${k} is defined twice`);
-const LINES = { ...OLD, ...NEW, ...NEW3 };
+for (const k of Object.keys(NEW4)) if (OLD[k] || NEW[k] || NEW3[k]) throw new Error(`line category ${k} is defined twice`);
+const LINES = { ...OLD, ...NEW, ...NEW3, ...NEW4 };
 // 2.2: more lines for categories that already exist (new arrays: the banks themselves aren't changed)
 for (const [k, more] of Object.entries(EXTRA)) {
   if (!LINES[k]) throw new Error(`lines3: EXTRA for unknown category ${k}`);
   LINES[k] = [...LINES[k], ...more];
 }
-const META = { ...META2, ...META3 };
+const META = { ...META2, ...META3, ...META4 };
 
 const COLOR_CATS = new Set(['intro_color', 'intro_star', 'ot_color', 'end_mvp', 'end_winner', 'end_loser', 'filler_color', 'filler_ot',
   'filler_saves', 'filler_goals', 'filler_demos', 'filler_shots', 'filler_trailing', 'filler_leading']);

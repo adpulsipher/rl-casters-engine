@@ -292,6 +292,9 @@ class Commentary {
   setVenue(H) {
     const lan = this.isLan(H);
     if (this.crowd) this.crowd.lan = lan;
+    // 2.6: lines about the crowd ("the crowd goes wild", "the building is shaking") only when the
+    // crowd is heard: the same rule as the cheering (crowd.js)
+    this.lib.crowdLines = !!(this.crowd && this.crowd.live);
     const mode = this.config.reverb || 'lan';
     const amount = Number(this.config.reverbLevel === undefined ? 30 : this.config.reverbLevel) / 100;
     const level = mode === 'off' ? 0 : mode === 'always' || lan ? amount : 0;
@@ -331,7 +334,9 @@ class Commentary {
     const D = this.director;
     const L = (cats, vars, opts) => this.lib.pick(cats, vars || {}, opts || {});
     const T0 = { team: this.teamName(0) }, T1 = { team: this.teamName(1) };
-    const teams = () => [L([['intro_blue', T0]]), L([['intro_orange', T1]])];
+    // (2.6: not "And over on orange, Orange.": a team with no name of its own isn't introduced)
+    const ownName = (T) => !/^(blue|orange)$/i.test(String(T.team || '').trim());
+    const teams = () => [ownName(T0) && L([['intro_blue', T0]]), ownName(T1) && L([['intro_orange', T1]])];
     const players = [...m.players.values()];
     const known = players.filter((p) => L([['intro_star', { name: this.name(p.name) }]]));
     const forMs = 150000;

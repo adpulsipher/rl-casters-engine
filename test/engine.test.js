@@ -716,6 +716,65 @@ test('two casters: chunks of lines each, handed over at breaks; a cut-in is the 
   assert.strictEqual(d.seat('pbp_flow', [L('pbp', 'Back to it.')], null)[0].seat, 'color');
 });
 
+// ---- 2.6: back and forth, and the wrap-up
+function debateDirector({ oneVoice = false, goals = [], score = [3, 2], ot = false } = {}) {
+  const { Director } = require('../app/engine/director');
+  const lib = new Library({ tts: voice() });
+  const spoken = [];
+  const speaker = { oneVoice, current: null, lastSpokeAt: 0, busy: false, speak: (u) => spoken.push(u), stopAll() {} };
+  const m = { score, goals, overtime: ot, players: new Map(), teams: ['Blue', 'Orange'], phase: 'ended', time: 0 };
+  const model = { m, danger: () => 0, scoreDiff: () => Math.abs(m.score[0] - m.score[1]), isClose: () => true };
+  const d = new Director({ model, lib, speaker, config: {}, log: () => {}, duo: true });
+  return { d, spoken, lib };
+}
+test('back and forth: a take, the other caster agreeing or disagreeing with that take, sometimes a come-back (2.6)', () => {
+  const { d } = debateDirector();
+  let no = 0, back = 0;
+  for (let i = 0; i < 300; i++) {
+    const x = d.exchange(i % 2 ? 'x_goal_credit' : 'x_save_shot', { maxMs: 1e9 });
+    assert.ok(x && x.length >= 2 && x.length <= 3);
+    const take = x[0].cat;
+    assert.ok(take === 'x_goal_credit' || take === 'x_save_shot');
+    assert.ok(x[1].cat === take + '_yes' || x[1].cat === take + '_no', `${take} answered with ${x[1].cat}`);
+    assert.deepStrictEqual(x.map((c) => c.turn), [0, 1, 0].slice(0, x.length));
+    if (x[1].cat.endsWith('_no')) no++;
+    if (x[2]) { back++; assert.ok(x[1].cat.endsWith('_no') && /^x_back_/.test(x[2].cat), 'a come-back only after a disagreement'); }
+    d.lib.newMatch();
+  }
+  assert.ok(no > 60 && no < 150, `disagreed ${no} times in 300`);
+  assert.ok(back > 25 && back < no, `came back ${back} times`);
+  // two casters: the take and the come-back from one, the answer from the other
+  const x = d.exchange('x_goal_blame', { maxMs: 1e9, disagree: 1, comeBack: 1 });
+  const s = d.seat('replay', x, null).map((c) => c.seat);
+  assert.ok(s[0] !== s[1] && s[0] === s[2], s.join(','));
+  // one voice: no arguing with yourself
+  assert.strictEqual(debateDirector({ oneVoice: true }).d.exchange('x_next', { maxMs: 1e9 }), null);
+});
+test('the wrap-up tells the story of the match from its goals (2.6)', () => {
+  const G = (team, late = false) => ({ team, late });
+  const story = (goals, score, opts = {}) => {
+    const { d } = debateDirector({ goals, score });
+    const c = d.wrapStory({ w: score[0] > score[1] ? 0 : 1, score, ot: !!opts.ot });
+    return c && c.cat;
+  };
+  assert.strictEqual(story([G(1), G(1), G(0), G(0), G(0)], [3, 2]), 'wrap_comeback');
+  assert.strictEqual(story([G(0), G(1), G(0, true)], [2, 1]), 'wrap_late');
+  assert.strictEqual(story([G(0), G(0)], [2, 0]), 'wrap_shutout');
+  assert.strictEqual(story([G(0), G(1), G(0), G(0)], [3, 1]), null, 'level at one: not wire to wire, and nothing else to say');
+  assert.strictEqual(story([G(0), G(0), G(1)], [2, 1]), 'wrap_wire');
+  assert.strictEqual(story([G(0), G(1), G(1), G(0), G(0), G(1), G(0)], [4, 3]), 'wrap_comeback');
+  assert.strictEqual(story([G(1), G(0), G(0)], [2, 1], { ot: true }), 'wrap_ot');
+  // after the podium: the story, then the two casters' verdict, then goodbye
+  const { d, spoken } = debateDirector({ goals: [G(0), G(0), G(0)], score: [3, 0] });
+  const rnd = Math.random; Math.random = () => 0.1; // the verdict is in, and they disagree
+  try { d.onEnd({ winner: 0 }); d.onMoment({ type: 'podium' }); } finally { Math.random = rnd; }
+  const wrap = spoken.find((u) => u.kind === 'signoff');
+  const cats = wrap.clips.map((c) => c.cat);
+  assert.ok(/^wrap_/.test(cats[0]), cats.join(','));
+  assert.ok(cats.includes('x_wrap_deserved') && cats.includes('x_wrap_deserved_no'), cats.join(','));
+  assert.strictEqual(cats[cats.length - 1], 'signoff');
+});
+
 test('every caster line is levelled to the same loudness, never pushed into clipping (2.5)', () => {
   const fs = require('fs'), os = require('os'), path = require('path');
   const { levelGain, measure, TARGET_DB } = require('../app/loudness');
@@ -823,6 +882,117 @@ test('in French a whole match is called in French, chosen by the same rules', as
   const { c, said } = await engine();
   await advance(5000); c.close();
   assert.ok(said.length && said.every((x) => !x.say), 'back in English: no French text');
+});
+
+// ---- 2.6
+test('the scoreboard decides whose goal it was: a goal given to the wrong team is put right (2.6)', async () => {
+  const { c, said } = await engine();
+  // two goals for Blue, counted on the scoreboard too
+  for (const n of [1, 2]) {
+    c.handle('GoalScored', { Scorer: P('A1', 0), ImpactLocation: { Y: 5200 } });
+    c.handle('UpdateState', state([n, 0], 280 - n)); await advance(12000);
+    c.handle('CountdownBegin'); await advance(3000); c.handle('RoundStarted'); await advance(2000);
+  }
+  assert.deepStrictEqual(c.model.m.score, [2, 0]);
+  // a Blue defender puts it in his own net, but the event says Blue's end: the scoreboard says Orange
+  const before = said.length;
+  c.handle('BallHit', hit('A2', 0, 0, -4000));
+  c.handle('GoalScored', { Scorer: P('A2', 0), ImpactLocation: { Y: 5200 } });
+  await advance(40);
+  c.handle('UpdateState', state([2, 1], 260)); await advance(8000);
+  assert.deepStrictEqual(c.model.m.score, [2, 1], 'Orange get it');
+  assert.strictEqual(c.model.m.goals[2].team, 1);
+  const lines = said.slice(before).map((x) => x.text).join(' | ');
+  assert.ok(!/three/i.test(lines), `no "three to nothing": ${lines}`);
+  // the scoreboard already counted it when the event came: it decides at once
+  c.handle('CountdownBegin'); await advance(3000); c.handle('RoundStarted'); await advance(2000);
+  c.handle('UpdateState', state([2, 2], 250)); await advance(30);
+  c.handle('GoalScored', { Scorer: P('A3', 0), ImpactLocation: { Y: 5200 } });
+  await advance(3000);
+  assert.deepStrictEqual(c.model.m.score, [2, 2]);
+  assert.strictEqual(c.model.m.goals[3].team, 1);
+  // counted twice somehow: the scoreboard wins after a few seconds
+  c.model.m.score = [3, 2];
+  for (let i = 0; i < 6; i++) { c.handle('UpdateState', state([2, 2], 240 - i)); await advance(1000); }
+  assert.deepStrictEqual(c.model.m.score, [2, 2]);
+  c.close();
+});
+test('the studio records the same lines the casters can say (studio/spec.json is up to date)', () => {
+  const file = require('fs').readFileSync(require('path').join(__dirname, '..', 'studio', 'spec.json'), 'utf8');
+  assert.deepStrictEqual(JSON.parse(file), C.studioSpec(), 'run: node -e "require(\'fs\').writeFileSync(\'studio/spec.json\', JSON.stringify(require(\'./app/engine/catalog\').studioSpec(), null, 1) + \'\\n\')"');
+});
+test('the clips are checked before anything is rented: length, level, clipping, noise, silence (2.6)', async () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const { checkClip, checkClips } = require('../app/cliptest');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clips-'));
+  let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff - 0.5; };
+  // talking: bursts of a buzzy voice-like sound, 0.35 s each, with short gaps
+  const voice = (secs, { gain = 0.3, noise = 0, lead = 0, clip = 1 } = {}) => {
+    const rate = 24000, n = Math.round(secs * rate), x = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const t = i / rate - lead;
+      const on = t > 0 && (t % 0.5) < 0.35;
+      let v = on ? gain * Math.sin(2 * Math.PI * 140 * t) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 4 * t)) + gain * 0.2 * rnd() : 0;
+      v += noise * rnd();
+      x[i] = Math.max(-clip, Math.min(clip, v));
+    }
+    return { x, rate };
+  };
+  const wav = (name, { x, rate }) => {
+    const b = Buffer.alloc(44 + x.length * 2);
+    b.write('RIFF', 0); b.writeUInt32LE(36 + x.length * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+    b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(x.length * 2, 40);
+    for (let i = 0; i < x.length; i++) b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, x[i])) * 32767), 44 + i * 2);
+    const f = path.join(dir, name + '.wav'); fs.writeFileSync(f, b); return f;
+  };
+  const good = wav('good', voice(10, { noise: 0.0005 }));
+  assert.strictEqual((await checkClip(good)).level, 'good', JSON.stringify(await checkClip(good)));
+  assert.strictEqual((await checkClip(wav('short', voice(3)))).level, 'bad');
+  assert.strictEqual((await checkClip(wav('quiet', voice(10, { gain: 0.003 })))).level, 'bad');
+  const clipped = await checkClip(wav('clipped', voice(10, { gain: 3, clip: 1 })));
+  assert.ok(clipped.notes.some((n) => /clips/.test(n)), JSON.stringify(clipped));
+  const noisy = await checkClip(wav('noisy', voice(10, { noise: 0.2 })));
+  assert.ok(noisy.level !== 'good' && noisy.notes.some((n) => /noise/.test(n)), JSON.stringify(noisy));
+  const padded = await checkClip(wav('padded', voice(12, { lead: 3 })));
+  assert.ok(padded.notes.some((n) => /silence at the start/.test(n)), JSON.stringify(padded));
+  const all = await checkClips({ hype: good, lively: good, calm: wav('calm', voice(9, { noise: 0.0005 })) });
+  assert.ok(all.lively.notes.some((n) => /same recording/.test(n)), 'the same clip picked twice');
+  assert.strictEqual((await checkClip(path.join(dir, 'nope.wav'))).level, 'bad');
+});
+test('the studio price: the cheapest free GPU, setup included, and full cards left out', () => {
+  const S = require('../app/studio');
+  const spec = C.studioSpec();
+  const n = S.countLines(spec, new Array(10).fill(0), ['A', 'B'], 5);
+  assert.ok(n > 1000, `${n} lines`);
+  assert.ok(S.countLines(spec, new Array(11).fill(0), ['A', 'B'], 5) > n, 'one more player, more lines');
+  const est = S.estimate(15000, [
+    { id: 'x', perMin: 150, price: 2.69, availability: 'LOW', cloud: 'SECURE' },
+    { id: 'y', perMin: 75, price: 1.19, availability: 'HIGH', cloud: 'COMMUNITY' },
+    { id: 'z', perMin: 190, price: 0.5, availability: 'NONE', cloud: 'SECURE' },
+  ]);
+  assert.strictEqual(est.options.length, 2, 'none in stock: not offered');
+  assert.strictEqual(est.best.id, 'y');
+  assert.strictEqual(est.best.minutes, Math.round(25 + 15000 / 75));
+  assert.ok(Math.abs(est.best.cost - (est.best.minutes / 60) * 1.19) < 0.02);
+});
+test('lines about the crowd only when the crowd is heard (a LAN, or crowd "always")', () => {
+  const { Library, CROWD } = require('../app/engine/library');
+  const lib = new Library({ tts: { has: () => true }, log: () => {} });
+  const goals = () => lib.options(['goal', 'goal_generic', 'epicsave_generic'], { name: 'Zen' });
+  assert.ok(goals().length > 20 && !goals().some((c) => CROWD.test(c.text)), 'online: no crowd lines');
+  lib.crowdLines = true;
+  assert.ok(goals().some((c) => CROWD.test(c.text)), 'at a LAN: they are back');
+  assert.ok(!CROWD.test('Another save! The pressure is really building now.'), 'pressure building is not the crowd');
+});
+test('Test plays the settings on the screen without saving them', () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const { loadConfig } = require('../app/config');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cfg-'));
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ chatter: 'quiet', volume: 40 }));
+  const cfg = loadConfig(dir, () => {}, { chatter: 'chatty', reverb: 'always', reverbLevel: 300 });
+  assert.strictEqual(cfg.chatter, 'chatty'); assert.strictEqual(cfg.volume, 40);
+  assert.strictEqual(cfg.reverb, 'always'); assert.strictEqual(cfg.reverbLevel, 100, 'still checked');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')).chatter, 'quiet', 'config.json unchanged');
 });
 
 (async () => {

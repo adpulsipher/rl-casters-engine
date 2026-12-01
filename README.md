@@ -128,6 +128,14 @@ that comes with Windows 10 and 11.
 
 ## Voice packs: the cloud studio
 
+**From Settings (2.6):** the "Make a voice pack" tab does the whole studio with the player's own
+RunPod API key: `app/studio.js` prices the GPUs from RunPod's catalog, rents the cheapest free one,
+starts `studio/agent.py` on it (cloned from this repo at the release's tag), uploads the three clips
+and settings, and polls until the pack is ready; then downloads it in pieces and deletes the pod.
+The agent deletes its own pod too if the PC stops checking in. The job runs in its own hidden
+process (`"RL Career Casters.exe" --studio <job.json>`), so Settings can close.
+
+
 `studio/` records a voice pack on a rented GPU (RunPod) with Fish Audio Drama 3, cloning the voice
 in three reference clips (hype, lively, calm). **Only clone your own voice, or the voice of someone
 who has agreed to it** (the studio won't run until you confirm that in `settings.json`). The clips
@@ -141,6 +149,11 @@ plus an answer key (every touch, pass, 50/50, kickoff, save, goal, near miss and
 ball's real path). On 76 sample replays, 2.0 grades **99.6/100** with its full line bank and
 **92.2/100** with only the 1.x lines; the 1.x engine scored **67.6**. The match recorder
 (`--capture`) saves real Stats API sessions in the same format. See [sim/README.md](sim/README.md).
+
+## License
+
+The source code is MIT ([LICENSE](LICENSE)). Releases are signed through SignPath Foundation: see
+the [code signing policy](docs/CODE-SIGNING.md).
 
 ## Credits
 

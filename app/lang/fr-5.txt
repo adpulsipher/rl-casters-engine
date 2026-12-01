@@ -1,0 +1,165 @@
+## x_goal_credit
+0	Il faut simplement saluer cette finition.
+1	Honnêtement, personne n'arrête celui-là.
+2	C'est juste un très beau but. Rien de plus à dire.
+3	Placement parfait. Le gardien n'avait aucune chance.
+4	C'est de la finition de très haut niveau, tout simplement.
+5	On ne peut pas défendre ça. C'est trop fort.
+6	Parfois, il faut juste dire bien joué.
+7	Ce but-là, on va le revoir dans les meilleurs moments.
+## x_goal_credit_yes
+0	Totalement. C'est une finition de classe mondiale.
+1	Je suis entièrement d'accord. Exécution parfaite.
+2	Exactement. Certains buts, on les applaudit.
+3	Rien à redire. C'était chirurgical.
+4	C'est vrai. Tout était parfait sur cette action.
+5	Oui. La défense n'a rien fait de mal là-dessus.
+## x_goal_credit_no
+0	Attends, j'en mettrais une partie sur la défense.
+1	Je ne sais pas. Le gardien était complètement mal placé.
+2	Belle finition, oui, mais regarde tout l'espace qu'il y avait.
+3	Allez, la rotation a laissé le but grand ouvert.
+4	Je n'en suis pas si sûr. C'est un arrêt que j'aimerais voir.
+5	Je regarderais d'abord la défense. Personne n'est allé au duel.
+## x_goal_blame
+0	La défense ne va pas aimer revoir ça.
+1	Où était la rotation sur cette action ?
+2	C'est une erreur défensive, tout simplement.
+3	Quelqu'un devait aller au duel. Personne n'y est allé.
+4	Beaucoup trop d'espace. On ne peut pas laisser ça.
+5	Deux joueurs sur le même ballon, et voilà le résultat.
+6	C'est un but qu'on ne peut tout simplement pas encaisser.
+7	Il n'y avait personne derrière sur cette action.
+## x_goal_blame_yes
+0	D'accord. Il n'y avait personne derrière.
+1	Exactement. La rotation s'est effondrée.
+2	Oui, celui-là, c'est pour la défense.
+3	C'est vrai. Beaucoup trop facile.
+4	Ils vont corriger ça à la vidéo, c'est sûr.
+5	Totalement. On ne peut pas laisser le but comme ça.
+## x_goal_blame_no
+0	Il faut rendre hommage à l'attaquant. C'était une très belle finition.
+1	Je ne sais pas, je pense que c'était juste un très beau but.
+2	Allez, c'est un tir parfait. Qu'est-ce qu'on peut faire ?
+3	Je ne suis pas d'accord. C'était trop beau pour être arrêté.
+4	Sévère. Parfois, c'est juste l'attaque qui gagne.
+5	Je donnerais le mérite à la finition plutôt que d'accabler la défense.
+## x_save_credit
+0	Cet arrêt vient peut-être de changer le match.
+1	Ce sont des arrêts comme ça qui font gagner des matchs.
+2	Voilà un arrêt qui peut sauver le match.
+3	Quel arrêt. C'est peut-être le moment du match.
+4	Voilà pourquoi on garde toujours quelqu'un au but.
+## x_save_credit_yes
+0	Absolument. C'est un arrêt qui change la dynamique.
+1	D'accord. Ça vaut autant qu'un but.
+2	Clairement. Ça change toute l'ambiance.
+3	Aucun doute. C'est du gardiennage d'élite.
+4	Oui. Tout le monde va se souvenir de celui-là.
+## x_save_credit_no
+0	Bel arrêt, mais il avait l'air plus difficile qu'il ne l'était.
+1	Honnêtement, je dirais que le tir était sur le gardien.
+2	Bel arrêt, oui. Décisif ? Ne nous emballons pas.
+3	Je ne sais pas. Mieux placé, ça rentre.
+4	Arrêt solide, mais le tir était assez timide.
+## x_save_shot
+0	Ce tir doit être meilleur que ça.
+1	C'est une occasion qu'il faut mettre au fond.
+2	Mieux placé, c'est un but.
+3	Une grosse occasion gâchée là.
+## x_save_shot_yes
+0	Oui, c'est un gros raté dans un gros moment.
+1	D'accord. On n'a pas beaucoup d'occasions comme ça.
+2	C'est vrai. Ils vont regretter celle-là.
+3	Exactement. Dans le coin, et ça rentre.
+## x_save_shot_no
+0	Hé, il faut rendre hommage au gardien là.
+1	Je ne crois pas. C'était un très bel arrêt, point.
+2	Sévère. Le gardien l'a parfaitement lu.
+3	Allez, c'était un arrêt de grande qualité.
+## x_next
+0	Le prochain but semble énorme.
+1	Celui qui marque le prochain but prend le contrôle du match.
+2	Pour moi, ce match va se jouer à un but.
+3	Une seule erreur va décider de ce match, je pense.
+## x_next_yes
+0	Complètement. Personne ne veut craquer.
+1	D'accord. C'est vraiment serré.
+2	Oui, les marges sont minuscules en ce moment.
+3	C'est sûr. Chaque touche compte.
+## x_next_no
+0	Je n'en suis pas si sûr. Il reste beaucoup de temps.
+1	Je pense qu'il y a encore quelques buts dans ce match.
+2	Ces deux équipes peuvent marquer en rafale.
+3	Je n'y crois pas. Ce match peut s'ouvrir d'un coup.
+## x_behind
+0	L'équipe menée doit commencer à prendre des risques.
+1	Il est temps de pousser plus de joueurs vers l'avant, je pense.
+2	Ils ne peuvent pas attendre une occasion. Ils doivent la créer.
+## x_behind_yes
+0	D'accord. Jouer la sécurité ne suffira pas pour revenir.
+1	Oui. La chance sourit aux audacieux.
+2	C'est vrai. Attendre derrière ne marche pas.
+## x_behind_no
+0	Non, il faut rester patient. Il reste du temps.
+1	Je ne suis pas d'accord. Un but et ils sont de retour.
+2	Pas encore. S'ils poussent trop, c'est fini.
+## x_wrap_deserved
+0	La meilleure équipe a gagné aujourd'hui. Aucun doute.
+1	C'était une victoire méritée.
+2	Ils ont mérité chaque bout de cette victoire.
+## x_wrap_deserved_yes
+0	D'accord. Ils ont passé la vitesse supérieure quand il le fallait.
+1	Rien à redire. Ils l'ont mérité.
+2	Oui. C'est un résultat qui marque les esprits.
+## x_wrap_deserved_no
+0	Je n'en suis pas si sûr. Il y a eu des moments très indécis.
+1	Mérité ? Je dirais qu'ils ont eu un peu de chance.
+2	Le score les flatte un peu.
+## x_wrap_close
+0	Ce match aurait pu basculer d'un côté comme de l'autre.
+1	Honnêtement, il n'y avait rien entre ces deux équipes.
+2	Quel match serré. Un vrai pile ou face.
+## x_wrap_close_yes
+0	Complètement. Des marges minuscules.
+1	D'accord. Les deux équipes auraient pu gagner.
+2	C'est vrai. Un rebond a fait la différence.
+## x_wrap_close_no
+0	Je ne sais pas. Je pense que les vainqueurs en ont fait juste assez.
+1	Pile ou face ? La meilleure équipe a trouvé la solution.
+2	Je ne suis pas d'accord. Les vainqueurs contrôlaient la fin du match.
+## x_back_give
+0	C'est juste. Tu as peut-être raison.
+1	D'accord, je te l'accorde.
+2	C'est un point valable.
+3	Bon, d'accord. Je prends.
+## x_back_hold
+0	On va devoir rester chacun sur notre position.
+1	Je reste sur mon avis.
+2	Tu ne me feras pas changer d'avis là-dessus.
+3	Hmm. Je ne suis toujours pas convaincu.
+4	Disons qu'on ne voit pas les choses pareil.
+## wrap_comeback
+0	Quel retour. Ils étaient menés et n'ont jamais cessé d'y croire.
+1	Ils ont dû revenir au score, et ils l'ont fait.
+2	Menés dans ce match, et ils ont tout renversé.
+## wrap_wire
+0	Ils ont mené du début à la fin.
+1	Une fois devant, ils n'ont jamais regardé derrière.
+2	Devant pendant tout le match, et ils n'ont jamais lâché.
+## wrap_late
+0	Décidé dans les toutes dernières secondes.
+1	Tout s'est joué dans les dernières secondes.
+2	Un but tardif a fait la différence. Quelle façon de gagner.
+## wrap_ot
+0	Il a fallu la prolongation pour les départager.
+1	Le temps réglementaire n'a pas suffi. La prolongation a tranché.
+## wrap_shutout
+0	Et pas un seul but encaissé. La défense a été parfaite.
+1	Une cage inviolée en plus. C'est une performance complète.
+## wrap_seesaw
+0	L'avantage a changé de camp encore et encore.
+1	Un va-et-vient tout le match. Quel match à regarder.
+## wrap_rout
+0	Ce match était plié tôt, et ils n'ont jamais relâché.
+1	Une performance dominante du début à la fin.

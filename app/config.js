@@ -57,14 +57,15 @@ const HELP = {
   ],
 };
 
-function loadConfig(dataDir, log) {
+// over: settings to try without saving them (the Test button in Settings, 2.6)
+function loadConfig(dataDir, log, over = null) {
   const file = path.join(dataDir, 'config.json');
   let user = {};
   if (fs.existsSync(file)) {
     try { user = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); }
     catch (e) { log(`config.json has a mistake in it (${e.message}). Using the default settings this time.`); user = {}; }
   }
-  const cfg = { ...DEFAULTS, ...user };
+  const cfg = { ...DEFAULTS, ...user, ...(over || {}) };
   delete cfg._help;
   if (!fs.existsSync(file)) {
     fs.writeFileSync(file, JSON.stringify({ ...HELP, ...DEFAULTS }, null, 2));

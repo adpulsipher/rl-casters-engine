@@ -24,8 +24,10 @@ HOW TO USE
    play.
 3. Play a match. The casters start talking when the match starts.
 
-Updating? Run the new Setup, or replace the exe. Your settings and voice
-packs stay.
+Updating? In RL Career Casters Settings, Voice packs > Check for updates:
+a new version shows at the top of the list. Click it, then Download, and
+Settings installs it and opens again. (Or run the new Setup, or replace the
+exe.) Your settings and voice packs stay.
 
 To change anything (the language, which voice each caster uses, how much they
 talk, the crowd, voice packs), start "RL Career Casters Settings" from the
@@ -69,6 +71,33 @@ instantly.
 
 WHAT'S NEW
 ----------
+New in 2.6: make a voice pack from Settings, a Test button, and updates
+from Settings.
+- Make a voice pack (a new tab in Settings): pick three clips of one voice
+  (hype, lively, calm), paste your RunPod API key, check the price and click
+  Make it. The casters rent a GPU on your RunPod account, record every line,
+  bring the pack back next to the exe and delete the GPU. No notebook, no
+  terminal. You can close Settings and play while it works (a few hours,
+  about $8-10 of RunPod time for a full pack). See VOICE PACKS below.
+- Test: the button at the bottom of Settings plays the start of a match with
+  the settings on the screen, before you save them: the voices, the volume,
+  the crowd and the reverb (a test is always at a LAN, so you hear the room).
+- Updates from Settings: Check for updates finds a newer version of the
+  casters and installs it for you.
+- The two casters talk to each other: one gives a take (whose fault a goal
+  was, whether a save changed the game, how much the next goal matters) and
+  the other agrees or, about one time in three, disagrees, and sometimes the
+  first comes back at them ("We'll have to agree to disagree.").
+- A wrap-up after the match: how it went (a comeback, a late winner,
+  overtime, a clean sheet...), the player of the match, and the casters'
+  verdict on it (a deserved win, or a coin flip?), then the series.
+- Lines about the crowd ("the building is shaking") only when the crowd is
+  there: at a LAN, or with the crowd on for every match.
+- These 132 new lines are in the live voices now. A voice pack needs them
+  recorded: Voice packs shows the pack's "newer lines not recorded", and
+  Make a voice pack > "New lines for <your pack>" records just those (a
+  about half an hour of GPU time, around a dollar, most of it setting up).
+
 New in 2.5: commentary instead of a stream of quick calls, two casters from
 two voice packs, a settings window, and the crowd.
 - They talk like a broadcast now: fewer two-word calls ("Sent long.", "Early
@@ -447,6 +476,43 @@ audio             "auto"     "auto" = one steady audio stream (keeps
 
 VOICE PACKS (best quality)
 -----------
+The easy way (2.6): RL Career Casters Settings > Make a voice pack.
+1. Record three clips of one voice, 8-15 seconds each: shouting a goal
+   (hype), an everyday call (lively) and a calm bit of analysis (calm). One
+   person, no music, the same mic. Only your own voice, or someone who
+   agreed.
+2. Make a RunPod account (runpod.io), add some credit ($10 covers a full
+   pack), and make an API key: Settings > API Keys.
+3. In Make a voice pack: give the pack a name, pick the three clips, type
+   what you say in each (or leave it empty and it's written down for you),
+   tick the box, paste the key, click Check the price, then Make it.
+   Each clip is checked as you pick it (length, level, clipping, background
+   noise or music, silence), and the play button plays it. A clip with a
+   real problem has to be fixed before Make it.
+   Names: the 115 most popular players and 32 main teams. Add more in Extra
+   players and Extra teams ("Name=how to say it" spells one out), or tick
+   the boxes for everyone in your RL Career Hub save (a lot more lines).
+   Check the price shows the lines, the time, the cost and your RunPod
+   balance; if the balance won't cover it, Make it waits until you add
+   credit.
+   It rents the cheapest GPU that's free, records every line and puts the
+   pack next to the exe (and, if you ticked it, a copy in your Google Drive
+   or OneDrive folder). A Windows notification says when it's ready.
+   Settings shows how far it's got and what it has cost so far. Stop deletes
+   the GPU. Keep the PC on and awake: if it stops checking in for 45 minutes
+   the GPU deletes itself. If only the download fails, "Download again"
+   fetches it within those 45 minutes. Whatever happens, the GPU stops a
+   third past the estimated time.
+- New lines later: select the pack on the Voice packs tab and click "Record
+  missing lines" (or choose "New lines for <your pack>" under Make). Only
+  the lines the pack doesn't have yet are recorded, into an add-on. A pack
+  made here remembers its three clips for this; for an older pack, pick the
+  same clips it was made from, or the new lines sound like someone else.
+- The key is saved on this PC, locked to your Windows account, if you tick
+  Remember it. It's never in config.json.
+
+The hands-on way (two voices, more control): the cloud studio in the
+engine's GitHub repo (studio/README.md), or the notebook below.
 1. Record six clips, 8-15 seconds each, of the people who will be the casters
    (only people who agreed): pbp-hype, pbp-lively, pbp-calm, analyst-hype,
    analyst-lively, analyst-calm. Read the script in the notebook's step 2,

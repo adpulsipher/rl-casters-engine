@@ -1,0 +1,123 @@
+# Builds a release of RL Career Casters on GitHub's own machines, signs it with SignPath
+# (when its secrets are set up), and saves it as a draft release to look over and publish.
+#
+# Start it from Actions > Release > Run workflow, with the version (like 2.6.0). It builds:
+#   RL Career Casters <version>.zip        (the casters, to unzip anywhere)
+#   RL Career Casters Setup <version>.exe  (the installer)
+#
+# Signing (SignPath Foundation, free for open source): add these to Settings > Secrets and
+# variables > Actions once SignPath has accepted the project:
+#   secret   SIGNPATH_API_TOKEN
+#   variable SIGNPATH_ORGANIZATION_ID
+# Without them the release is built unsigned, as before.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, like 2.6.0'
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  VERSION: ${{ inputs.version }}
+  SIGN: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools (mono for the settings window, NSIS for Setup)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mono-mcs libmono-system-windows-forms4.0-cil libmono-system-web-extensions4.0-cil libmono-system-security4.0-cil nsis
+          pip install pefile
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tests
+        run: npm ci && npm test
+
+      # The exe is built on top of the last release's (its Node runtime and speech engine stay;
+      # everything in app/ is swapped in): see tools/build.py
+      - name: The last release, as the base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern 'RL.Career.Casters.[0-9]*.zip' --dir base
+          unzip -q -j base/*.zip '*/RL Career Casters.exe' -d base
+
+      - name: Build the casters
+        run: |
+          mkdir -p out/unsigned
+          python tools/build.py --base "base/RL Career Casters.exe" --version "$VERSION" --out "out/unsigned/RL Career Casters.exe"
+          cp app/settings.exe "out/unsigned/RL Career Casters Settings.exe"
+
+      # ---- sign the two programs, then build Setup with them inside and sign Setup
+      - name: Upload the programs to sign
+        if: env.SIGN == 'true'
+        id: up1
+        uses: actions/upload-artifact@v4
+        with:
+          name: programs
+          path: out/unsigned/*.exe
+      - name: Sign the programs
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: rl-casters-engine
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: programs
+          github-artifact-id: ${{ steps.up1.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: out/signed
+      - name: The programs to ship
+        run: |
+          mkdir -p out/ship
+          if [ -d out/signed ]; then cp out/signed/*.exe out/ship/; else cp out/unsigned/*.exe out/ship/; fi
+          ls -l out/ship
+
+      - name: Build Setup and the zip
+        run: |
+          mkdir -p out/release
+          python tools/installer.py --exe "out/ship/RL Career Casters.exe" --settings "out/ship/RL Career Casters Settings.exe" --version "$VERSION" --out "out/release/RL Career Casters Setup $VERSION.exe"
+          python tools/package_zip.py --exe "out/ship/RL Career Casters.exe" --settings "out/ship/RL Career Casters Settings.exe" --version "$VERSION" --out "out/release/RL Career Casters $VERSION.zip"
+
+      - name: Upload Setup to sign
+        if: env.SIGN == 'true'
+        id: up2
+        uses: actions/upload-artifact@v4
+        with:
+          name: setup
+          path: out/release/*.exe
+      - name: Sign Setup
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: rl-casters-engine
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: setup
+          github-artifact-id: ${{ steps.up2.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: out/setup-signed
+      - name: Signed Setup in place
+        if: env.SIGN == 'true'
+        run: cp out/setup-signed/*.exe out/release/
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" out/release/* --repo "$GITHUB_REPOSITORY" --draft \
+            --title "RL Career Casters $VERSION" --notes "Draft: add the release notes, then publish."

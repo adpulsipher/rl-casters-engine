@@ -32,6 +32,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--exe', required=True, help='a built RL Career Casters exe')
     ap.add_argument('--version', required=True)
+    ap.add_argument('--settings', default=os.path.join(ROOT, 'app', 'settings.exe'), help='the settings window exe (default: the one tools/build.py made)')
     ap.add_argument('--out', help='default: "RL Career Casters Setup <version>.exe" here')
     ap.add_argument('--packs', default=os.path.join(WIN, 'installer', 'packs.json'))
     ap.add_argument('--verbose', action='store_true', help='show all of makensis\'s output')
@@ -46,7 +47,7 @@ def main():
     try:
         shutil.copyfile(a.exe, os.path.join(src, 'RL Career Casters.exe'))
         # the settings window, next to the exe (built with it: tools/build.py)
-        shutil.copyfile(os.path.join(ROOT, 'app', 'settings.exe'), os.path.join(src, 'RL Career Casters Settings.exe'))
+        shutil.copyfile(a.settings, os.path.join(src, 'RL Career Casters Settings.exe'))
         guide = open(os.path.join(ROOT, 'docs', 'USER-GUIDE.txt'), encoding='utf-8').read()
         open(os.path.join(src, 'README.txt'), 'w', encoding='utf-8', newline='\r\n').write(guide)
         shutil.copyfile(os.path.join(WIN, 'installer', 'casters.ico'), os.path.join(src, 'RL Career Casters.ico'))

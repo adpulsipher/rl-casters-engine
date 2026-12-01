@@ -27,6 +27,8 @@ const words = (t) => String(t).replace(/\{\w+\}/g, ' ').split(/\s+/).filter((w) 
 // the calls worth waiting a moment for when the live voice hasn't made a line yet
 const MUST_SAY = /^(intro$|goal|score_|end|signoff|ot$|series_(won|clinch))/;
 const isShort = (c) => words(c.tpl || c.text) <= 3;
+// 2.6: a line about the crowd in the room, said only when there is one (Library.crowdLines)
+const CROWD = /\b(crowd|the building|whole building|this place|whole arena|the arena (erupts|goes wild)|in the arena)\b/i;
 const rand = (a) => a[Math.floor(Math.random() * a.length)];
 
 class Library {
@@ -40,6 +42,7 @@ class Library {
     this.lastCat = null;
     this.catAt = new Map(); // category -> when last said
     this.saidTotal = 0;
+    this.crowdLines = false; // set for each match, with the crowd (commentary.setVenue)
   }
 
   newMatch() { this.past = this.window(); this.matchUses = new Map(); this.tplUsed = new Set(); this.recentTpl = []; this.catAt = new Map(); this.lastCat = null; }
@@ -76,6 +79,7 @@ class Library {
         const tpl = list[i];
         const text = C.fill(tpl, v);
         if (!text) continue;
+        if (!this.crowdLines && CROWD.test(tpl)) continue;
         const clip = this.clipOf(cat, text, tpl, C.sayOf(cat, i, v));
         if (this.recorded(clip)) out.push(clip);
       }
@@ -232,4 +236,4 @@ class Library {
   }
 }
 
-module.exports = { Library, MAX_PER_MATCH, MAX_SHORT, isShort };
+module.exports = { CROWD, Library, MAX_PER_MATCH, MAX_SHORT, isShort };

@@ -30,7 +30,7 @@ class GameModel {
     this.m = {
       active: false, phase: 'idle', joinedLate: false, initialized: false,
       overtime: false, paused: false, stateReplay: false, goalReplay: false,
-      score: [0, 0], stateScore: [0, 0], scoreBehindSince: 0, time: null, clockAt: 0, countdownAt: 0,
+      score: [0, 0], stateScore: [0, 0], scoreBehindSince: 0, scoreOffSince: 0, stateScored: false, goalCheck: null, time: null, clockAt: 0, countdownAt: 0,
       teams: ['Blue', 'Orange'], players: new Map(), teamSize: 0, spectator: false,
       ballSpeed: 0, ballTeam: 255, speeds: [], touches: [], lastTouch: null,
       chain: { team: -1, count: 0, names: [] }, run: { name: null, count: 0 },
@@ -168,7 +168,17 @@ class GameModel {
         if (!t || typeof t !== 'object') continue;
         const n = t.TeamNum === 1 ? 1 : 0;
         if (t.Name) m.teams[n] = String(t.Name);
-        if (typeof t.Score === 'number') m.stateScore[n] = t.Score | 0;
+        if (typeof t.Score === 'number') { m.stateScore[n] = t.Score | 0; m.stateScored = true; }
+      }
+      // 2.6: the game's own scoreboard says whose goal it was. A goal we gave the wrong team (an
+      // own goal, say) is put right as soon as the scoreboard counts it.
+      const gc = m.goalCheck;
+      if (gc && m.stateScored) {
+        const up = [0, 1].filter((n) => m.stateScore[n] > gc.before[n]);
+        if (up.length === 1) {
+          m.goalCheck = null;
+          if (up[0] !== gc.team) this.fixGoal(up[0], emit);
+        } else if (this.now() - gc.at > 8000) m.goalCheck = null;
       }
       // the game's score is ahead of ours (we joined late, or missed a goal): catch up, but give the
       // goal event a moment first - it can arrive just after the state update that counts it
@@ -176,6 +186,12 @@ class GameModel {
       if (!behind) m.scoreBehindSince = 0;
       else if (!m.scoreBehindSince) m.scoreBehindSince = this.now();
       else if (this.now() - m.scoreBehindSince > 1500) { m.score = [0, 1].map((n) => Math.max(m.score[n], m.stateScore[n])); m.scoreBehindSince = 0; }
+      // 2.6: and ahead of it (a goal counted twice, or for the wrong team): the scoreboard wins, once
+      // it has stayed that way a few seconds
+      const off = m.stateScored && [0, 1].some((n) => m.stateScore[n] !== m.score[n]) && m.stateScore[0] + m.stateScore[1] > 0;
+      if (!off || m.goalCheck) m.scoreOffSince = 0;
+      else if (!m.scoreOffSince) m.scoreOffSince = this.now();
+      else if (this.now() - m.scoreOffSince > 4000) { m.score = m.stateScore.slice(); m.scoreOffSince = 0; emit('score_fixed', { score: m.score.slice() }); }
     }
     if (typeof g.bReplay === 'boolean' && g.bReplay !== m.stateReplay) { m.stateReplay = g.bReplay; }
     if (g.bOvertime && !m.overtime) { m.overtime = true; emit('overtime'); }
@@ -402,6 +418,23 @@ class GameModel {
     m.pendingBar = { at: this.now(), name: p && p.Name, team: p ? (p.TeamNum === 1 ? 1 : 0) : -1, speed: this.speed(d.BallSpeed) };
   }
 
+  // the scoreboard gave this goal to the other team: turn it round (the scorer, an own goal, the score)
+  fixGoal(team, emit) {
+    const m = this.m, g = m.lastGoal;
+    if (!g) return;
+    const { sc, lt, assister } = g.raw || {};
+    g.team = team;
+    g.after = g.before.slice(); g.after[team]++;
+    for (const n of [0, 1]) if (m.stateScore[n] > g.after[n]) g.after[n] = m.stateScore[n];
+    g.scorer = sc && sc.Name && (sc.TeamNum === 1 ? 1 : 0) === team ? sc.Name : null;
+    g.own = !g.scorer && !!(lt && lt.Name && (lt.TeamNum === 1 ? 1 : 0) !== team);
+    g.assister = g.scorer ? assister : null;
+    m.score = g.after.slice();
+    const last = m.goals[m.goals.length - 1];
+    if (last) { last.team = team; last.scorer = g.scorer; }
+    emit('goal_fixed', g);
+  }
+
   goal(d, emit) {
     const m = this.m;
     const now = this.now();
@@ -409,8 +442,11 @@ class GameModel {
     if (m.goals.length && now - m.goals[m.goals.length - 1].at < 3000) return; // the same goal sent twice
     const imp = d.ImpactLocation || {};
     const sc = d.Scorer || (d.BallLastTouch && d.BallLastTouch.Player) || {};
-    // which goal it went in says who scored, even for an own goal
-    const team = typeof imp.Y === 'number' && Math.abs(imp.Y) > 1000 ? (imp.Y > 0 ? 0 : 1) : sc.TeamNum === 1 ? 1 : 0;
+    // which goal it went in says who scored, even for an own goal; if the scoreboard has already
+    // counted it, that says so for certain (2.6)
+    const jumped = [0, 1].filter((n) => m.stateScore[n] > m.score[n]);
+    const team = jumped.length === 1 ? jumped[0]
+      : typeof imp.Y === 'number' && Math.abs(imp.Y) > 1000 ? (imp.Y > 0 ? 0 : 1) : sc.TeamNum === 1 ? 1 : 0;
     const before = m.score.slice();
     const after = before.slice();
     after[team]++;
@@ -443,7 +479,10 @@ class GameModel {
       lastToucher: lt && lt.Name,
     };
     m.lastGoal = g;
-    m.goals.push({ at: now, team, scorer });
+    m.goals.push({ at: now, team, scorer, late: g.late, overtime: !!m.overtime });
+    // checked against the scoreboard when it counts the goal (unless it already has)
+    m.goalCheck = jumped.length === 1 ? null : { at: now, team, before };
+    g.raw = { sc, lt, assister };
     m.phase = 'goal';
     m.pendingMiss = null; m.lastShot = null; m.pendingSave = null; m.kickoff = null; m.pendingBar = null; m.pendingDemo = null;
     m.pressure = { team: -1, since: 0, active: false, calledAt: m.pressure.calledAt };

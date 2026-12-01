@@ -57,6 +57,17 @@ const { keyOf } = require(path.join(APP, 'pack.js'));
 const INV = JSON.parse(fs.readFileSync(opt('--inventory', path.join(__dirname, 'data', 'inventory.json')), 'utf8'));
 const lineMs = new Map(Object.entries(INV.current));
 if (PACK === 'full') for (const [k, v] of Object.entries(INV.new)) lineMs.set(k, v);
+// lines added to the bank after the inventory was made (2.6 on, no fill-ins): the pack voice's pace
+if (PACK === 'full') {
+  const CAT = require(path.join(APP, 'engine', 'catalog.js'));
+  for (const [cat, list] of Object.entries(CAT.LINES)) {
+    for (const tpl of list) {
+      if (/\{/.test(tpl)) continue;
+      const k = keyOf(CAT.roleOf(cat), CAT.moodOf(cat), tpl);
+      if (!lineMs.has(k)) lineMs.set(k, Math.round(470 + 97.5 * Math.min(tpl.length, 40) + 42.6 * Math.max(tpl.length - 40, 0)));
+    }
+  }
+}
 const packPlayers = INV.players.map((p) => p.split('=')[0].trim());
 const packTeams = INV.teams.map((p) => p.split('=')[0].trim());
 const voice = {
@@ -171,7 +182,7 @@ async function main() {
   {
     const { Speaker } = require(path.join(APP, 'speaker.js'));
     const { Commentary } = require(path.join(APP, 'commentary.js'));
-    speaker = new Speaker({ tts: TTS, player, log, oneVoice: true,
+    speaker = new Speaker({ tts: TTS, player, log, oneVoice: !process.argv.includes('--duo'),
       onLine: (c) => timeline.push({ start: NOW + LAT, end: null, text: c.text, role: c.role, seat: c.seat, mood: c.mood, cat: c.cat, kind: lastSayKind }),
       onLineEnd: (c, how) => { const tl = [...timeline].reverse().find((x) => x.text === c.text && x.end === null); if (tl) { tl.end = NOW + (how === 'cut' ? 140 : 0); tl.how = how; } } });
     commentary = new Commentary({ tts: TTS, speaker, config, log, statePath: null, hub, duo: process.argv.includes('--duo'), trace: (k, x) => { if (k === 'say') lastSayKind = x.kind; trace.push({ t: NOW - T0, k, ...x, clip: x.clip ? { text: x.clip.text, cat: x.clip.cat } : undefined }); } });

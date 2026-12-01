@@ -1142,6 +1142,7 @@ def main():
     ap.add_argument('--concurrency', type=int, default=None, help='lines generated at the same time (default from settings)')
     ap.add_argument('--server-url', default=None, help='use a Drama 3 server that is already running')
     ap.add_argument('--verbose', action='store_true')
+    ap.add_argument('--fake', action='store_true', help='record: a fake voice, no GPU (to test the studio agent)')
     ap.add_argument('--names', action='store_true', help='for preview: say every player and team name once, to check them')
     ap.add_argument('--addon', action='store_true', help='for record/export: zip only the lines the full pack does not have yet')
     ap.add_argument('--redo', default=None, help='with --addon: record the lines for these names again (comma-separated, as written before "="), '
@@ -1161,6 +1162,8 @@ def main():
         full = os.path.join(s['output_dir'], 'RL Career Casters Voice Pack - ' + safe + '.zip')
         if not os.path.exists(full) and not s.get('already_in'):
             raise SystemExit(f'--addon: no full pack to add to ({full}), and no "already_in" list in settings.json.')
+    if args.command == 'record' and args.fake:
+        return cmd_record(s, args, fake=True)
     {'count': cmd_count, 'preview': cmd_preview, 'record': cmd_record, 'review': cmd_review, 'apply': cmd_apply,
      'export': cmd_export, 'dryrun': cmd_dryrun}[args.command](s, args)
 

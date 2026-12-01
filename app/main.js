@@ -12,6 +12,7 @@ const { Speaker } = require('./speaker');
 const { Commentary } = require('./commentary');
 const { StatsClient } = require('./statsapi');
 
+const TEST_SECONDS = 45; // the Test button: the walkout, the kickoff and a little play
 function argValue(argv, name) { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; }
 
 // Who plays in --demo: --blue "a,b,c" --orange "d,e,f" --teams "X,Y" if given, otherwise
@@ -66,6 +67,12 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   let capture = null;
   const log = (msg) => { baseLog(msg); if (capture) capture.note('log', { m: String(msg) }); };
 
+  // 2.6: making a voice pack on a rented GPU (started, out of sight, by the settings window)
+  if (argv.includes('--studio')) {
+    try { return await require('./studio').runStudio(argValue(argv, '--studio'), log, { resume: argv.includes('--resume') }); }
+    catch (e) { log(`Studio: ${e.message}`); return 1; }
+  }
+
   // 2.5: RL Career Casters Settings, a window instead of editing config.json
   if (settings) {
     // the settings window is a program of its own (2.5): next to the exe, or the copy inside it;
@@ -92,7 +99,13 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
     return 0;
   }
 
-  const cfg = loadConfig(dataDir, log);
+  // 2.6: --test (the Test button in Settings): the start of the demo match, with the settings on
+  // the screen (--try <file>), whether they're saved yet or not
+  const test = argv.includes('--test');
+  let tryOut = null;
+  if (argValue(argv, '--try')) { try { tryOut = JSON.parse(fs.readFileSync(argValue(argv, '--try'), 'utf8')); } catch (e) {} }
+  const cfg = loadConfig(dataDir, log, tryOut);
+  if (test && (cfg.crowd !== 'off' || cfg.reverb !== 'off')) cfg.forceLan = true; // so the test has the room in it
   if (argValue(argv, '--language')) cfg.language = /^fr/i.test(argValue(argv, '--language')) ? 'fr' : 'en';
   if (argv.includes('--lan')) cfg.forceLan = true; // call it as a LAN event: the crowd and the arena (2.5)
   const french = cfg.language === 'fr';
@@ -105,7 +118,7 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
     capture = new Capture({ dir: path.join(dataDir, 'captures'), log: baseLog, header: { version, argv, config: cfg } });
     log(`Match recorder is on: each match is saved in ${path.join(dataDir, 'captures')}`);
   }
-  const demo = argv.includes('--demo');
+  const demo = argv.includes('--demo') || test;
   const play = argv.includes('--play'); // a recorded match: see matchfile.js
   const recordFile = argValue(argv, '--record');
 
@@ -290,10 +303,14 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
     const roster = D.setRoster(demoRoster(argv, tts));
     log('Demo: the opening minutes of a real 3v3 match, as Rocket League sent it (no game needed):');
     log(`  ${roster.teams[0]} (${roster.blue.join(', ')}) vs ${roster.teams[1]} (${roster.orange.join(', ')})\n`);
-    await new Promise((resolve) => { demoRun = D.run((n, d) => commentary.handle(n, d), { onDone: resolve, roster }); });
-    while (speaker.busy) await new Promise((r) => setTimeout(r, 300));
+    await new Promise((resolve) => {
+      demoRun = D.run((n, d) => commentary.handle(n, d), { onDone: resolve, roster });
+      if (test) setTimeout(() => { demoRun.stop(); resolve(); }, TEST_SECONDS * 1000);
+    });
+    const until = Date.now() + (test ? 12000 : 1e9); // (the test lets the last line finish, not the queue)
+    while (speaker.busy && Date.now() < until) await new Promise((r) => setTimeout(r, 300));
     log('\nDemo finished.');
-    if (!argv.includes('--exit')) await waitForEnter();
+    if (!argv.includes('--exit') && !test) await waitForEnter();
     return shutdown(0);
   }
 
