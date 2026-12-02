@@ -22,6 +22,8 @@ __pycache__/
 *.blob
 *.exe
 !app/room/*.wav
+# the crowd (cut from a Pixabay recording, credited in README): part of the app
+!app/crowd/*.wav
 app/settings.exe
 app/studio-names/
 
