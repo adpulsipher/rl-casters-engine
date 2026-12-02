@@ -1061,6 +1061,27 @@ test('a caster name adds the lines where the caster introduces himself, and an a
   const own = new PackSet([v({ pbp: 'explosivegopher' }, '2026-11-01'), v({ pbp: 'Other' }, '2026-12-01')]);
   assert.strictEqual(own.info.casters.pbp, 'explosivegopher');
 });
+test('clips written down by the line checker\'s recognizer get a capital and a full stop (2.6)', () => {
+  const { tidy } = require('../app/transcribe');
+  assert.strictEqual(tidy('a bicycle kick you don\'t see that   very often', 'checker'), 'A bicycle kick you don\'t see that very often.');
+  assert.strictEqual(tidy('i think i\'m right', 'checker'), 'I think I\'m right.');
+  assert.strictEqual(tidy(' What a goal! ', 'whisper'), 'What a goal!');
+  assert.strictEqual(tidy('', 'checker'), '');
+  assert.strictEqual(tidy('[BLANK_AUDIO]', 'whisper'), '');
+  assert.strictEqual(tidy('(music) What a save! [applause]', 'whisper'), 'What a save!');
+});
+test('clips from a pack\'s own lines: whole sentences in that mood, names left out first (2.6)', () => {
+  const { candidates } = require('../app/packclips');
+  const man = { oneVoice: true, players: ['Zen'], teams: ['Karmine'], lines: [
+    { role: 'pbp', mood: 'calm', text: 'They will want to slow this one down now.', file: 'lines/1.mp3' },
+    { role: 'pbp', mood: 'calm', text: 'Zen will want to slow this one down now.', file: 'lines/2.mp3' },
+    { role: 'pbp', mood: 'calm', text: 'That makes it 3 to 1 for the home side.', file: 'lines/3.mp3' },
+    { role: 'pbp', mood: 'hype', text: 'What a goal! What a goal from nowhere!', file: 'lines/4.mp3' },
+  ] };
+  assert.deepStrictEqual(candidates(man, 'calm').map((l) => l.file), ['lines/1.mp3']);
+  assert.deepStrictEqual(candidates(man, 'calm', true).map((l) => l.file).sort(), ['lines/1.mp3', 'lines/2.mp3', 'lines/3.mp3']);
+  assert.deepStrictEqual(candidates({ ...man, oneVoice: false, lines: man.lines.map((l) => ({ ...l, role: 'color' })) }, 'calm'), []);
+});
 test('the studio price: the cheapest free GPU, setup included, and full cards left out', () => {
   const S = require('../app/studio');
   const spec = C.studioSpec();

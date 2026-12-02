@@ -62,9 +62,16 @@ def run(cmd, env=None):
     """a step of the job, its output into the log; the line counts come from the studio's own lines"""
     global proc
     log('$ ' + ' '.join(cmd))
-    proc = subprocess.Popen(cmd, cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env={**os.environ, **(env or {})}, bufsize=1)
+    # (the environment's own programs first, vllm among them: the studio starts `vllm serve`)
+    venv_bin = os.path.dirname(python())
+    path = venv_bin + os.pathsep + os.environ.get('PATH', '')
+    proc = subprocess.Popen(cmd, cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                            env={**os.environ, 'PATH': path, 'VIRTUAL_ENV': os.path.dirname(venv_bin), **(env or {})}, bufsize=1)
+    tail = []  # what it said last, for the casters when it stops (not the progress lines)
     for line in proc.stdout:
         line = line.rstrip()
+        if line.strip() and not re.search(r'\d+/\d+ recorded', line):
+            tail = (tail + [line.strip()])[-6:]
         with open(LOG, 'a', encoding='utf-8') as f:
             f.write(line + '\n')
         # "12280 lines in the pack, 40 already recorded, 12240 to go." then "  500/12240 recorded | ..."
@@ -79,7 +86,8 @@ def run(cmd, env=None):
     code = proc.wait()
     proc = None
     if code != 0:
-        raise RuntimeError(f'{os.path.basename(cmd[-1]) if len(cmd) > 1 else cmd[0]} stopped (code {code})')
+        said = ' | '.join([l for l in tail if not l.startswith('$')][-2:])[-400:]
+        raise RuntimeError(f'The studio stopped: {said}' if said else f'{os.path.basename(cmd[-1]) if len(cmd) > 1 else cmd[0]} stopped (code {code})')
 
 
 def python():
@@ -132,12 +140,15 @@ def transcribe_missing():
             texts[m] = 'Placeholder words for a test run.'
     else:
         set_phase('setup', 'Writing down what you say in your clips...')
-        # (on the GPU, or on the CPU if the GPU won't take it: three short clips, under a minute)
-        code = ('import json,sys,glob\nfrom faster_whisper import WhisperModel\n'
-                'try:\n w=WhisperModel("medium.en",device="cuda",compute_type="float16")\n'
-                'except Exception as e:\n print("on the CPU:",e,file=sys.stderr)\n w=WhisperModel("medium.en",device="cpu",compute_type="int8")\nout={}\n'
+        # (on the CPU: three short clips take under a minute, and faster-whisper on the GPU has
+        # failed on some pods). The audio is read with ffmpeg, not faster-whisper's own reader:
+        # that one needs a newer PyAV than vLLM installs ("unexpected keyword argument 'metadata_errors'")
+        code = ('import json,sys,glob,subprocess,os\nimport numpy as np\nfrom faster_whisper import WhisperModel\n'
+                'w=WhisperModel("medium.en",device="cpu",compute_type="int8",cpu_threads=max(2,min(16,os.cpu_count() or 4)))\nout={}\n'
                 'for m in sys.argv[1:]:\n f=sorted(glob.glob("clips/"+m+".*"))[0]\n'
-                ' seg,_=w.transcribe(f,beam_size=5)\n out[m]=" ".join(x.text.strip() for x in seg)\n'
+                ' raw=subprocess.run(["ffmpeg","-loglevel","error","-i",f,"-t","15.5","-f","f32le","-ac","1","-ar","16000","pipe:1"],capture_output=True,check=True).stdout\n'
+                ' seg,_=w.transcribe(np.frombuffer(raw,dtype=np.float32).copy(),language="en",beam_size=5)\n'
+                ' out[m]=" ".join(x.text.strip() for x in seg)\n'
                 'print("TEXTS"+json.dumps(out))')
         r = subprocess.run([python(), '-c', code, *todo], cwd=HERE, capture_output=True, text=True)
         got = {}

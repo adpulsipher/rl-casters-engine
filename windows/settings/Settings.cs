@@ -120,7 +120,8 @@ namespace Casters {
     bool testing;
     ProgressBar pb;
     // 2.6: Make a voice pack
-    TextBox sName, sKey, sExtra, sExtraT, sCaster, sCasterSay; Label sNamesNote; ComboBox sKind; CheckBox sConsent, sRemember, sHub, sHubT;
+    ComboBox wModel; Label wState, wInfo; Button wCheck, wGet, wDel; Dictionary<string, object> wLast; bool wTouched; string[] wSizes = { "tiny.en", "base.en", "small.en", "medium.en" };
+    TextBox sName, sKey, sExtra, sExtraT, sCaster, sCasterSay; Label[] sHear = new Label[3]; bool[] sHearing = new bool[3]; Label sNamesNote; ComboBox sKind; Button sFromPack; CheckBox sConsent, sRemember, sHub, sHubT;
     readonly TextBox[] sClip = new TextBox[3], sText = new TextBox[3];
     readonly Label[] sClipNote = new Label[3];
     Dictionary<string, object> sClipCheck;
@@ -288,6 +289,15 @@ namespace Casters {
       AddRow(gS, (Label)null, introS);
       sKind = NewCombo();
       AddRow(gS, "Make", sKind);
+      // 2.6: an add-on without the pack's own clips: clips made from its recorded lines
+      sFromPack = NewButton("Use the pack's own lines as the clips"); sFromPack.Visible = false; sFromPack.Margin = new Padding(3, 0, 3, 6);
+      new ToolTip().SetToolTip(sFromPack, "When the clips the pack was made from are gone: a few of its own recorded lines for each mood, with their words already written down");
+      sFromPack.Click += (s, e) => {
+        if (AddonOf() == null) return;
+        sFromPack.Enabled = false; sInfo.ForeColor = grey; sInfo.Text = "Making clips from " + AddonOf() + "'s own lines...";
+        engine.Send(new Dictionary<string, object> { { "cmd", "studio-pack-clips" }, { "pack", AddonOf() } });
+      };
+      AddRow(gS, (Label)null, sFromPack);
       sName = new TextBox { Width = 260, Margin = new Padding(3, 5, 3, 3) };
       AddRow(gS, "Pack name", sName);
       // 2.6: the caster's own name, for the lines where he introduces himself ("Hey everyone, Alex here.")
@@ -308,8 +318,8 @@ namespace Casters {
         sClip[i] = new TextBox { Width = 330, ReadOnly = true, Margin = new Padding(3, 5, 3, 3) };
         var b = NewButton("Pick..."); b.Margin = new Padding(3, 3, 3, 3);
         b.Click += (s, e) => {
-          using (var d = new OpenFileDialog { Title = "The " + moods[k] + " clip", Filter = "Audio (wav, mp3, m4a, flac, ogg)|*.wav;*.mp3;*.m4a;*.flac;*.ogg" })
-            if (d.ShowDialog(this) == DialogResult.OK) { sClip[k].Text = d.FileName; CheckClips(); StudioButtons(); }
+          using (var d = new OpenFileDialog { Title = "The " + moods[k] + " clip", Filter = "Audio (wav, mp3, m4a, aac, flac, ogg)|*.wav;*.mp3;*.m4a;*.aac;*.flac;*.ogg" })
+            if (d.ShowDialog(this) == DialogResult.OK) { sClip[k].Text = d.FileName; CheckClips(); StudioButtons(); if (sText[k].Text.Trim().Length == 0) WriteDown(k); }
         };
         // play it: in whatever plays sound on this PC
         var play = NewButton("\u25B6"); play.Margin = new Padding(0, 3, 3, 3); play.AutoSize = false; play.Size = new Size((int)(34 * scale), b.Height > 0 ? b.Height : (int)(28 * scale)); play.Padding = new Padding(0);
@@ -319,10 +329,18 @@ namespace Casters {
         AddRow(gS, moodNames[i], row);
         sClipNote[i] = NewLabel("", small); sClipNote[i].MaximumSize = new Size((int)(430 * scale), 0); sClipNote[i].Margin = new Padding(3, 0, 3, 2);
         { int r = gS.RowCount; gS.RowCount = r + 1; gS.RowStyles.Add(new RowStyle(SizeType.AutoSize)); gS.Controls.Add(sClipNote[i], 1, r); }
-        sText[i] = new TextBox { Width = 410, Margin = new Padding(3, 2, 3, 6) };
-        AddRow(gS, "  What you say", sText[i]);
+        sText[i] = new TextBox { Width = 330, Margin = new Padding(3, 4, 3, 2) };
+        var rowT = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+        // 2.6: written down here, from the clip (Whisper on this PC)
+        var wd = NewButton("Write it down"); wd.Margin = new Padding(3, 0, 3, 2);
+        new ToolTip().SetToolTip(wd, "Listen to the clip and write down what's said (on this PC)");
+        wd.Click += (s, e) => WriteDown(k);
+        rowT.Controls.Add(sText[i]); rowT.Controls.Add(wd);
+        AddRow(gS, "  What you say", rowT);
+        sHear[i] = NewLabel("", small); sHear[i].ForeColor = grey; sHear[i].MaximumSize = new Size((int)(500 * scale), 0); sHear[i].Margin = new Padding(3, 0, 3, 6);
+        { int r = gS.RowCount; gS.RowCount = r + 1; gS.RowStyles.Add(new RowStyle(SizeType.AutoSize)); gS.Controls.Add(sHear[i], 1, r); }
       }
-      var clipNote = NewLabel("8 to 15 seconds each, one person, no music, the same mic: shouting a goal, an everyday call, a calm bit of analysis. Leave \"What you say\" empty and it's written down for you.", small);
+      var clipNote = NewLabel("8 to 15 seconds each, one person, no music, the same mic: shouting a goal, an everyday call, a calm bit of analysis. Picking a clip writes down what's said in it, here on this PC: check it and fix any names.", small);
       clipNote.ForeColor = grey; clipNote.MaximumSize = new Size((int)(560 * scale), 0); clipNote.Margin = new Padding(3, 0, 3, 6);
       AddRow(gS, (Label)null, clipNote);
       sExtra = new TextBox { Width = 410, Height = 46, Multiline = true, ScrollBars = ScrollBars.Vertical, Margin = new Padding(3, 6, 3, 3) };
@@ -408,7 +426,7 @@ namespace Casters {
       sExtra.TextChanged += (s, e) => { sEstimate = null; StudioButtons(); };
       sExtraT.TextChanged += (s, e) => { sEstimate = null; StudioButtons(); };
       sHubT.CheckedChanged += (s, e) => { sEstimate = null; sInfo.Text = ""; StudioButtons(); };
-      sKind.SelectedIndexChanged += (s, e) => { sEstimate = null; sName.Enabled = sKind.SelectedIndex <= 0; FillRemembered(); StudioButtons(); };
+      sKind.SelectedIndexChanged += (s, e) => { sEstimate = null; sName.Enabled = sKind.SelectedIndex <= 0; sFromPack.Visible = sKind.SelectedIndex > 0; FillRemembered(); StudioButtons(); };
       sPrice.Click += (s, e) => StudioPrice();
       sMake.Click += (s, e) => StudioMake();
       sStop.Click += (s, e) => {
@@ -438,6 +456,33 @@ namespace Casters {
       chCheck = new CheckBox { Text = "Re-record live lines that come out garbled", AutoSize = true, Margin = new Padding(3, 9, 3, 3) };
       AddRow(gM, (Label)null, chHub);
       AddRow(gM, (Label)null, chCheck);
+      // 2.6: the speech recognizer that writes down what's said in voice pack clips
+      var wHead = NewLabel("Writing down voice pack clips", head); wHead.Margin = new Padding(3, 22, 3, 3);
+      AddRow(gM, (Label)null, wHead);
+      wModel = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 330, Margin = new Padding(3, 5, 3, 3) };
+      wModel.Items.AddRange(new object[] { "Whisper Tiny (fastest, makes the most mistakes)", "Whisper Base (fast)", "Whisper Small (recommended)", "Whisper Medium (most accurate, slowest)" });
+      wModel.SelectedIndex = 2;
+      AddRow(gM, "Recognizer", wModel);
+      wState = NewLabel("", small); wState.MaximumSize = new Size((int)(520 * scale), 0); wState.Margin = new Padding(3, 2, 3, 3);
+      AddRow(gM, (Label)null, wState);
+      var wRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+      wCheck = NewButton("Check it"); wGet = NewButton("Download it"); wDel = NewButton("Delete it");
+      new ToolTip().SetToolTip(wCheck, "Load it and listen to a test recording, the way a voice pack does");
+      wRow.Controls.AddRange(new Control[] { wCheck, wGet, wDel });
+      AddRow(gM, (Label)null, wRow);
+      wInfo = NewLabel("", small); wInfo.MaximumSize = new Size((int)(520 * scale), 0); wInfo.Margin = new Padding(3, 2, 3, 3);
+      AddRow(gM, (Label)null, wInfo);
+      var wNote = NewLabel("Picking a clip on Make a voice pack writes down what's said in it with this (whisper.cpp, a program of its own). If it doesn't work on this PC, the line checker's recognizer does it instead (no punctuation), and then the GPU. Check it listens to a test recording.", small);
+      wNote.ForeColor = grey; wNote.MaximumSize = new Size((int)(520 * scale), 0); wNote.Margin = new Padding(3, 2, 3, 3);
+      AddRow(gM, (Label)null, wNote);
+      wModel.SelectedIndexChanged += (s, e) => { wInfo.Text = ""; WhisperShow(); };
+      wCheck.Click += (s, e) => WhisperDo("whisper-check");
+      wGet.Click += (s, e) => WhisperDo("whisper-get");
+      wDel.Click += (s, e) => {
+        if (MessageBox.Show(this, "Delete " + wModel.Text.Split('(')[0].Trim() + " from this PC? It's downloaded again when it's next needed.", "RL Career Casters", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+        WhisperDo("whisper-delete");
+      };
+      tabs.SelectedIndexChanged += (s, e) => { if (tabs.SelectedTab == tabM && S != null) engine.Send(new Dictionary<string, object> { { "cmd", "whisper-info" } }); };
       lVer = NewLabel("RL Career Casters", head); lVer.Margin = new Padding(3, 22, 3, 3);
       AddRow(gM, (Label)null, lVer);
       lNew = new LinkLabel { AutoSize = true, Margin = new Padding(3, 6, 3, 3), Text = "Check for updates on the Voice packs tab.", LinkArea = new LinkArea(0, 0) };
@@ -567,6 +612,23 @@ namespace Casters {
           UpdateButtons();
           break;
         case "studio-clips": sClipCheck = Obj(m, "result"); ShowClipCheck(); StudioButtons(); break;
+        case "studio-heard": Heard(m); break;
+        case "studio-pack-clips": {
+          sFromPack.Enabled = true;
+          if (Str(m, "error") != null) { sInfo.ForeColor = Color.FromArgb(170, 40, 0); sInfo.Text = Str(m, "error"); break; }
+          var pc = Obj(m, "clips"); var pt = Obj(m, "texts");
+          for (int i = 0; i < 3; i++) { sClip[i].Text = Str(pc, moods[i]) ?? ""; sText[i].Text = Str(pt, moods[i]) ?? ""; sHear[i].ForeColor = Color.FromArgb(20, 120, 40); sHear[i].Text = "\u2713 The pack's own lines: these are exactly the words in the clip."; }
+          sInfo.ForeColor = SystemColors.ControlText; sInfo.Text = "Clips made from " + AddonOf() + "'s own lines, so the new lines match it. Press \u25B6 to hear them.";
+          sEstimate = null; CheckClips(); StudioButtons();
+          break;
+        }
+        case "whisper-info": {
+          wLast = m;
+          if (!Bool(m, "busy") && m.ContainsKey("text") == false && Str(m, "current") != null && !wTouched) { int ix = Array.IndexOf(wSizes, Str(m, "current")); if (ix >= 0) wModel.SelectedIndex = ix; wTouched = true; }
+          WhisperShow();
+          if (Str(m, "text") != null) { wInfo.Text = Str(m, "text"); wInfo.ForeColor = Bool(m, "busy") ? grey : m.ContainsKey("ok") && !Bool(m, "ok") ? Color.FromArgb(170, 40, 0) : Color.FromArgb(20, 120, 40); }
+          break;
+        }
         case "studio-info": {
           sJob = Obj(m, "job");
           sVoices = List(m, "voices");
@@ -642,6 +704,7 @@ namespace Casters {
       cUnits.SelectedIndex = Str(c, "units") == "mph" ? 1 : 0;
       chHub.Checked = Str(c, "careerHub") != "off";
       chCheck.Checked = Bool(c, "checkLines");
+      { int wi = Array.IndexOf(wSizes, Str(c, "whisperModel") ?? "small.en"); if (wi >= 0) { wModel.SelectedIndex = wi; wTouched = true; } }
       chName.Checked = Bool(c, "callMyName");
       tName.Text = Str(c, "myName") ?? ""; tSaid.Text = Str(c, "myNameSaid") ?? "";
       tName.Enabled = tSaid.Enabled = chName.Checked;
@@ -819,6 +882,7 @@ namespace Casters {
         { "units", cUnits.SelectedIndex == 1 ? "mph" : "kph" },
         { "careerHub", chHub.Checked ? "auto" : "off" },
         { "checkLines", chCheck.Checked },
+        { "whisperModel", WSize() },
         { "callMyName", chName.Checked && tName.Text.Trim().Length > 0 },
         { "myName", tName.Text.Trim() },
         { "myNameSaid", tSaid.Text.Trim() },
@@ -841,6 +905,47 @@ namespace Casters {
       if (!any) { ShowClipCheck(); return; }
       for (int i = 0; i < 3; i++) if (sClip[i].Text.Length > 0) { sClipNote[i].ForeColor = grey; sClipNote[i].Text = "Checking..."; }
       engine.Send(new Dictionary<string, object> { { "cmd", "studio-clips" }, { "clips", clips } });
+    }
+    string WSize() { return wSizes[Math.Max(0, wModel.SelectedIndex)]; }
+    void WhisperDo(string cmd) {
+      wCheck.Enabled = wGet.Enabled = wDel.Enabled = false;
+      wInfo.ForeColor = grey; wInfo.Text = cmd == "whisper-check" ? "Checking..." : cmd == "whisper-get" ? "Downloading..." : "Deleting...";
+      string clip = null; for (int i = 0; i < 3; i++) if (File.Exists(sClip[i].Text)) { clip = sClip[i].Text; break; }
+      engine.Send(new Dictionary<string, object> { { "cmd", cmd }, { "size", WSize() }, { "clip", clip } });
+    }
+    void WhisperShow() {
+      if (wLast == null) return;
+      Dictionary<string, object> mine = null;
+      object mv; if (wLast.TryGetValue("models", out mv) && mv is IEnumerable) foreach (var o in (IEnumerable)mv) { var d = o as Dictionary<string, object>; if (d != null && Str(d, "size") == WSize()) mine = d; }
+      bool busy = Bool(wLast, "busy"), have = mine != null && Bool(mine, "installed");
+      wState.ForeColor = have ? Color.FromArgb(20, 120, 40) : grey;
+      string eng = Str(wLast, "engine") ?? "Whisper";
+      wState.Text = mine == null ? "" : have ? "\u2713 Installed (" + eng + ", " + Fmt(Num(mine, "diskMB")) + " MB on this PC)." : "Not downloaded yet (" + eng + ", about " + Fmt(Num(mine, "mb")) + " MB): it's downloaded the first time it's needed, or now with Download it.";
+      if (!Bool(wLast, "checker")) wState.Text += " The line checker's recognizer (the backup) isn't downloaded yet: the casters get it the first time they start.";
+      wCheck.Enabled = !busy; wGet.Enabled = !busy && !have; wDel.Enabled = !busy && have;
+    }
+    void WriteDown(int k) {
+      if (!File.Exists(sClip[k].Text)) { sHear[k].ForeColor = Color.FromArgb(170, 40, 0); sHear[k].Text = "Pick the clip first."; return; }
+      sHearing[k] = true; sHear[k].ForeColor = grey; sHear[k].Text = "Writing down what you say...";
+      engine.Send(new Dictionary<string, object> { { "cmd", "studio-transcribe" }, { "size", WSize() }, { "clips", new Dictionary<string, object> { { moods[k], sClip[k].Text } } } });
+    }
+    void Heard(Dictionary<string, object> m) {
+      string prog = Str(m, "progress");
+      if (prog != null) { for (int i = 0; i < 3; i++) if (sHearing[i]) { sHear[i].ForeColor = grey; sHear[i].Text = prog; } return; }
+      var got = Obj(m, "texts");
+      var failed = new List<string>();
+      object fv; if (m.TryGetValue("failed", out fv) && fv is IEnumerable) foreach (var f in (IEnumerable)fv) failed.Add(Convert.ToString(f));
+      for (int i = 0; i < 3; i++) {
+        string said = got != null ? Str(got, moods[i]) : null;
+        if (said != null) {
+          sHearing[i] = false;
+          if (sText[i].Text.Trim().Length == 0) sText[i].Text = said;
+          sHear[i].ForeColor = Color.FromArgb(20, 120, 40); sHear[i].Text = "\u2713 Written down from the clip: check it, and fix any names.";
+        } else if (failed.Contains(moods[i])) {
+          sHearing[i] = false;
+          sHear[i].ForeColor = Color.FromArgb(170, 90, 0); sHear[i].Text = "\u26A0 Couldn't write it down here (casters.log says why). Type it, or leave it empty and the GPU will.";
+        }
+      }
     }
     string ClipLevel(int i) { var r = Obj(sClipCheck, moods[i]); return r == null ? null : Str(r, "level"); }
     void ShowClipCheck() {
@@ -873,7 +978,7 @@ namespace Casters {
         return;
       }
       sInfo.ForeColor = Color.FromArgb(170, 90, 0);
-      sInfo.Text = "Pick the same three clips " + pack + " was made from, so the new lines sound like the rest of it.";
+      sInfo.Text = "Pick the same three clips " + pack + " was made from, so the new lines sound like the rest of it. Don't have them? \"Use the pack's own lines as the clips\".";
     }
     void FillKinds() {
       int keep = sKind.SelectedIndex; string keepV = keep >= 0 && keep < sKindValues.Count ? sKindValues[keep] : null;
@@ -912,7 +1017,10 @@ namespace Casters {
     void StudioMake() {
       var best = Obj(sEstimate, "best");
       if (best == null) { StudioPrice(); return; }
-      for (int i = 0; i < 3; i++) if (ClipLevel(i) == "bad") { MessageBox.Show(this, "The " + moods[i] + " clip needs fixing first:\r\n\r\n" + sClipNote[i].Text, "RL Career Casters", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+      // (a clip with a problem is said, not refused: Make it anyway is the user's call)
+      var bads = new List<string>();
+      for (int i = 0; i < 3; i++) if (ClipLevel(i) == "bad") bads.Add(moods[i] + ": " + sClipNote[i].Text.Substring(2));
+      if (bads.Count > 0 && MessageBox.Show(this, "These clips have a problem:\r\n\r\n" + string.Join("\r\n", bads.ToArray()) + "\r\n\r\nThe pack may not sound right. Make it anyway?", "RL Career Casters", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
       var warns = new List<string>();
       for (int i = 0; i < 3; i++) if (ClipLevel(i) == "warn") warns.Add(moods[i] + ": " + sClipNote[i].Text.Substring(2));
       string copyTo = sCloud.Checked && sCloudDir.SelectedIndex >= 0 && sCloudDir.SelectedIndex < sCloudPaths.Count && !sCloudPaths[sCloudDir.SelectedIndex].StartsWith("?") ? sCloudPaths[sCloudDir.SelectedIndex] : null;
@@ -929,7 +1037,7 @@ namespace Casters {
       for (int i = 0; i < 3; i++) { clips[moods[i]] = sClip[i].Text; texts[moods[i]] = sText[i].Text.Trim(); }
       engine.Send(new Dictionary<string, object> {
         { "cmd", "studio-start" }, { "key", sKey.Text.Trim() }, { "name", sName.Text.Trim() }, { "addonPack", AddonOf() },
-        { "clips", clips }, { "texts", texts }, { "consent", sConsent.Checked }, { "maxPrice", Num(best, "price") + 1.5 }, { "copyTo", copyTo }, { "keepModel", sKeep.Checked }, { "caster", sCaster.Text.Trim() }, { "casterSay", sCasterSay.Text.Trim() },
+        { "clips", clips }, { "texts", texts }, { "consent", sConsent.Checked }, { "maxPrice", Num(best, "price") + 1.5 }, { "copyTo", copyTo }, { "keepModel", sKeep.Checked }, { "caster", sCaster.Text.Trim() }, { "casterSay", sCasterSay.Text.Trim() }, { "whisperModel", WSize() },
       });
       sMake.Enabled = false;
     }

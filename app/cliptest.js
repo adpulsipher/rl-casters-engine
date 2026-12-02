@@ -45,26 +45,65 @@ async function decode(file) {
       return { x, rate: r.sampleRate };
     } finally { dec.free(); }
   }
-  return null; // m4a, flac, ogg: not read here
+  return null; // m4a, flac, ogg: not read here (decodeAny: with ffmpeg)
+}
+
+// 2.6: anything ffmpeg reads (M4A, AAC, FLAC, OGG, Opus, WMA, even a video's sound): decoded with
+// ffmpeg, fetched the first time it's needed (download.ensureFfmpeg). { x, rate } at 16 kHz mono.
+let ffmpegFor = null; // { modelRoot, log, onProgress }: set by whoever has a model folder
+function useFfmpeg(opts) { ffmpegFor = opts; }
+async function decodeAny(file, opts = ffmpegFor) {
+  const s = await decode(file);
+  if (s || !opts) return s;
+  const exe = await require('./download').ensureFfmpeg(opts);
+  return new Promise((resolve, reject) => {
+    const chunks = []; let err = '';
+    const p = require('child_process').spawn(exe, ['-hide_banner', '-loglevel', 'error', '-i', file, '-vn', '-t', '60', '-f', 'f32le', '-ac', '1', '-ar', '16000', 'pipe:1'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    p.stdout.on('data', (c) => chunks.push(c));
+    p.stderr.on('data', (c) => { err = (err + c).slice(-600); });
+    p.on('error', (e) => reject(new Error(`ffmpeg: ${e.message}`)));
+    p.on('exit', (code) => {
+      const b = Buffer.concat(chunks);
+      if (code !== 0 || b.length < 4) return reject(new Error(`ffmpeg couldn't read it${err ? ` (${err.trim().split(/\r?\n/).pop()})` : ''}`));
+      const x = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.length - (b.length % 4))));
+      resolve({ x, rate: 16000 });
+    });
+  });
 }
 
 const db = (e) => 10 * Math.log10(Math.max(e, 1e-12));
 
 // one clip: { level: 'good' | 'warn' | 'bad', seconds, notes: [...] }
+// 2.6: a note when a clip's tags say it came from a soundboard or a video site (not a refusal: the
+// consent box is the person's own word on whose voice it is)
+const SOURCES = ['soundboard', '101soundboards', 'myinstants', 'voicemod', 'youtube', 'twitch'];
+function sourceTag(file) {
+  try {
+    const b = fs.readFileSync(file);
+    const head = b.subarray(0, Math.min(b.length, 256 * 1024)), end = b.subarray(Math.max(0, b.length - 4096));
+    const text = (head.toString('latin1') + head.toString('utf16le') + end.toString('latin1')).toLowerCase();
+    // only in the tags: ID3 frames (MP3), LIST/INFO (WAV), Vorbis comments, MP4 metadata
+    return SOURCES.find((w) => text.includes(w)) || null;
+  } catch (e) { return null; }
+}
+
 async function checkClip(file) {
   const notes = [];
   let level = 'good';
   const flag = (l, t) => { notes.push(t); if (l === 'bad' || level === 'good') level = l; };
   if (!file || !fs.existsSync(file)) return { level: 'bad', notes: ['Pick a clip.'] };
+  const src = sourceTag(file);
+  if (src) flag('warn', `Its tags mention ${src}. Fine if it's your own voice, or the person agreed.`);
   let s;
-  try { s = await decode(file); } catch (e) { return { level: 'bad', notes: [`Couldn't read it (${e.message}). Save it as a WAV or MP3.`] }; }
+  try { s = await decodeAny(file); } catch (e) { return { level: 'bad', notes: [`Couldn't read it (${e.message}). Save it as a WAV or MP3.`] }; }
   if (!s) return { level: 'warn', notes: [`${path.extname(file).slice(1).toUpperCase()} can't be checked here. WAV or MP3 can, and work just as well.`] };
   const { x, rate } = s;
   const seconds = x.length / rate;
   if (seconds < 5) flag('bad', `Only ${seconds.toFixed(1)} s. It needs 8 to 15 s of talking to copy the voice.`);
   else if (seconds < 8) flag('warn', `${seconds.toFixed(1)} s: a little short. 8 to 15 s copies the voice better.`);
-  else if (seconds > 30) flag('bad', `${Math.round(seconds)} s: too long. Cut it to your best 8 to 15 s.`);
-  else if (seconds > 16) flag('warn', `${Math.round(seconds)} s: longer than needed. Your best 8 to 15 s copies better.`);
+  // (the studio only uses the first 15 s of a clip, and the words said have to match what it hears)
+  else if (seconds > 30) flag('warn', `${Math.round(seconds)} s: long. The voice model only uses the first 15 s, so the words written for it should be those.`);
+  else if (seconds > 16.5) flag('warn', `${Math.round(seconds)} s: the voice model only uses the first 15 s. Your best 8 to 15 s copies better.`);
   if (rate < 16000) flag('warn', `Recorded at ${rate} Hz, which sounds muffled. 24,000 Hz or more is better.`);
 
   // 20 ms windows: the speech level, the background under it, and where the voice is
@@ -126,4 +165,4 @@ async function checkClips(clips) {
   return out;
 }
 
-module.exports = { checkClip, checkClips, decode };
+module.exports = { checkClip, checkClips, decode, decodeAny, useFfmpeg };

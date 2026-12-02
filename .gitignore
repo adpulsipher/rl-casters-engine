@@ -24,3 +24,6 @@ __pycache__/
 !app/room/*.wav
 app/settings.exe
 app/studio-names/
+
+# the Whisper check's test sentence (LibriSpeech, CC BY 4.0): not a voice clip of ours
+!app/whisper-test.wav

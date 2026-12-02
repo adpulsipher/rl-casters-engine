@@ -419,8 +419,7 @@ def save_mp3(samples, sr, path):
 
 
 def clip_source_problem(path):
-    """Clips ripped from soundboards or broadcasts carry tags that say so. Those are
-    someone else's voice, so they can't be used."""
+    """Clips ripped from soundboards or broadcasts carry tags that say so (noted in the log)."""
     p = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format_tags:stream_tags', '-of', 'default=nw=1', path],
                        capture_output=True, text=True)
     tags = p.stdout.lower()
@@ -460,9 +459,10 @@ def prepare_clips(s, ref_dir):
         path = find_clip(clips_dir, base)
         if not path:
             continue
-        bad = clip_source_problem(path)
-        if bad:
-            raise SystemExit(f'{os.path.basename(path)}: its tags say it came from {bad}. Only use recordings of people who agreed to be cloned.')
+        # (a note, not a refusal: whose voice it is is on the person who ticked the consent box)
+        src = clip_source_problem(path)
+        if src:
+            print(f'  {os.path.basename(path)}: its tags mention {src}. Going ahead: the consent box was ticked.')
         text = (texts.get(base) or '').strip()
         if not text:
             raise SystemExit(f'settings.json: clip_texts is missing the words said in {base}.')
@@ -510,10 +510,12 @@ class DramaServer:
         if url or self._up():
             log(f'Using the voice server at {self.url}.')
             return
-        if not shutil.which('vllm'):
+        # (vllm next to this Python counts too: the agent runs this with the environment's Python)
+        vllm = shutil.which('vllm') or next((p for p in (os.path.join(os.path.dirname(sys.executable), 'vllm'), '/workspace/venv/bin/vllm', '/opt/venv/bin/vllm') if os.path.exists(p)), None)
+        if not vllm:
             raise SystemExit('vllm is not installed here. Run `bash setup.sh`, then `source /workspace/venv/bin/activate`.')
         self.log_path = os.path.join(workdir, 'server.log')
-        cmd = ['vllm', 'serve', MODEL, '--omni', '--port', str(s['port'])] + list(s['server_args'])
+        cmd = [vllm, 'serve', MODEL, '--omni', '--port', str(s['port'])] + list(s['server_args'])
         log('Starting Drama 3: ' + ' '.join(cmd))
         log('  The first start downloads the model (about 40 GB) and can take 10 to 20 minutes. Log: ' + self.log_path)
         self.logf = open(self.log_path, 'ab')

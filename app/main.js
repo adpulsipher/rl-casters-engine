@@ -67,9 +67,21 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   let capture = null;
   const log = (msg) => { baseLog(msg); if (capture) capture.note('log', { m: String(msg) }); };
 
+  // 2.6: the clips written down with Whisper, in a process of its own (studio.js), so a crash or
+  // a hang there can't stop the voice pack: --transcribe <in.json> <out.json>
+  if (argv.includes('--transcribe')) {
+    const i = argv.indexOf('--transcribe'), inF = argv[i + 1], outF = argv[i + 2];
+    try {
+      const { clips, modelRoot, engine, size } = JSON.parse(fs.readFileSync(inF, 'utf8'));
+      const got = await require('./transcribe').transcribeClips(clips, { modelRoot, log, engine, size });
+      fs.writeFileSync(outF, JSON.stringify(got));
+      return 0;
+    } catch (e) { log(`Studio: writing down the clips: ${e.stack || e.message}`); return 1; }
+  }
+
   // 2.6: making a voice pack on a rented GPU (started, out of sight, by the settings window)
   if (argv.includes('--studio')) {
-    try { return await require('./studio').runStudio(argValue(argv, '--studio'), log, { resume: argv.includes('--resume'), modelRoot: path.join(dataDir, 'model') }); }
+    try { return await require('./studio').runStudio(argValue(argv, '--studio'), log, { resume: argv.includes('--resume'), modelRoot: path.join(dataDir, 'model'), dataDir }); }
     catch (e) { log(`Studio: ${e.message}`); return 1; }
   }
 

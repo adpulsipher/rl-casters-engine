@@ -22,14 +22,6 @@ const MODELS = {
     needed: ['fr_FR-upmc-medium.onnx', 'tokens.txt', 'espeak-ng-data/fr_dict', 'espeak-ng-data/en_dict', 'espeak-ng-data/phontab', 'espeak-ng-data/phondata'],
     label: 'the French voices',
   },
-  // 2.6: Whisper small.en, for "Make a voice pack": what's said in each clip, written down on this
-  // PC (only the int8 files are kept, about 375 MB)
-  whisper: {
-    name: 'sherpa-onnx-whisper-small.en', url: `${BASE}/asr-models/sherpa-onnx-whisper-small.en.tar.bz2`, mb: 636,
-    keep: /^[^/]+\/(small\.en-encoder\.int8\.onnx|small\.en-decoder\.int8\.onnx|small\.en-tokens\.txt|README\.md)$/,
-    needed: ['small.en-encoder.int8.onnx', 'small.en-decoder.int8.onnx', 'small.en-tokens.txt'],
-    label: 'the speech recognizer for your clips',
-  },
   checker: {
     name: 'sherpa-onnx-nemo-ctc-en-conformer-small', url: `${BASE}/asr-models/sherpa-onnx-nemo-ctc-en-conformer-small.tar.bz2`, mb: 76,
     keep: /^[^/]+\/(model\.int8\.onnx|tokens\.txt|README\.md)$/,
@@ -126,4 +118,117 @@ async function ensureModel({ which, modelRoot, requireFrom, log, url, onProgress
   }
 }
 
-module.exports = { ensureModel, modelReady, MODELS };
+// 2.6: Whisper, for writing down what's said in voice pack clips, in four sizes (More > Writing
+// down voice pack clips). Only the int8 files are kept, and one of the model's own test
+// recordings, for "Check it".
+const WHISPER = {
+  'tiny.en': { mb: 118, label: 'Tiny', note: 'fastest, makes the most mistakes' },
+  'base.en': { mb: 209, label: 'Base', note: 'fast' },
+  'small.en': { mb: 636, label: 'Small', note: 'recommended' },
+  'medium.en': { mb: 1906, label: 'Medium', note: 'most accurate, slowest' },
+};
+const WHISPER_DEFAULT = 'small.en';
+for (const [size, w] of Object.entries(WHISPER)) {
+  const esc = size.replace(/\./g, '\\.');
+  MODELS[`whisper-${size}`] = {
+    name: `sherpa-onnx-whisper-${size}`, url: `${BASE}/asr-models/sherpa-onnx-whisper-${size}.tar.bz2`, mb: w.mb,
+    keep: new RegExp(`^[^/]+/(${esc}-encoder\\.int8\\.onnx|${esc}-decoder\\.int8\\.onnx|${esc}-tokens\\.txt|test_wavs/0\\.wav|README\\.md)$`),
+    needed: [`${size}-encoder.int8.onnx`, `${size}-decoder.int8.onnx`, `${size}-tokens.txt`],
+    label: `the speech recognizer for voice pack clips (Whisper ${w.label})`,
+  };
+}
+MODELS.whisper = MODELS[`whisper-${WHISPER_DEFAULT}`];
+const whisperSize = (s) => (WHISPER[s] ? s : WHISPER_DEFAULT);
+
+// 2.6: whisper.cpp, the Whisper that runs as a program of its own (Windows): the first way voice
+// pack clips are written down. Its own program from GitHub (about 8 MB) and the model from
+// Hugging Face (ggml), both kept in the model folder.
+const WHISPER_CPP = { version: 'v1.9.2', mb: 8 };
+const GGML_MB = { 'tiny.en': 78, 'base.en': 148, 'small.en': 488, 'medium.en': 1533 };
+const whisperCppDir = (modelRoot) => path.join(modelRoot, `whisper.cpp-${WHISPER_CPP.version}`);
+const ggmlFile = (modelRoot, size) => path.join(modelRoot, 'whisper.cpp-models', `ggml-${whisperSize(size)}.bin`);
+function whisperCppReady(modelRoot, size) {
+  const bin = whisperCppDir(modelRoot);
+  const m = ggmlFile(modelRoot, size);
+  let ok = fs.existsSync(path.join(bin, '.complete'));
+  try { ok = ok && fs.statSync(m).size > GGML_MB[whisperSize(size)] * 0.9e6; } catch (e) { ok = false; }
+  return ok;
+}
+async function ensureWhisperCpp({ modelRoot, size, log = () => {}, onProgress, requireFrom = require }) {
+  size = whisperSize(size);
+  const bin = whisperCppDir(modelRoot);
+  if (!fs.existsSync(path.join(bin, '.complete'))) {
+    fs.mkdirSync(bin, { recursive: true });
+    log(`Getting whisper.cpp ${WHISPER_CPP.version} (about ${WHISPER_CPP.mb} MB, one time only).`);
+    const zipF = bin + '.zip';
+    await downloadFile(`https://github.com/ggml-org/whisper.cpp/releases/download/${WHISPER_CPP.version}/whisper-bin-x64.zip`, zipF, log, onProgress);
+    const yauzl = requireFrom('yauzl');
+    await new Promise((resolve, reject) => yauzl.open(zipF, { lazyEntries: true }, (e, z) => {
+      if (e) return reject(e);
+      z.on('error', reject); z.on('end', resolve);
+      z.on('entry', (en) => {
+        const name = path.basename(en.fileName.replace(/\\/g, '/'));
+        if (!/^(whisper-cli\.exe|whisper\.dll|ggml[^/]*\.dll)$/i.test(name)) return z.readEntry();
+        z.openReadStream(en, (e2, s) => {
+          if (e2) return reject(e2);
+          const out = fs.createWriteStream(path.join(bin, name));
+          s.pipe(out); out.on('finish', () => z.readEntry()); out.on('error', reject);
+        });
+      });
+      z.readEntry();
+    }));
+    try { fs.unlinkSync(zipF); } catch (e) {}
+    if (!fs.existsSync(path.join(bin, 'whisper-cli.exe'))) throw new Error("whisper.cpp's download was missing whisper-cli.exe");
+    fs.writeFileSync(path.join(bin, '.complete'), new Date().toISOString());
+  }
+  const m = ggmlFile(modelRoot, size);
+  if (!whisperCppReady(modelRoot, size)) {
+    fs.mkdirSync(path.dirname(m), { recursive: true });
+    log(`Getting the Whisper ${WHISPER[size].label} model for whisper.cpp (about ${GGML_MB[size]} MB, one time only).`);
+    await downloadFile(`https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${size}.bin`, m, log, onProgress);
+  }
+  return { exe: path.join(bin, 'whisper-cli.exe'), model: m };
+}
+
+// 2.6: ffmpeg (Windows), only when a voice pack clip is something the casters can't read
+// themselves (M4A, AAC, FLAC, OGG, Opus, WMA, a video file...): the "essentials" build from
+// GitHub, about 106 MB once; only ffmpeg.exe and its license are kept. Elsewhere: ffmpeg on PATH.
+const FFMPEG = { version: '8.0.1', mb: 106 };
+const ffmpegDir = (modelRoot) => path.join(modelRoot, `ffmpeg-${FFMPEG.version}`);
+let ffmpegBusy = null;
+function ensureFfmpeg({ modelRoot, log = () => {}, onProgress, requireFrom = require }) {
+  if (process.platform !== 'win32') return Promise.resolve('ffmpeg');
+  const dir = ffmpegDir(modelRoot), exe = path.join(dir, 'ffmpeg.exe');
+  if (fs.existsSync(path.join(dir, '.complete'))) return Promise.resolve(exe);
+  // (one download at a time: the clip check and writing down both ask at once)
+  ffmpegBusy = ffmpegBusy || (async () => {
+    fs.mkdirSync(dir, { recursive: true });
+    log(`Getting ffmpeg ${FFMPEG.version}, to read M4A and other clips (about ${FFMPEG.mb} MB, one time only).`);
+    const zipF = dir + '.zip';
+    await downloadFile(`https://github.com/GyanD/codexffmpeg/releases/download/${FFMPEG.version}/ffmpeg-${FFMPEG.version}-essentials_build.zip`, zipF, log, onProgress);
+    const yauzl = requireFrom('yauzl');
+    await new Promise((resolve, reject) => yauzl.open(zipF, { lazyEntries: true }, (e, z) => {
+      if (e) return reject(e);
+      z.on('error', reject); z.on('end', resolve);
+      z.on('entry', (en) => {
+        const name = en.fileName.replace(/\\/g, '/');
+        const keep = /\/bin\/ffmpeg\.exe$/i.test(name) ? 'ffmpeg.exe' : /\/LICENSE$/i.test(name) ? 'LICENSE.txt' : null;
+        if (!keep) return z.readEntry();
+        z.openReadStream(en, (e2, s) => {
+          if (e2) return reject(e2);
+          const out = fs.createWriteStream(path.join(dir, keep));
+          s.pipe(out); out.on('finish', () => z.readEntry()); out.on('error', reject);
+        });
+      });
+      z.readEntry();
+    }));
+    try { fs.unlinkSync(zipF); } catch (e) {}
+    if (!fs.existsSync(exe)) throw new Error("ffmpeg's download was missing ffmpeg.exe");
+    fs.writeFileSync(path.join(dir, '.complete'), new Date().toISOString());
+    log('  Done.');
+    return exe;
+  })().finally(() => { ffmpegBusy = null; });
+  return ffmpegBusy;
+}
+
+module.exports = { ensureModel, modelReady, MODELS, WHISPER, WHISPER_DEFAULT, whisperSize, WHISPER_CPP, GGML_MB, ensureWhisperCpp, whisperCppReady, whisperCppDir, ggmlFile, FFMPEG, ensureFfmpeg, ffmpegDir };

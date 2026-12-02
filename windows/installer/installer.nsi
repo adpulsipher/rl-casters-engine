@@ -378,6 +378,8 @@ Section "Uninstall"
   Delete "$INSTDIR\${SETTINGS}"
   Delete "$INSTDIR\README.txt"
   Delete "$INSTDIR\${ICO}"
+  Delete "$INSTDIR\onnxruntime.dll"
+  Delete "$INSTDIR\onnxruntime_providers_shared.dll"
   !insertmacro DELETE_BATS
   Delete "$INSTDIR\converter\replay2stream.py"
   RMDir "$INSTDIR\converter"

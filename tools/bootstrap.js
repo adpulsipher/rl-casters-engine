@@ -47,6 +47,29 @@ function unpack(target) {
   }
 }
 
+// 2.6: the speech engine's own onnxruntime.dll next to the exe. Windows looks for the DLLs the
+// speech engine needs in the exe's folder, then in System32, and Windows 11 now has an older
+// onnxruntime.dll of its own in System32 (1.17): loaded instead, it crashed the speech engine
+// ("The requested API version [28] is not available ... Current ORT Version is: 1.17.1").
+// The exe's folder comes first, so a copy there wins.
+function sideBySide(exeDir, runtime) {
+  if (process.platform !== 'win32') return;
+  const from = path.join(runtime, 'node_modules', 'sherpa-onnx-win-x64');
+  for (const name of ['onnxruntime.dll', 'onnxruntime_providers_shared.dll']) {
+    const src = path.join(from, name), dst = path.join(exeDir, name);
+    try {
+      if (!fs.existsSync(src)) continue;
+      if (fs.existsSync(dst) && fs.statSync(dst).size === fs.statSync(src).size) continue;
+      fs.copyFileSync(src, dst + '.tmp');
+      fs.renameSync(dst + '.tmp', dst);
+    } catch (e) {
+      try { fs.rmSync(dst + '.tmp', { force: true }); } catch (e2) {}
+      // (a folder that can't be written to: the speech engine may pick up Windows' own copy)
+      if (!process.env.RLCC_QUIET) console.error(`Note: couldn't put ${name} next to the casters (${e.code || e.message})`);
+    }
+  }
+}
+
 async function start() {
   const exeDir = path.dirname(process.execPath);
   let base = path.join(exeDir, 'Casters');
@@ -60,6 +83,7 @@ async function start() {
       if (!d.startsWith(BUILD)) try { fs.rmSync(path.join(base, 'runtime', d), { recursive: true, force: true }); } catch (e) {}
     }
   }
+  sideBySide(exeDir, runtime);
   const req = createRequire(path.join(runtime, 'index.js'));
   const code = await req('./app/main.js').main({ exeDir, version: VERSION, argv: process.argv.slice(2) });
   process.exit(code || 0);

@@ -195,7 +195,7 @@ async function check({ version, packs, zips, log = () => {} }) {
 
 // ------------------------------------------------------------------ config.json
 // the window's choices, written back into config.json (everything else in it stays)
-const KEYS = ['language', 'playByPlayPack', 'analystPack', 'playByPlay', 'twoCasters', 'chatter', 'volume', 'units', 'crowd', 'crowdVolume', 'reverb', 'reverbLevel', 'careerHub', 'checkLines', 'callMyName', 'myName', 'myNameSaid'];
+const KEYS = ['language', 'playByPlayPack', 'analystPack', 'playByPlay', 'twoCasters', 'chatter', 'volume', 'units', 'crowd', 'crowdVolume', 'reverb', 'reverbLevel', 'careerHub', 'checkLines', 'whisperModel', 'callMyName', 'myName', 'myNameSaid'];
 function saveConfig(dataDir, choices, log = () => {}) {
   const file = path.join(dataDir, 'config.json');
   let user = {};
@@ -231,6 +231,32 @@ class Settings {
   }
 
   // ---- the voice pack studio (2.6)
+  // 2.6: the Whisper size for voice pack clips: the window's pick, else config.json
+  whisperSize(s) {
+    const d = require('./download');
+    if (s && d.WHISPER[s]) return s;
+    try { return d.whisperSize(loadConfig(this.dataDir, () => {}).whisperModel); } catch (e) { return d.WHISPER_DEFAULT; }
+  }
+  // whisper.cpp on Windows (its own program), else Whisper through the speech engine
+  whisperEngine() { return process.env.RLCC_WHISPER_ENGINE || (process.platform === 'win32' ? 'whispercpp' : 'whisper'); }
+  whisperInfo() {
+    const d = require('./download');
+    const root = path.join(this.dataDir, 'model');
+    const du = (dir) => { let n = 0; try { for (const f of fs.readdirSync(dir)) { const s = fs.statSync(path.join(dir, f)); n += s.isDirectory() ? du(path.join(dir, f)) : s.size; } } catch (e) {} return n; };
+    const cpp = this.whisperEngine() === 'whispercpp';
+    const models = Object.entries(d.WHISPER).map(([size, w]) => {
+      if (cpp) {
+        const ok = d.whisperCppReady(root, size);
+        let mb = 0; try { mb = fs.statSync(d.ggmlFile(root, size)).size / 1e6; } catch (e) {}
+        return { size, label: w.label, note: w.note, mb: d.GGML_MB[size], installed: ok, diskMB: ok ? Math.round(mb) : 0 };
+      }
+      const m = d.MODELS[`whisper-${size}`], dir = path.join(root, m.name);
+      const ok = d.modelReady(dir, m.needed);
+      return { size, label: w.label, note: w.note, mb: w.mb, installed: ok, diskMB: ok ? Math.round(du(dir) / 1e6) : 0 };
+    });
+    const ck = d.MODELS.checker;
+    return { models, current: this.whisperSize(), engine: cpp ? 'whisper.cpp' : 'Whisper', checker: d.modelReady(path.join(root, ck.name), ck.needed), folder: root };
+  }
   get studioDir() { const d = path.join(this.dataDir, 'studio'); fs.mkdirSync(d, { recursive: true }); return d; }
   // the names to record: the studio's own lists (with how to say each), plus anyone else in your
   // RL Career Hub world (not you, if the casters call you by name: those stay general)
@@ -326,6 +352,7 @@ class Settings {
       ref: `v${this.version}`, outDir: this.exeDir, created: new Date().toISOString(),
       copyTo: msg.copyTo && fs.existsSync(msg.copyTo) ? msg.copyTo : null,
       keepModel: msg.keepModel === true,
+      whisperModel: this.whisperSize(msg.whisperModel),
       // 2.6: the caster introduces himself by name ("Hey everyone, Alex here.")
       caster: String(msg.caster || '').trim().slice(0, 40) || null, casterSay: String(msg.casterSay || '').trim().slice(0, 60) || null,
     };
@@ -481,7 +508,100 @@ class Settings {
           return send({ t: 'studio-info', hubPlayers: n.extraPlayers.length, hubTeams: n.extraTeams.length, players: n.base, teams: n.baseTeams, job: this.studioLatest(), voices, clouds: this.cloudFolders() });
         }
         // 2.6: the clips, checked on this PC before anything is rented
-        case 'studio-clips': return send({ t: 'studio-clips', result: await require('./cliptest').checkClips(msg.clips || {}) });
+        // 2.6: clips for an add-on from the pack's own lines (the clips it was made from are gone)
+        case 'studio-pack-clips': {
+          const zips = await pack.findPackZips(this.dirs);
+          const main = zips.find((z) => !z.man.addon && pack.norm(z.man.name || '') === pack.norm(msg.pack || ''));
+          if (!main) return send({ t: 'studio-pack-clips', error: `Couldn't find the ${msg.pack} pack's zip next to the casters.` });
+          const out = path.join(this.studioDir, 'voices', `${pack.norm(msg.pack).replace(/\s+/g, '-') || 'pack'}-from-pack`);
+          try {
+            const r = await require('./packclips').clipsFromPack(main.file, out, { log: (s) => this.log(s) });
+            return send({ t: 'studio-pack-clips', clips: r.clips, texts: r.texts });
+          } catch (e) { return send({ t: 'studio-pack-clips', error: `Couldn't make clips from the pack: ${e.message}` }); }
+        }
+        // 2.6: Settings > More > Writing down voice pack clips
+        case 'whisper-info': return send({ t: 'whisper-info', ...this.whisperInfo() });
+        case 'whisper-delete': {
+          const d = require('./download'), size = this.whisperSize(msg.size), root = path.join(this.dataDir, 'model');
+          const dir = path.join(root, d.MODELS[`whisper-${size}`].name);
+          try {
+            if (this.whisperEngine() === 'whispercpp') { fs.rmSync(d.ggmlFile(root, size), { force: true }); fs.rmSync(d.ggmlFile(root, size) + '.part', { force: true }); }
+            else { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(dir + '.tar.bz2', { force: true }); }
+            this.log(`Settings: deleted Whisper ${size}`);
+          } catch (e) { return send({ t: 'whisper-info', ...this.whisperInfo(), text: `Couldn't delete it: ${e.message}` }); }
+          return send({ t: 'whisper-info', ...this.whisperInfo(), text: `Deleted Whisper ${d.WHISPER[size].label}. It's downloaded again when it's next needed.` });
+        }
+        case 'whisper-get':
+        case 'whisper-check': {
+          const d = require('./download'), tr = require('./transcribe'), size = this.whisperSize(msg.size);
+          const modelRoot = path.join(this.dataDir, 'model'), m = d.MODELS[`whisper-${size}`];
+          const say = (text, extra = {}) => send({ t: 'whisper-info', ...this.whisperInfo(), busy: !extra.done, text, ...extra });
+          const cpp = this.whisperEngine() === 'whispercpp';
+          (async () => {
+            let lastPct = -1;
+            const onProgress = (n, total) => { const p = total ? Math.floor((n / total) * 100) : 0; if (p !== lastPct) { lastPct = p; say(`Downloading: ${Math.round(n / 1e6)} of ${Math.round(total / 1e6)} MB...`); } };
+            const log = (s) => { this.log(s); if (/Unpacking/.test(s)) say('Unpacking (a few minutes)...'); };
+            try {
+              if (cpp) await d.ensureWhisperCpp({ modelRoot, size, log, onProgress });
+              else await d.ensureModel({ which: `whisper-${size}`, modelRoot, requireFrom: require, log, onProgress });
+            } catch (e) { return say(`Couldn't download it: ${e.message}`, { done: true, ok: false }); }
+            if (msg.cmd === 'whisper-get') return say(`Whisper ${d.WHISPER[size].label} is installed.`, { done: true, ok: true });
+            // the check: listen to a known recording (a LibriSpeech sentence) the way a voice pack
+            // clip is, as a program of its own
+            say('Checking: loading it and listening to a test recording...');
+            const clip = path.join(__dirname, 'whisper-test.wav');
+            const expect = 'after early nightfall the yellow lamps would light up here and there the squalid quarter of the brothels';
+            const t0 = Date.now(), ms = size === 'medium.en' ? 300000 : 150000;
+            try {
+              const got = cpp
+                ? await tr.whisperCpp({ test: clip }, { modelRoot, dataDir: this.dataDir, size, ms, log: (s) => this.log(s) })
+                : await tr.transcribeApart({ test: clip }, { modelRoot, dataDir: this.dataDir, engine: 'whisper', size, ms, log: (s) => this.log(s) });
+              const secs = ((Date.now() - t0) / 1000).toFixed(1), heard = got.test || '';
+              const w = (s) => s.toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean);
+              const want = w(expect), have = new Set(w(heard));
+              const good = want.filter((x) => have.has(x)).length / want.length >= 0.7;
+              say(`${good ? 'It works' : 'It runs, but it heard the test recording wrong'} (${secs} s). Heard: "${heard || '(nothing)'}"`, { done: true, ok: good });
+            } catch (e) {
+              say(`It doesn't work on this PC: ${e.message}. casters.log has the details. Try another size, or Delete it and download it again.`, { done: true, ok: false });
+            }
+          })().catch((e) => this.log(`Settings: Whisper: ${e.message}`));
+          return;
+        }
+        case 'studio-clips': {
+          // (M4A, FLAC, OGG...: read with ffmpeg, fetched the first time; its download shows under the clips)
+          const ct = require('./cliptest');
+          let lastPct = -1;
+          ct.useFfmpeg({ modelRoot: path.join(this.dataDir, 'model'), log: (s) => this.log(s), onProgress: (n, total) => { const p = total ? Math.floor((n / total) * 100) : 0; if (p !== lastPct) { lastPct = p; send({ t: 'studio-heard', progress: `Getting ffmpeg, to read this kind of clip (one time only): ${Math.round(n / 1e6)} of ${Math.round(total / 1e6)} MB...` }); } } });
+          ct.checkClips(msg.clips || {}).then((result) => send({ t: 'studio-clips', result })).catch((e) => this.log(`Settings: clip check: ${e.message}`));
+          return; // (not waited on: a first ffmpeg download mustn't hold up the window)
+        }
+        // 2.6: what's said in the clips, written down here as soon as they're picked, so it can be
+        // checked before anything is rented (Whisper, downloaded once; then the line checker's)
+        case 'studio-transcribe': {
+          const clips = Object.fromEntries(Object.entries(msg.clips || {}).filter(([, f]) => f && fs.existsSync(f)));
+          if (!Object.keys(clips).length) return send({ t: 'studio-heard', texts: {}, failed: [] });
+          this.hearing = (this.hearing || Promise.resolve()).then(async () => {
+            const tr = require('./transcribe');
+            const modelRoot = path.join(this.dataDir, 'model');
+            const size = this.whisperSize(msg.size);
+            let lastPct = -1;
+            send({ t: 'studio-heard', progress: 'Writing down what you say...' });
+            let got = {};
+            try {
+              got = await tr.writeDownClips(clips, {
+                modelRoot, dataDir: this.dataDir, size,
+                log: (s) => { this.log(s); if (/Unpacking/.test(s)) send({ t: 'studio-heard', progress: 'Unpacking the speech recognizer (one time only, a few minutes)...' }); },
+                onProgress: (n, total) => {
+                  const pct = total ? Math.floor((n / total) * 100) : 0;
+                  if (pct !== lastPct) { lastPct = pct; send({ t: 'studio-heard', progress: `Getting the speech recognizer (one time only): ${Math.round(n / 1e6)} of ${Math.round(total / 1e6)} MB...` }); }
+                },
+              });
+            } catch (e) { this.log(`Studio: writing down the clips: ${e.message}`); }
+            const failed = Object.keys(clips).filter((m) => !got[m]);
+            send({ t: 'studio-heard', texts: got, failed });
+          }).catch((e) => this.log(`Studio: writing down the clips: ${e.message}`));
+          return; // (not waited on: the window carries on meanwhile)
+        }
         // the pack was made but didn't download: fetch it again from the GPU that still has it
         case 'studio-resume': {
           const j = this.studioLatest();
@@ -580,6 +700,30 @@ class Settings {
         case 'studio-cancel': {
           const j = this.studioLatest();
           if (j && j.cancelFile) fs.writeFileSync(j.cancelFile, 'cancel');
+          // 2.6: a job that doesn't answer Stop within 8 seconds (stuck) is ended from here, and its
+          // GPU, if it has one, deleted from here too
+          // (a job from before 2.6.0 test 17 has no pid: stuck for 2 minutes with no GPU, it's let go)
+          if (j && !j.pid && !j.pod && !/^(finished|failed|cancelled|download-failed)$/.test(j.phase || '') && Date.now() - (j.updated || 0) > 120000) {
+            const sf = j.jobFile.replace(/\.json$/, '.status.json');
+            try { const st = JSON.parse(fs.readFileSync(sf, 'utf8')); fs.writeFileSync(sf, JSON.stringify({ ...st, phase: 'cancelled', message: 'Stopped (no GPU was rented).', token: null }, null, 1)); } catch (e) {}
+          }
+          if (j && j.pid && !/^(finished|failed|cancelled|download-failed)$/.test(j.phase || '')) {
+            const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+            for (let i = 0; i < 16 && alive(j.pid); i++) {
+              await new Promise((r) => setTimeout(r, 500));
+              const now = this.studioLatest();
+              if (now && /^(finished|failed|cancelled)$/.test(now.phase || '')) break;
+            }
+            const now = this.studioLatest();
+            if (alive(j.pid) && now && !/^(finished|failed|cancelled)$/.test(now.phase || '')) {
+              try { process.kill(j.pid); } catch (e) {}
+              let gone = !now.pod;
+              if (now.pod && msg.key) { try { gone = await new (require('./studio').RunPod)(msg.key).deletePod(now.pod); } catch (e) {} }
+              const sf = j.jobFile.replace(/\.json$/, '.status.json');
+              try { const st = JSON.parse(fs.readFileSync(sf, 'utf8')); fs.writeFileSync(sf, JSON.stringify({ ...st, phase: 'cancelled', message: gone ? 'Stopped.' + (now.pod ? ' The GPU was deleted.' : '') : 'Stopped. Check runpod.io > Pods that the GPU is gone.', token: null, deleted: gone }, null, 1)); } catch (e) {}
+              this.log(`Studio: the job didn't answer Stop: ended it${now.pod ? (gone ? ' and deleted its GPU' : `; pod ${now.pod} may still be running`) : ''}`);
+            }
+          }
           // a pack that didn't download: nothing is running, so the GPU is deleted from here
           if (j && j.phase === 'download-failed' && j.pod && msg.key) {
             let gone = false;

@@ -180,7 +180,7 @@ class StudioJob {
     this.cancelFile = jobFile.replace(/\.json$/i, '') + '.cancel';
     this.rp = new RunPod(key);
     this.log = log || (() => {});
-    this.status = { phase: 'starting', message: 'Starting...', done: 0, total: 0, cost: 0, started: Date.now(), pod: null, gpu: null, price: 0 };
+    this.status = { phase: 'starting', message: 'Starting...', done: 0, total: 0, cost: 0, started: Date.now(), pod: null, gpu: null, price: 0, pid: process.pid };
   }
   save(patch) {
     const said = this.status.message;
@@ -289,19 +289,27 @@ class StudioJob {
     if (!todo.length || !this.modelRoot || process.env.RLCC_STUDIO_NO_WHISPER) return;
     try {
       this.save({ phase: 'transcribing', message: 'Writing down what you say in your clips...' });
+      const size = require('./download').whisperSize(j.whisperModel);
       let lastPct = -1;
-      const got = await require('./transcribe').transcribeClips(Object.fromEntries(todo.map((m) => [m, j.clips[m]])), {
-        modelRoot: this.modelRoot, log: this.log,
+      // whisper.cpp, then the line checker's recognizer, then Whisper through the speech engine, each
+      // a program of its own with a time limit: a crash or a hang just means the next one, then the GPU
+      const got = await require('./transcribe').writeDownClips(Object.fromEntries(todo.map((m) => [m, j.clips[m]])), {
+        modelRoot: this.modelRoot, dataDir: this.dataDir, size, stop: () => this.cancelled(),
+        log: (s) => { this.log(s); if (/Unpacking/.test(s)) this.save({ message: 'Unpacking the speech recognizer (one time only, a few minutes)...' }); },
         onProgress: (n, total) => {
+          this.check(); // (Stop works during the download too)
           const pct = total ? Math.floor((n / total) * 100) : 0;
           if (pct !== lastPct) { lastPct = pct; this.save({ message: `Getting the speech recognizer for your clips (one time only): ${Math.round(n / 1e6)} of ${Math.round(total / 1e6)} MB...` }); }
         },
       });
       Object.assign(j.texts, got);
       try { fs.writeFileSync(this.file, JSON.stringify(j, null, 1)); } catch (e) {}
-      this.save({ texts: j.texts, message: 'Wrote down what you say in your clips.' });
+      const missed = todo.filter((m) => !got[m]);
+      this.save({ texts: j.texts, message: missed.length ? `Couldn't write down the ${missed.join(' and ')} clip here: the GPU will.` : 'Wrote down what you say in your clips.' });
     } catch (e) {
+      if (e.cancel || this.cancelled()) { const c = new Error('Cancelled.'); c.cancel = true; throw c; }
       this.log(`Studio: couldn't write down the clips here (${e.message}): the GPU will`);
+      this.save({ message: "Couldn't write down the clips here: the GPU will." });
     }
   }
 
@@ -518,12 +526,12 @@ class StudioJob {
 }
 
 // "RL Career Casters.exe --studio <job.json>" (the key comes in RLCC_RUNPOD_KEY, never on disk)
-async function runStudio(jobFile, log, { resume = false, modelRoot = null } = {}) {
+async function runStudio(jobFile, log, { resume = false, modelRoot = null, dataDir = null } = {}) {
   const key = process.env.RLCC_RUNPOD_KEY || '';
   delete process.env.RLCC_RUNPOD_KEY;
   if (!key) { log('Studio: no RunPod key'); return 1; }
   const job = new StudioJob(jobFile, { key, log });
-  job.modelRoot = modelRoot;
+  job.modelRoot = modelRoot; job.dataDir = dataDir;
   return resume ? job.resume() : job.run();
 }
 

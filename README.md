@@ -165,5 +165,9 @@ Pixabay (Pixabay Content License). French live voices (`"language": "fr"`, 2.4) 
 CC BY-SA 4.0) with espeak-ng pronunciation data (GPL-3.0), downloaded on first use from the
 sherpa-onnx releases; the French line bank is in `app/lang/`. The demo match (`app/demo_match.json.gz`) and the test replays
 are sample replays from the [boxcars](https://github.com/nickbabcock/boxcars) project (MIT),
-parsed with [subtr-actor](https://github.com/rlrml/subtr-actor). Not affiliated with Psyonix or
+parsed with [subtr-actor](https://github.com/rlrml/subtr-actor). Voice pack clips are written down
+on the PC with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) and OpenAI's Whisper models
+(MIT), downloaded on first use, and M4A, AAC, FLAC and OGG clips are read with [FFmpeg](https://ffmpeg.org)
+(the gyan.dev essentials build, GPL, downloaded on first use when such a clip is picked); `app/whisper-test.wav`, for Settings > More > Check it, is from
+LibriSpeech (CC BY 4.0, a LibriVox public-domain reading). Not affiliated with Psyonix or
 Epic Games; Rocket League is their trademark.
