@@ -163,7 +163,17 @@ def per_player_counts(setting):
     return {'*': max(1, int(setting))}
 
 
-def expand(spec, players, teams, per_player, seed=7, say=None, caster=None, per_team=None):
+# 2.6: "Online play only": lines about an RL Career Hub season (the event, the stage, the series,
+# the table, season stats, the city) are left out; app/studio.js has the same rule (a test checks)
+CAREER_CATS = re.compile(r'^(intro_(major|regional|worlds)|stage_|series_|season_|table_|drift_(season|table|bracket)|h2h_|form_)')
+CAREER_FILLS = {'season', 'streak', 'city', 'bestof', 'run', 'pos', 'goals', 'saves', 'assists', 'demos'}
+
+
+def career_only(cat, fill):
+    return bool(CAREER_CATS.match(cat)) or fill in CAREER_FILLS
+
+
+def expand(spec, players, teams, per_player, seed=7, say=None, caster=None, per_team=None, online=False):
     """Every line the pack should contain: [{cat, role, mood, text, say?}].
     text is what the casters match on; say (when a name has a spoken form) is what gets recorded.
     caster: (name, how to say it) for the lines where the caster says who he is; None skips them.
@@ -175,6 +185,8 @@ def expand(spec, players, teams, per_player, seed=7, say=None, caster=None, per_
     lines, seen = [], set()
     for cat, c in spec['categories'].items():
         f = c['fill']
+        if online and career_only(cat, f):
+            continue
         if f is None:
             values = [None]
         elif f == 'team':
@@ -820,6 +832,8 @@ def export_pack(d, s, lines, addon=False):
     }
     if s.get('source'):
         manifest['source'] = s['source']
+    if s.get('online_only'):
+        manifest['online'] = True  # (2.6: made for online play: no player names, no season lines)
     if addon:
         manifest['addon'] = True
     stamp = datetime.now().strftime('%Y-%m-%d %H%M')
@@ -859,7 +873,7 @@ def build_lines(s, skip_had=True):
     with open(os.path.join(HERE, 'spec.json'), encoding='utf-8') as f:
         spec = json.load(f)
     per_team = per_player_counts(s['lines_per_team']) if s.get('lines_per_team') not in (None, '', 'all') else None
-    lines = expand(spec, s['players'], s['teams'], per_player_counts(s['lines_per_player']), say=s.get('say'), caster=caster_of(s), per_team=per_team)
+    lines = expand(spec, s['players'], s['teams'], per_player_counts(s['lines_per_player']), say=s.get('say'), caster=caster_of(s), per_team=per_team, online=bool(s.get('online_only')))
     had = already_have(s) if skip_had else None
     if had:
         # --redo: the lines for these names are recorded again even though the pack has them

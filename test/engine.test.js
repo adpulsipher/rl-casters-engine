@@ -1082,6 +1082,16 @@ test('clips from a pack\'s own lines: whole sentences in that mood, names left o
   assert.deepStrictEqual(candidates(man, 'calm', true).map((l) => l.file).sort(), ['lines/1.mp3', 'lines/2.mp3', 'lines/3.mp3']);
   assert.deepStrictEqual(candidates({ ...man, oneVoice: false, lines: man.lines.map((l) => ({ ...l, role: 'color' })) }, 'calm'), []);
 });
+test('online play only: the same lines on the PC and the GPU, no names and no season lines (2.6)', () => {
+  const studio = require('../app/studio');
+  const spec = JSON.parse(require('fs').readFileSync(path.join(__dirname, '..', 'studio', 'spec.json'), 'utf8'));
+  const online = studio.countLines(spec, [], [], 5, false, true);
+  assert.ok(online > 1000 && online < studio.countLines(spec, new Array(115).fill('p'), new Array(32).fill(0).map((x, i) => 't' + i), 5) / 5, String(online));
+  assert.ok(studio.careerOnly('series_decider', null) && studio.careerOnly('x', 'season') && !studio.careerOnly('goal_generic', null) && !studio.careerOnly('t5_g', 'score'));
+  // the GPU's own rule (studio_cloud.py) gives the same lines, where Python is here to ask
+  const r = require('child_process').spawnSync('python3', ['-c', 'import json,sys,studio_cloud as s; sp=json.load(open("spec.json")); print(len(s.expand(sp,[],[],s.per_player_counts(5),online=True)))'], { cwd: path.join(__dirname, '..', 'studio'), encoding: 'utf8' });
+  if (r.status === 0) assert.ok(Math.abs(Number(r.stdout.trim()) - online) <= 1, `${r.stdout.trim()} vs ${online}`);
+});
 test('the studio price: the cheapest free GPU, setup included, and full cards left out', () => {
   const S = require('../app/studio');
   const spec = C.studioSpec();

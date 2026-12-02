@@ -121,7 +121,7 @@ namespace Casters {
     ProgressBar pb;
     // 2.6: Make a voice pack
     ComboBox wModel; Label wState, wInfo; Button wCheck, wGet, wDel; Dictionary<string, object> wLast; bool wTouched; string[] wSizes = { "tiny.en", "base.en", "small.en", "medium.en" };
-    TextBox sName, sKey, sExtra, sExtraT, sCaster, sCasterSay; Label[] sHear = new Label[3]; bool[] sHearing = new bool[3]; Label sNamesNote; ComboBox sKind; Button sFromPack; CheckBox sConsent, sRemember, sHub, sHubT;
+    TextBox sName, sKey, sExtra, sExtraT, sCaster, sCasterSay; Label[] sHear = new Label[3]; bool[] sHearing = new bool[3]; Label sNamesNote; ComboBox sKind; Button sFromPack; CheckBox sOnline; CheckBox sConsent, sRemember, sHub, sHubT;
     readonly TextBox[] sClip = new TextBox[3], sText = new TextBox[3];
     readonly Label[] sClipNote = new Label[3];
     Dictionary<string, object> sClipCheck;
@@ -353,6 +353,15 @@ namespace Casters {
       AddRow(gS, (Label)null, sHub);
       sHubT = new CheckBox { Text = "Also record the teams in my RL Career Hub save (not their players)", AutoSize = true, Checked = false, Visible = false, Margin = new Padding(3, 2, 3, 3) };
       AddRow(gS, (Label)null, sHubT);
+      // 2.6: a pack for online play: no names, and no RL Career Hub season lines
+      sOnline = new CheckBox { Text = "Online play only (no names or RL Career Hub lines: about 2,200 lines)", AutoSize = true, Checked = false, Margin = new Padding(3, 6, 3, 3) };
+      new ToolTip().SetToolTip(sOnline, "Online, the teams are Blue and Orange and the players aren't in any list, so names and season lines would never be said. The live voices still say anything the pack doesn't have.");
+      AddRow(gS, (Label)null, sOnline);
+      sOnline.CheckedChanged += (s, e) => {
+        bool on = sOnline.Checked;
+        sExtra.Enabled = sExtraT.Enabled = sHub.Enabled = sHubT.Enabled = !on;
+        sEstimate = null; sInfo.Text = ""; StudioButtons();
+      };
       sConsent = new CheckBox { Text = "This is my voice, or the person in the clips agreed to this", AutoSize = true, Margin = new Padding(3, 6, 3, 3) };
       AddRow(gS, (Label)null, sConsent);
       sKey = new TextBox { Width = 330, UseSystemPasswordChar = true, Margin = new Padding(3, 5, 3, 3) };
@@ -670,7 +679,7 @@ namespace Casters {
             if (best == null) sInfo.Text = Str(m, "why") == "none"
               ? "RunPod didn't list any of the GPUs the studio runs on (H200, H100). Check that your API key can read RunPod's GPU list, or try again later."
               : "The GPUs the studio runs on (H200, H100) are all taken on RunPod right now. Try again in a while.";
-            else sInfo.Text = (Bool(m, "short") ? "Your RunPod balance ($" + Num(m, "balance").ToString("0.00") + ") won't cover this: add some credit on runpod.io first. " : "") + Fmt(Num(m, "lines")) + " lines (" + Fmt(Num(m, "players")) + " player names, " + Fmt(Num(m, "teams")) + " teams)." + hubNote + " Cheapest GPU free now: " + Str(best, "name") + " at $" + Num(best, "price").ToString("0.00") + " an hour: about " + Hours(Num(best, "minutes")) + ", about $" + Num(best, "cost").ToString("0.00") + " in all. If that one's taken, the next cheapest is used." + (m.ContainsKey("balance") && m["balance"] != null && !Bool(m, "short") ? " Your RunPod balance: $" + Num(m, "balance").ToString("0.00") + "." : "");
+            else sInfo.Text = (Bool(m, "short") ? "Your RunPod balance ($" + Num(m, "balance").ToString("0.00") + ") won't cover this: add some credit on runpod.io first. " : "") + Fmt(Num(m, "lines")) + (Bool(m, "online") ? " lines (online play: no names, no season lines)." : " lines (" + Fmt(Num(m, "players")) + " player names, " + Fmt(Num(m, "teams")) + " teams).") + hubNote + " Cheapest GPU free now: " + Str(best, "name") + " at $" + Num(best, "price").ToString("0.00") + " an hour: about " + Hours(Num(best, "minutes")) + ", about $" + Num(best, "cost").ToString("0.00") + " in all. If that one's taken, the next cheapest is used." + (m.ContainsKey("balance") && m["balance"] != null && !Bool(m, "short") ? " Your RunPod balance: $" + Num(m, "balance").ToString("0.00") + "." : "");
             if (best != null) {
               var st = Obj(m, "storage");
               string more = !Bool(m, "image") ? " (The GPU installs the voice model first, about 20 minutes: the studio's ready-made setup isn't published yet.)" : "";
@@ -966,7 +975,7 @@ namespace Casters {
       if (pack == null) return;
       // the caster's name: the pack's own, or the one it was made with here
       string named = null;
-      foreach (var k in Packs()) if (string.Equals(Str(k, "name"), pack, StringComparison.OrdinalIgnoreCase)) named = Str(k, "caster");
+      foreach (var k in Packs()) if (string.Equals(Str(k, "name"), pack, StringComparison.OrdinalIgnoreCase)) { named = Str(k, "caster"); sOnline.Checked = Bool(k, "online"); }
       foreach (var v in sVoices) if (string.Equals(Str(v, "name"), pack, StringComparison.OrdinalIgnoreCase) && Obj(v, "caster") != null) { if (named == null) named = Str(Obj(v, "caster"), "name"); sCasterSay.Text = Str(Obj(v, "caster"), "say") ?? ""; }
       sCaster.Text = named ?? "";
       foreach (var v in sVoices) {
@@ -1009,7 +1018,7 @@ namespace Casters {
     void StudioPrice() {
       if (S == null || sKey.Text.Trim().Length == 0) { sInfo.Text = "Paste your RunPod API key first."; return; }
       sPrice.Text = "Checking..."; sPrice.Enabled = false;
-      engine.Send(new Dictionary<string, object> { { "cmd", "studio-estimate" }, { "key", sKey.Text.Trim() }, { "addonPack", AddonOf() }, { "hub", sHub.Visible && sHub.Checked }, { "hubTeams", sHubT.Visible && sHubT.Checked }, { "extra", sExtra.Text }, { "extraTeams", sExtraT.Text }, { "keepModel", sKeep.Checked }, { "caster", sCaster.Text.Trim() } });
+      engine.Send(new Dictionary<string, object> { { "cmd", "studio-estimate" }, { "key", sKey.Text.Trim() }, { "addonPack", AddonOf() }, { "hub", sHub.Visible && sHub.Checked }, { "hubTeams", sHubT.Visible && sHubT.Checked }, { "extra", sExtra.Text }, { "extraTeams", sExtraT.Text }, { "keepModel", sKeep.Checked }, { "caster", sCaster.Text.Trim() }, { "online", sOnline.Checked } });
     }
     string KeepFile() { string d = Str(S, "dataFolder"); return d == null ? null : Path.Combine(d, "studio-keep-model.txt"); }
     void StudioKeepSave() { try { string f = KeepFile(); if (f == null || S == null) return; if (sKeep.Checked) File.WriteAllText(f, "yes"); else if (File.Exists(f)) File.Delete(f); } catch { } }

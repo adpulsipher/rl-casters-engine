@@ -23,10 +23,11 @@ const RAW = `https://raw.githubusercontent.com/${REPO}/main`;
 // The lines any pack should have: every line with no name in it, with each number, score
 // and speed it can come with. (Names are recorded for the pack's own players and teams,
 // a few lines each, so they aren't counted.)
-function generalLines(spec) {
+function generalLines(spec, online = false) {
   const out = new Map(); // role|text -> { role, cat, text }
   for (const [cat, c] of Object.entries(spec.categories || {})) {
     if (c.fill && !(spec.domains || {})[c.fill]) continue; // a name, a team, the caster
+    if (online && require('./studio').careerOnly(cat, c.fill)) continue; // (2.6: an online pack has no season lines)
     const values = c.fill ? spec.domains[c.fill] : [null];
     for (const tpl of c.templates || []) {
       for (const v of values) {
@@ -39,9 +40,9 @@ function generalLines(spec) {
 }
 const keysOf = (lines) => new Set((lines || []).map((l) => `${l.role}|${pack.norm(l.text)}`));
 // how many of the lines this bank can say the pack hasn't recorded
-function missingFrom(spec, keys) {
+function missingFrom(spec, keys, online = false) {
   let n = 0;
-  for (const k of generalLines(spec).keys()) if (!keys.has(k)) n++;
+  for (const k of generalLines(spec, online).keys()) if (!keys.has(k)) n++;
   return n;
 }
 
@@ -72,7 +73,7 @@ async function scanPacks(dirs) {
       created: m.created || null, includes: m.includes || [], source: m.source || null,
       file: main.file, addons: addons.map((a) => ({ file: a.file, created: a.man.created, lines: (a.man.lines || []).length })),
       sizes: all.map((z) => { try { return fs.statSync(z.file).size; } catch (e) { return 0; } }),
-      missing: missingFrom(spec, keys),
+      missing: missingFrom(spec, keys, !!m.online), online: !!m.online,
     });
   }
   return { packs: out, zips };
@@ -290,7 +291,9 @@ class Settings {
   // it counts too), and, only if asked, everyone in your RL Career Hub save
   // opts: hub (every player in the save), hubTeams (every team in it, not their players),
   // extra / extraTeams (typed: "Name" or "Name=how to say it")
-  studioPick(names, { hub = false, hubTeams = false, extra = '', extraTeams = '' } = {}) {
+  studioPick(names, { hub = false, hubTeams = false, extra = '', extraTeams = '', online = false } = {}) {
+    // 2.6: online play only: no names at all (the teams are Blue and Orange)
+    if (online) return { players: [], teams: [], nPlayers: 0, nTeams: 0, online: true };
     const typed = (v) => [...new Map((Array.isArray(v) ? v : String(v || '').split(/[,\r\n]+/))
       .map((x) => String(x).trim()).filter((x) => x && x.split('=')[0].trim())
       .map((x) => [pack.norm(x.split('=')[0]), x])).values()];
@@ -310,7 +313,7 @@ class Settings {
     const studio = require('./studio');
     const pick = this.studioPick(names, opts);
     const np = pick.nPlayers, nt = pick.nTeams;
-    const full = studio.countLines(C.studioSpec(), new Array(np).fill(0), new Array(nt).fill('x').map((x, i) => x + i), 5, caster);
+    const full = studio.countLines(C.studioSpec(), new Array(np).fill(0), new Array(nt).fill('x').map((x, i) => x + i), 5, caster, !!opts.online);
     if (!addonPack) return full;
     if (!this.packs) await this.state();
     const k = (this.packs || []).find((p) => pack.norm(p.name) === pack.norm(addonPack));
@@ -346,7 +349,7 @@ class Settings {
     const cfg = loadConfig(this.dataDir, () => {});
     const job = {
       name: msg.addonPack || name, clips, texts: msg.texts || {}, consent: true, language: cfg.language || 'en',
-      players: this.lastPick ? this.lastPick.players : [], teams: this.lastPick ? this.lastPick.teams : [], useDefaultNames: true, perPlayer: 5,
+      players: this.lastPick ? this.lastPick.players : [], teams: this.lastPick ? this.lastPick.teams : [], useDefaultNames: !(this.lastPick && this.lastPick.online), online: !!(this.lastPick && this.lastPick.online), perPlayer: 5,
       alreadyIn: msg.addonPack ? this.studioHave(msg.addonPack) : null,
       lines: est.lines, options: est.options, maxPrice: Number(msg.maxPrice) || 99, maxHours: est.best ? est.best.maxHours : 6,
       ref: `v${this.version}`, outDir: this.exeDir, created: new Date().toISOString(),
@@ -614,7 +617,7 @@ class Settings {
           if (!msg.key) return send({ t: 'studio-estimate', error: 'Paste your RunPod API key first.' });
           const studio = require('./studio');
           const names = this.studioNames();
-          const opts = { hub: msg.hub === true, hubTeams: msg.hubTeams === true, extra: msg.extra, extraTeams: msg.extraTeams, caster: msg.caster };
+          const opts = { hub: msg.hub === true, hubTeams: msg.hubTeams === true, extra: msg.extra, extraTeams: msg.extraTeams, caster: msg.caster, online: msg.online === true };
           const hub = opts.hub || opts.hubTeams;
           const pick = this.studioPick(names, opts);
           const lines = await this.studioLines(msg.addonPack, names, opts);
@@ -638,7 +641,7 @@ class Settings {
           this.log(`Studio price: ${lines} lines (${withoutHub} without the RL Career Hub players); cards listed: ${gpus.map((g) => `${g.name} ${g.cloud} $${g.price} ${g.availability}`).join(', ') || 'none'}`);
           return send({
             t: 'studio-estimate', lines, withoutHub, hub, why: est.why, best: est.best, options: est.options.slice(0, 6),
-            players: pick.nPlayers, teams: pick.nTeams,
+            players: pick.nPlayers, teams: pick.nTeams, online: !!pick.online,
             hubPlayers: names.extraPlayers.length, hubTeams: names.extraTeams.length,
             balance: balance ? balance.amount : null, short: !!(balance && balance.prepaid && est.best && balance.amount < est.best.cost * 1.15),
             image, setupMin, storage: vol ? { id: vol.id, dc: vol.dc, size: vol.size || studio.VOLUME_GB, month: Math.round((vol.size || studio.VOLUME_GB) * studio.VOLUME_PRICE * 100) / 100 } : null,

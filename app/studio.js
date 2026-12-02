@@ -142,10 +142,16 @@ async function imageReady(tag = SETUP_ID) {
 
 // ------------------------------------------------------------------ how big, how long, how much
 // the studio's own count (studio_cloud.py expand), for the price before anything is rented
-function countLines(spec, players, teams, perPlayer = 5, caster = false) {
+// 2.6: "Online play only" leaves out the lines about an RL Career Hub season (the same rule as
+// CAREER_CATS / CAREER_FILLS in studio/studio_cloud.py: a test checks they match)
+const CAREER_CATS = /^(intro_(major|regional|worlds)|stage_|series_|season_|table_|drift_(season|table|bracket)|h2h_|form_)/;
+const CAREER_FILLS = new Set(['season', 'streak', 'city', 'bestof', 'run', 'pos', 'goals', 'saves', 'assists', 'demos']);
+const careerOnly = (cat, fill) => CAREER_CATS.test(cat) || CAREER_FILLS.has(fill);
+function countLines(spec, players, teams, perPlayer = 5, caster = false, online = false) {
   const T = new Set(['Blue', 'Orange', ...teams]).size;
   let n = 0;
-  for (const c of Object.values(spec.categories)) {
+  for (const [cat, c] of Object.entries(spec.categories)) {
+    if (online && careerOnly(cat, c.fill)) continue;
     const k = c.templates.length;
     if (c.fill == null) n += k;
     else if (c.fill === 'team') n += T * k;
@@ -359,6 +365,7 @@ class StudioJob {
     const settings = {
       everyone_in_my_clips_agreed: !!j.consent, pack_name: j.name, one_voice: true, language: j.language || 'en',
       players: j.players || [], players_file: j.useDefaultNames ? 'players.txt' : '', teams: j.teams || [], teams_file: j.useDefaultNames ? 'teams.txt' : '',
+      ...(j.online ? { online_only: true } : {}),
       lines_per_player: j.perPlayer || 5, two_takes_for: 'none', clips_dir: 'clips',
       clip_texts: { hype: j.texts.hype || '', lively: j.texts.lively || '', calm: j.texts.calm || '' },
       concurrency: (this.card && this.card.concurrency) || 16, output_dir: '/root/studio-output', port: 8000, server_args: ['--stage-init-timeout', '1800'],
@@ -535,4 +542,4 @@ async function runStudio(jobFile, log, { resume = false, modelRoot = null, dataD
   return resume ? job.resume() : job.run();
 }
 
-module.exports = { RunPod, StudioJob, runStudio, countLines, estimate, setupMinutes, imageReady, GPUS, IMAGE, STUDIO_IMAGE, SETUP_ID, VOLUME_NAME, VOLUME_GB, VOLUME_PRICE };
+module.exports = { RunPod, StudioJob, runStudio, countLines, careerOnly, estimate, setupMinutes, imageReady, GPUS, IMAGE, STUDIO_IMAGE, SETUP_ID, VOLUME_NAME, VOLUME_GB, VOLUME_PRICE };

@@ -71,6 +71,13 @@ instantly.
 
 WHAT'S NEW
 ----------
+New in 2.6.1: voice packs for online play. Make a voice pack has "Online
+play only": the pack leaves out player names, team names other than Blue and
+Orange, and the RL Career Hub season lines (events, the series, the table,
+season stats), which online play never uses: about 2,200 lines instead of
+about 27,700, around half an hour of GPU time. Used in RL Career Hub, the
+live voices say the lines it doesn't have.
+
 New in 2.6: make a voice pack from Settings, a Test button, and updates
 from Settings.
 - Make a voice pack (a new tab in Settings): pick three clips of one voice
@@ -106,7 +113,7 @@ from Settings.
   back, no boost at the back). Only when there are at least two things worth
   saying. (The game doesn't send car positions during a replay, just the
   touches again, so the casters use what they saw the first time.) Checked
-  against 37 matches: 30 of 31 breakdown lines true.
+  against 37 matches: 41 of 47 breakdown lines true.
 - These new lines (about 700 with the names) are in the live voices now. A
   voice pack needs them recorded: select it on the Voice packs tab and click
   "Record missing lines" (about half an hour of GPU time, mostly setting up:
