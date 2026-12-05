@@ -15,6 +15,7 @@ const DEFAULTS = {
   voicePack: 'auto',
   playByPlayPack: 'auto',
   analystPack: 'same',
+  moreCasters: [],
   casters: 'auto',
   twoCasters: 'both',
   careerHub: 'auto',
@@ -46,6 +47,7 @@ const HELP = {
     'units: kph | mph.  rocketLeagueDir: only if the game is not found automatically.',
     'voicePack: auto = use a recorded voice pack (a .zip from the studio notebook next to the exe or in this folder); off = always use live voices.',
     'playByPlayPack / analystPack: which voice pack each caster uses (the easy way: RL Career Casters Settings). playByPlayPack: auto = the newest pack in your language | live | a pack\'s name. analystPack: same = the play-by-play\'s pack does both jobs | live | a pack\'s name (two packs = two casters).',
+    'moreCasters: more casters on the call after the first two (2.6.2): a voice pack for each, by name, or "live" for a live voice, e.g. ["Friend pack", "live"]. There are two live voices, so live casters past the second share them. If analystPack is "same", the first of these is the second caster.',
     'twoCasters: both | roles. With two voices: both = both casters call the game, taking turns a stretch of play at a time, and the one not calling gives the analysis; a big moment is called over the top by the other one. roles = one on play-by-play, one on analysis.',
     'casters: auto | one | two. one = a single caster doing both jobs (a voice pack recorded in one voice); auto = one when the pack says it was recorded with one voice.',
     'careerHub: auto | off. auto = read your RL Career Hub season (event, stage, series, form, season stats) for the calls; it is only ever read, never changed.',
@@ -102,6 +104,9 @@ function loadConfig(dataDir, log, over = null) {
   if (/^live$/i.test(cfg.playByPlayPack)) cfg.playByPlayPack = 'live';
   cfg.analystPack = seat(cfg.analystPack, 'same');
   if (/^(same|live|auto)$/i.test(cfg.analystPack)) cfg.analystPack = cfg.analystPack.toLowerCase();
+  // 2.6.2: more casters: a pack's name or "live" for each
+  cfg.moreCasters = (Array.isArray(cfg.moreCasters) ? cfg.moreCasters : typeof cfg.moreCasters === 'string' && cfg.moreCasters.trim() ? [cfg.moreCasters] : [])
+    .map((v) => String(v === undefined || v === null ? '' : v).trim()).filter(Boolean).map((v) => (/^live$/i.test(v) ? 'live' : v));
   return cfg;
 }
 

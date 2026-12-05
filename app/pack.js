@@ -267,29 +267,41 @@ class PackSet {
   close() { this.voices.forEach((v) => v.close && v.close()); }
 }
 
+// 2.6.2: which live voice says a seat's lines. There are two (the play-by-play's and the
+// analyst's); casters 3, 4 and on take them in turn
+const liveRole = (seat) => (seat === 'pbp' || seat === 'color' ? seat : /^c\d+$/.test(String(seat)) ? (Number(String(seat).slice(1)) % 2 ? 'pbp' : 'color') : 'pbp');
+
 // 2.5: a voice for each seat. The play-by-play's lines come from one voice (a pack, or the
 // live voices) and the analyst's from another: two packs make a two-person booth. Each
-// caster only says lines their own voice has.
+// caster only says lines their own voice has. 2.6.2: as many seats as there are casters
+// (pbp, color, then c3, c4, ...).
 class SeatVoices {
-  constructor({ pbp, color }) {
-    this.seats = { pbp, color };
-    this.strict = !!(pbp.strict && color.strict);
+  constructor(seats) {
+    const { pbp, color } = seats;
+    this.seats = { ...seats };
+    const all = Object.values(this.seats);
+    this.strict = all.every((v) => v.strict);
     const cast = (v, role) => (v.strict && v.info && v.info.casters ? v.info.casters[v.info.oneVoice ? 'pbp' : role] || v.info.casters.pbp : null);
-    const main = pbp.strict ? pbp.info : color.strict ? color.info : {};
-    const packs = [pbp, color].filter((v) => v.strict);
+    const main = (all.find((v) => v.strict) || {}).info || {};
+    const packs = all.filter((v) => v.strict);
     const uniq = (k) => [...new Set(packs.flatMap((v) => (v.info && v.info[k]) || []))];
     this.info = {
       ...main, oneVoice: false, seats: true,
       name: [...new Set(packs.map((v) => v.info.name))].join(' + ') || 'live voices',
-      casters: { pbp: cast(pbp, 'pbp'), color: cast(color, 'color') },
+      casters: Object.fromEntries(Object.entries(this.seats).map(([s, v]) => [s, cast(v, liveRole(s))])),
       // the names a pack has recorded: the play-by-play's pack first (it says most of them)
       players: pbp.strict ? (pbp.info.players || []) : uniq('players'), teams: pbp.strict ? (pbp.info.teams || []) : uniq('teams'),
     };
+    void color;
   }
   // (2.5: with two casters a line goes to its seat, whatever its job; a pack looks it up as
   // written, the live voice says it in that seat's voice)
-  of(c) { return this.seats[c && (c.seat || c.role) === 'color' ? 'color' : 'pbp']; }
-  pass(c) { const v = this.of(c); return v.strict || !c || !c.seat ? c : { ...c, role: c.seat }; }
+  of(c) {
+    const s = c && c.seat;
+    if (s && this.seats[s]) return this.seats[s];
+    return this.seats[c && (c.seat || c.role) === 'color' && this.seats.color ? 'color' : 'pbp'];
+  }
+  pass(c) { const v = this.of(c); return v.strict || !c || !c.seat ? c : { ...c, role: liveRole(c.seat) }; }
   isPack(role) { return !!this.seats[role === 'color' ? 'color' : 'pbp'].strict; }
   // a line exists: a pack has to have recorded it; the live voices can say anything
   recorded(c) { const v = this.of(c); return v.strict ? v.has(c) : true; }
@@ -300,7 +312,7 @@ class SeatVoices {
   prefetch(c, p) { const v = this.of(c); if (v.prefetch) v.prefetch(this.pass(c), p); }
   // can this seat say any line (two casters both calling the game)? the live voice can, and a
   // pack recorded in one voice; a pack with a separate analyst only has its own lines
-  canDoBoth(seat) { const v = this.seats[seat]; return !v.strict || !!(v.info && v.info.oneVoice); }
+  canDoBoth(seat) { const v = this.seats[seat]; return !!v && (!v.strict || !!(v.info && v.info.oneVoice)); }
   dropBackground() { for (const v of new Set(Object.values(this.seats))) if (v.dropBackground) v.dropBackground(); }
   get queued() { return [...new Set(Object.values(this.seats))].reduce((a, v) => a + (v.queued || 0), 0); }
   get busy() { return [...new Set(Object.values(this.seats))].some((v) => v.busy); }
@@ -312,4 +324,4 @@ class SeatVoices {
 // what language a pack is recorded in (packs from before 2.5 don't say: English)
 const languageOf = (man) => (man && /^fr/i.test(String(man.language || '')) ? 'fr' : 'en');
 
-module.exports = { PACK_TYPE, findPackZips, addonsFor, importPack, PackVoice, PackSet, SeatVoices, languageOf, norm, keyOf, openZip, listEntries, readEntry, readManifest };
+module.exports = { PACK_TYPE, findPackZips, addonsFor, importPack, PackVoice, PackSet, SeatVoices, liveRole, languageOf, norm, keyOf, openZip, listEntries, readEntry, readManifest };

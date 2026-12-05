@@ -532,6 +532,136 @@ class StudioJob {
   }
 }
 
+// 2.6.2: a batch: several packs (new ones, add-ons, any mix) one after another on ONE GPU. It's
+// rented and set up once, the voice model loaded once; each pack is sent, recorded, downloaded,
+// then the GPU gets ready for the next (POST /next). One pack going wrong doesn't stop the rest.
+// The batch file: { jobs: [job.json, ...], options: the combined estimate's GPUs, keepModel, maxPrice }
+class StudioBatch {
+  constructor(batchFile, { key, log, modelRoot = null, dataDir = null } = {}) {
+    this.file = batchFile;
+    this.batch = JSON.parse(fs.readFileSync(batchFile, 'utf8'));
+    this.statusFile = batchFile.replace(/\.json$/i, '') + '.status.json';
+    this.cancelFile = batchFile.replace(/\.json$/i, '') + '.cancel';
+    this.key = key; this.log = log || (() => {});
+    this.jobs = this.batch.jobs.map((f) => {
+      const j = new StudioJob(f, { key, log: this.log });
+      j.modelRoot = modelRoot; j.dataDir = dataDir;
+      j.cancelled = () => this.cancelled() || fs.existsSync(j.cancelFile);
+      return j;
+    });
+    this.status = { phase: 'starting', message: 'Starting...', at: 0, count: this.jobs.length, cost: 0, started: Date.now(), pod: null, gpu: null, price: 0, pid: process.pid,
+      packs: this.jobs.map((j) => ({ name: j.job.name, phase: 'queued', message: 'Waiting its turn.' })) };
+  }
+  cancelled() { return fs.existsSync(this.cancelFile); }
+  save(patch) {
+    Object.assign(this.status, patch || {});
+    const lead = this.jobs[0];
+    if (lead.podAt && this.status.price) this.status.cost = Math.round(((lead.spent || 0) + ((Date.now() - lead.podAt) / 3600000) * this.status.price) * 100) / 100;
+    try { fs.writeFileSync(this.statusFile + '.tmp', JSON.stringify(this.status, null, 1)); fs.renameSync(this.statusFile + '.tmp', this.statusFile); } catch (e) {}
+  }
+  pack(i, patch) { Object.assign(this.status.packs[i], patch); this.save({}); }
+  // a pack's own status is mirrored into the batch's, so Settings shows one place
+  watch(i) {
+    const j = this.jobs[i], save = j.save.bind(j);
+    j.save = (patch) => {
+      save(patch);
+      const st = j.status;
+      this.pack(i, { phase: st.phase, message: st.message, done: st.done, total: st.total });
+      // (the queue's own phase follows the pack being made, but a pack that's done or didn't work
+      // isn't the queue being done)
+      const ph = /^(finished|failed|cancelled|download-failed|queued)$/.test(st.phase) ? 'working' : st.phase;
+      this.save({ phase: ph, done: st.done, total: st.total, ...(patch && patch.message ? { message: `Pack ${i + 1} of ${this.jobs.length} (${j.job.name}): ${patch.message}` } : {}) });
+    };
+  }
+  async run() {
+    const lead = this.jobs[0];
+    this.jobs.forEach((_, i) => this.watch(i));
+    let ok = 0;
+    try {
+      // the clips written down here first, every pack's, before anything is rented
+      for (const j of this.jobs) { lead.check(); await j.writeDown(); j.save({ phase: 'queued', message: 'Waiting its turn.' }); }
+      lead.job.options = this.batch.options && this.batch.options.length ? this.batch.options : lead.job.options;
+      if (this.batch.keepModel != null) lead.job.keepModel = this.batch.keepModel;
+      if (this.batch.maxPrice) lead.job.maxPrice = this.batch.maxPrice;
+      lead.job.lines = this.jobs.reduce((n, j) => n + (j.job.lines || 0), 0) || lead.job.lines;
+      const rentOne = async () => {
+        await lead.rent();
+        this.save({ pod: lead.pod, gpu: lead.status.gpu, price: lead.status.price });
+        await lead.waitReady();
+      };
+      await rentOne();
+      for (let i = 0; i < this.jobs.length; i++) {
+        const j = this.jobs[i];
+        this.save({ at: i });
+        for (let tries = 0; ; tries++) {
+          if (j !== lead) Object.assign(j, { pod: lead.pod, base: lead.base, token: lead.token, card: lead.card, podAt: Date.now(), spent: 0 });
+          j.save({ pod: lead.pod, gpu: lead.status.gpu, price: lead.status.price });
+          try {
+            await j.upload();
+            const result = await j.record();
+            const file = await j.download(result);
+            const copied = j.copyToCloud(file);
+            j.save({ phase: 'finished', message: `Ready: ${path.basename(file)}${copied ? ', with a copy in your cloud folder' : ''}.`, file, copied: copied || null, token: null });
+            this.pack(i, { file });
+            ok++;
+            break;
+          } catch (e) {
+            if (e.cancel) throw e;
+            // the first pack finds a GPU that can't be used: another one, like a single pack
+            if (e.badGpu && i === 0 && tries < 2) {
+              this.log(`Studio: ${e.message} Renting another one.`);
+              const bad = lead.card;
+              await lead.finish().catch(() => {});
+              lead.spent = lead.status.cost || 0; lead.podAt = 0; lead.pod = null;
+              const o = lead.job.options || [];
+              if (bad && o.length > 1) lead.job.options = [...o.filter((g) => !(g.id === bad.id && g.cloud === bad.cloud)), ...o.filter((g) => g.id === bad.id && g.cloud === bad.cloud)];
+              await rentOne();
+              continue;
+            }
+            j.save({ phase: 'failed', message: e.message, error: e.message, token: null });
+            this.log(`Studio: batch pack ${j.job.name} didn't work: ${e.message}`);
+            // the GPU itself gone: the rest can't be made on it
+            if (/Lost touch|stopped while starting|did not start/.test(e.message)) throw e;
+            break;
+          }
+        }
+        if (i < this.jobs.length - 1) {
+          try { await lead.agent('POST', '/next', '{}', { timeout: 30000 }); } catch (e) {
+            // (the studio on the GPU comes from GitHub: one from before the queue doesn't know this step)
+            const old = /no such thing|404/i.test(e.message);
+            const err = new Error(old ? "The studio on GitHub is older than these casters and can't make a queue (it has no next-pack step). Make the packs one at a time for now, or update the studio on GitHub."
+              : `The GPU couldn't get ready for the next pack (${e.message}).`);
+            throw err;
+          }
+        }
+      }
+      await lead.finish().catch(() => {});
+      const failed = this.jobs.length - ok;
+      const msg = `${ok} of ${this.jobs.length} pack${this.jobs.length === 1 ? '' : 's'} made${failed ? ` (${failed} didn't work: see each one)` : ''}. The GPU was deleted. The casters use them the next time they start.`;
+      this.save({ phase: failed && !ok ? 'failed' : 'finished', message: msg });
+      lead.notify(ok ? 'Your voice packs are ready' : "The voice packs didn't work", msg);
+      return failed ? 1 : 0;
+    } catch (e) {
+      await lead.finish().catch(() => {});
+      for (const [i, j] of this.jobs.entries()) {
+        if (!['finished', 'failed'].includes(this.status.packs[i].phase)) j.save({ phase: e.cancel ? 'cancelled' : 'failed', message: e.cancel ? 'Cancelled.' : `Not made: ${e.message}`, token: null });
+      }
+      const msg = e.cancel ? `Cancelled. ${ok} pack${ok === 1 ? ' was' : 's were'} made before that. The GPU was deleted.` : `${e.message} ${ok} pack${ok === 1 ? ' was' : 's were'} made before that. The GPU was deleted.`;
+      this.save({ phase: e.cancel ? 'cancelled' : 'failed', message: msg, error: e.cancel ? null : e.message });
+      if (!e.cancel) lead.notify('Voice packs: something went wrong', msg);
+      return 1;
+    }
+  }
+}
+
+// "RL Career Casters.exe --studio-batch <batch.json>"
+async function runBatch(batchFile, log, { modelRoot = null, dataDir = null } = {}) {
+  const key = process.env.RLCC_RUNPOD_KEY || '';
+  delete process.env.RLCC_RUNPOD_KEY;
+  if (!key) { log('Studio: no RunPod key'); return 1; }
+  return new StudioBatch(batchFile, { key, log, modelRoot, dataDir }).run();
+}
+
 // "RL Career Casters.exe --studio <job.json>" (the key comes in RLCC_RUNPOD_KEY, never on disk)
 async function runStudio(jobFile, log, { resume = false, modelRoot = null, dataDir = null } = {}) {
   const key = process.env.RLCC_RUNPOD_KEY || '';
@@ -542,4 +672,4 @@ async function runStudio(jobFile, log, { resume = false, modelRoot = null, dataD
   return resume ? job.resume() : job.run();
 }
 
-module.exports = { RunPod, StudioJob, runStudio, countLines, careerOnly, estimate, setupMinutes, imageReady, GPUS, IMAGE, STUDIO_IMAGE, SETUP_ID, VOLUME_NAME, VOLUME_GB, VOLUME_PRICE };
+module.exports = { RunPod, StudioJob, StudioBatch, runStudio, runBatch, countLines, careerOnly, estimate, setupMinutes, imageReady, GPUS, IMAGE, STUDIO_IMAGE, SETUP_ID, VOLUME_NAME, VOLUME_GB, VOLUME_PRICE };

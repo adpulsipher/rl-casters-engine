@@ -80,6 +80,10 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   }
 
   // 2.6: making a voice pack on a rented GPU (started, out of sight, by the settings window)
+  if (argv.includes('--studio-batch')) {
+    try { return await require('./studio').runBatch(argValue(argv, '--studio-batch'), log, { modelRoot: path.join(dataDir, 'model'), dataDir }); }
+    catch (e) { log(`Studio batch: ${e.stack || e.message}`); return 1; }
+  }
   if (argv.includes('--studio')) {
     try { return await require('./studio').runStudio(argValue(argv, '--studio'), log, { resume: argv.includes('--resume'), modelRoot: path.join(dataDir, 'model'), dataDir }); }
     catch (e) { log(`Studio: ${e.message}`); return 1; }
@@ -152,8 +156,13 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
   // seat - two packs make a two-person booth - and only packs in the casters' language)
   const LANG = { en: 'English', fr: 'French' };
   const seatChoice = cfg.voicePack === 'off' ? { pbp: 'live', color: 'live' } : { pbp: cfg.playByPlayPack, color: cfg.analystPack };
+  // 2.6.2: more casters on the call (casters 3, 4, ...); with the analyst set to "same", the first
+  // of them is the second caster
+  let more = cfg.voicePack === 'off' ? cfg.moreCasters.map(() => 'live') : [...(cfg.moreCasters || [])];
+  if (more.length && seatChoice.color === 'same') { seatChoice.color = more[0]; more = more.slice(1); }
   const seatPack = { pbp: null, color: null };
-  if (seatChoice.pbp !== 'live' || seatChoice.color !== 'live') {
+  const morePack = more.map(() => null);
+  if (seatChoice.pbp !== 'live' || seatChoice.color !== 'live' || more.some((x) => x !== 'live')) {
     const packsDir = path.join(dataDir, 'packs');
     try {
       const zips = await pack.findPackZips([exeDir, dataDir]);
@@ -195,16 +204,17 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
         return t;
       };
       seatPack.pbp = await load(seatChoice.pbp, 'play-by-play');
-      seatPack.color = seatChoice.color === 'same' ? seatPack.pbp : await load(seatChoice.color, 'analyst');
-      if (seatPack.pbp || seatPack.color) log('Players or teams that are not in a pack get the casters\' general lines.');
+      seatPack.color = seatChoice.color === 'same' ? seatPack.pbp : await load(seatChoice.color, more.length || cfg.moreCasters.length ? 'second caster' : 'analyst');
+      for (let i = 0; i < more.length; i++) morePack[i] = await load(more[i], `caster ${i + 3}`);
+      if (seatPack.pbp || seatPack.color || morePack.some(Boolean)) log('Players or teams that are not in a pack get the casters\' general lines.');
       else if (mains.length && !ofLang.length) log(`The voice packs here are recorded in ${LANG[cfg.language === 'en' ? 'fr' : 'en']}, so the ${LANG[cfg.language]} live voices are used.`);
-    } catch (e) { log(`Could not load the voice pack (${e.message}). Using live voices instead.`); seatPack.pbp = seatPack.color = null; }
+    } catch (e) { log(`Could not load the voice pack (${e.message}). Using live voices instead.`); seatPack.pbp = seatPack.color = null; morePack.fill(null); }
   }
 
   // the live voices, for any caster without a pack (2.5: and to say your name, callMyName)
   let live = null;
   const nameLive = cfg.callMyName && !!cfg.myName;
-  if (!seatPack.pbp || !seatPack.color || nameLive) {
+  if (!seatPack.pbp || !seatPack.color || morePack.some((v) => !v) || nameLive) {
     const other = cfg.playByPlay === 'male' ? 'female' : 'male';
     const roles = { pbp: { voice: cfg.playByPlay }, color: { voice: other } };
     if (cfg.language === 'fr') {
@@ -244,11 +254,22 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
       }
     }
   }
-  const tts = seatPack.pbp && seatPack.color === seatPack.pbp ? seatPack.pbp
-    : !seatPack.pbp && !seatPack.color ? live
-      : new pack.SeatVoices({ pbp: seatPack.pbp || live, color: seatPack.color || live });
-  if (seatPack.pbp && seatPack.pbp === seatPack.color) log('Both casters are set to the same voice pack, so one caster calls the match. For two casters, pick a different pack (or the live voice) for the analyst in RL Career Casters Settings. An add-on is part of its pack, the same voice.');
-  if (tts.info && tts.info.seats) log(`Two casters: ${seatPack.pbp ? `"${seatPack.pbp.info.name}"` : 'the live voice'} on play-by-play, ${seatPack.color ? `"${seatPack.color.info.name}"` : 'the live voice'} on analysis.`);
+  // (2.6.2: casters 3, 4, ... sit in seats c3, c4, ...)
+  const extraSeats = morePack.map((v, i) => [`c${i + 3}`, v]);
+  const tts = !extraSeats.length && seatPack.pbp && seatPack.color === seatPack.pbp ? seatPack.pbp
+    : !extraSeats.length && !seatPack.pbp && !seatPack.color ? live
+      : new pack.SeatVoices({ pbp: seatPack.pbp || live, color: seatPack.color || live, ...Object.fromEntries(extraSeats.map(([s, v]) => [s, v || live])) });
+  const nSeats = tts.seats ? Object.keys(tts.seats).length : 2;
+  const NUM = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+  const casters = (n) => `${NUM[n] || n} casters`;
+  if (!extraSeats.length && seatPack.pbp && seatPack.pbp === seatPack.color) log('Both casters are set to the same voice pack, so one caster calls the match. For two casters, pick a different pack (or the live voice) for the analyst in RL Career Casters Settings. An add-on is part of its pack, the same voice.');
+  if (tts.info && tts.info.seats && !extraSeats.length) log(`Two casters: ${seatPack.pbp ? `"${seatPack.pbp.info.name}"` : 'the live voice'} on play-by-play, ${seatPack.color ? `"${seatPack.color.info.name}"` : 'the live voice'} on analysis.`);
+  if (extraSeats.length) {
+    const who = (v) => (v ? `"${v.info.name}"` : 'a live voice');
+    log(`${casters(nSeats)} on the call: ${[seatPack.pbp, seatPack.color, ...morePack].map(who).join(', ')}.`);
+    const live2 = [seatPack.pbp, seatPack.color, ...morePack].filter((v) => !v).length;
+    if (live2 > 2) log('There are two live voices, so the live casters past the second share them.');
+  }
 
   const player = new Player({ log, recordFile: recordFile && path.resolve(recordFile), silent: argv.includes('--silent'), basicAudio: cfg.audio === 'basic' || argv.includes('--basic-audio') });
   await player.start(cfg.volume);
@@ -264,10 +285,12 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
     : tts.strict ? { pbp: 'Play-by-play', color: 'Analyst     ' }
     : { pbp: cfg.playByPlay === 'male' ? 'Male caster ' : 'Female caster', color: cfg.playByPlay === 'male' ? 'Female caster' : 'Male caster ' };
   // 2.5: two voices that can each say any line: both call the game, taking turns (twoCasters)
-  const duo = !oneVoice && cfg.twoCasters !== 'roles' && (tts.seats ? tts.canDoBoth('pbp') && tts.canDoBoth('color') : !tts.strict);
+  const duo = !oneVoice && cfg.twoCasters !== 'roles' && (tts.seats ? Object.keys(tts.seats).every((s) => tts.canDoBoth(s)) : !tts.strict);
   if (duo && tts.seats) { label.pbp = seatName('pbp') || 'Caster 1   '; label.color = seatName('color') || 'Caster 2   '; }
-  if (duo) log('Two casters calling the game: they take turns a stretch of play at a time, and the other one jumps in on the big moments.');
-  else if (tts.seats && cfg.twoCasters !== 'roles') log('Two casters: one on play-by-play, one on analysis (a pack with its own analyst only has the lines for its own job).');
+  // (2.6.2: casters 3, 4, ...)
+  for (const [s] of extraSeats) label[s] = seatName(s) || `Caster ${s.slice(1)}`.padEnd(11);
+  if (duo) log(`${casters(nSeats)} calling the game: they take turns a stretch of play at a time, and ${nSeats > 2 ? 'another' : 'the other'} one jumps in on the big moments.`);
+  else if (tts.seats && cfg.twoCasters !== 'roles') log(`${casters(nSeats)}: one on play-by-play, ${nSeats > 2 ? 'the rest' : 'one'} on analysis (a pack with its own analyst only has the lines for its own job).`);
   // 2.5: your name in the calls about you; with a pack, the live voice says it just before the
   // pack's line, so it's made now, in each caster's live voice and mood, ready for the match
   const nameVoice = nameLive && live && tts !== live ? live : null;

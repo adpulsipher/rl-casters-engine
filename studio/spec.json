@@ -3141,303 +3141,6 @@
     "Hello, hello. {caster} on the mic, and we're just about ready to go."
    ]
   },
-  "x_goal_credit": {
-   "role": "pbp",
-   "mood": "lively",
-   "fill": null,
-   "templates": [
-    "You just have to tip your cap to that finish.",
-    "Honestly, nobody's saving that one.",
-    "That's just a great goal. Nothing more to it.",
-    "Perfect placement. The keeper had no chance.",
-    "That's top-class finishing, plain and simple.",
-    "You can't defend that. It's too good.",
-    "Sometimes you just have to say well played.",
-    "That's a goal they'll be showing on the highlights."
-   ]
-  },
-  "x_goal_credit_yes": {
-   "role": "color",
-   "mood": "lively",
-   "fill": null,
-   "templates": [
-    "Totally. That's a world-class finish.",
-    "Couldn't agree more. Perfect execution.",
-    "Exactly. Some goals you just applaud.",
-    "No arguments here. That was clinical.",
-    "Right. Everything about that was perfect.",
-    "Yeah. The defense did nothing wrong there."
-   ]
-  },
-  "x_goal_credit_no": {
-   "role": "color",
-   "mood": "lively",
-   "fill": null,
-   "templates": [
-    "Hold on, I'd put some of that on the defense.",
-    "I don't know. The keeper was way out of position.",
-    "Great finish, sure, but look how much space there was.",
-    "Come on, the rotation left the net wide open.",
-    "I'm not so sure. That's a save I'd want made.",
-    "I'd look at the defense first. Nobody challenged."
-   ]
-  },
-  "x_goal_blame": {
-   "role": "pbp",
-   "mood": "lively",
-   "fill": null,
-   "templates": [
-    "The defense will not enjoy watching that back.",
-    "Where was the rotation there?",
-    "That's a defensive breakdown, plain and simple.",
-    "Somebody has to challenge that. Nobody did.",
-    "Way too much space. You can't give that up.",
-    "Two players went for the same ball, and that's the result.",
-    "That's a goal you just can't concede.",
-    "Nobody was home at the back there."
-   ]
-  },
-  "x_goal_blame_yes": {
-   "role": "color",
-   "mood": "lively",
-   "fill": null,
-   "templates": [
-    "Agreed. Nobody was home at the back.",
-    "Exactly. The rotation fell apart.",
-    "Yeah, that one's on the defense.",
-    "Right. Way too easy.",
-    "They'll be fixing that in the review, for sure.",
-    "Totally. You can't leave the net like that."
-   ]
-  },
-  "x_goal_blame_no": {
-   "role": "color",
-   "mood": "lively",
-   "fill": null,
-   "templates": [
-    "Give the attacker some credit. That was a great finish.",
-    "I don't know, I think that was just a really good goal.",
-    "Come on, that's a perfect shot. What can you do?",
-    "I'm going to disagree. That was too good to stop.",
-    "Harsh. Sometimes the attack just wins.",
-    "I'd give the credit to the finish, not blame the defense."
-   ]
-  },
-  "x_save_credit": {
-   "role": "pbp",
-   "mood": "lively",
-   "fill": null,
-   "templates": [
-    "That save might have just changed this game.",
-    "Saves like that win matches.",
-    "That's a game-saving stop right there.",
-    "What a stop. That could be the moment of the match.",
-    "That's why you keep someone back in net."
-   ]
-  },
-  "x_save_credit_yes": {
-   "role": "color",
-   "mood": "lively",
-   "fill": null,
-   "templates": [
-    "Absolutely. That's a momentum save.",
-    "Agreed. That's worth as much as a goal.",
-    "Big time. That changes the whole mood.",
-    "No question. That's elite goalkeeping.",
-    "Yep. Everyone will remember that one."
-   ]
-  },
-  "x_save_credit_no": {
-   "role": "color",
-   "mood": "lively",
-   "fill": null,
-   "templates": [
-    "Good save, but it looked harder than it was.",
-    "I'd say the shot was right at the keeper, honestly.",
-    "Nice save, sure. Game-changing? Let's not get carried away.",
-    "I don't know. Better placement and that's in.",
-    "Solid save, but it was a pretty tame shot."
-   ]
-  },
-  "x_save_shot": {
-   "role": "pbp",
-   "mood": "lively",
-   "fill": null,
-   "templates": [
-    "That shot has to be better than that.",
-    "That's a chance you have to bury.",
-    "Better placement and that's a goal.",
-    "A big chance goes begging there."
-   ]
-  },
-  "x_save_shot_yes": {
-   "role": "color",
-   "mood": "lively",
-   "fill": null,
-   "templates": [
-    "Yeah, that's a big miss in a big moment.",
-    "Agreed. You don't get many looks like that.",
-    "Right. They'll want that one back.",
-    "Exactly. Corner of the net and it's in."
-   ]
-  },
-  "x_save_shot_no": {
-   "role": "color",
-   "mood": "lively",
-   "fill": null,
-   "templates": [
-    "Hey, give the keeper some credit there.",
-    "I don't think so. That was a great save, full stop.",
-    "Harsh. The keeper read it perfectly.",
-    "Come on, that was a quality stop."
-   ]
-  },
-  "x_next": {
-   "role": "pbp",
-   "mood": "lively",
-   "fill": null,
-   "templates": [
-    "Next goal feels massive here.",
-    "Whoever scores next takes control of this one.",
-    "This feels like a one-goal game to me.",
-    "One mistake decides this, I think."
-   ]
-  },
-  "x_next_yes": {
-   "role": "color",
-   "mood": "calm",
-   "fill": null,
-   "templates": [
-    "Completely. Nobody wants to blink.",
-    "Agreed. It's that tight.",
-    "Yeah, the margins are tiny right now.",
-    "For sure. Every touch matters."
-   ]
-  },
-  "x_next_no": {
-   "role": "color",
-   "mood": "calm",
-   "fill": null,
-   "templates": [
-    "I'm not so sure. There's plenty of time left.",
-    "I think there are a few more goals in this yet.",
-    "These teams can both score in bunches.",
-    "I don't buy it. This could open right up."
-   ]
-  },
-  "x_behind": {
-   "role": "pbp",
-   "mood": "lively",
-   "fill": null,
-   "templates": [
-    "The team behind needs to start taking some risks.",
-    "Time to push more players forward, I think.",
-    "They can't wait for a chance. They have to make one."
-   ]
-  },
-  "x_behind_yes": {
-   "role": "color",
-   "mood": "calm",
-   "fill": null,
-   "templates": [
-    "Agreed. Playing it safe won't get it back.",
-    "Yep. Fortune favors the brave.",
-    "Right. Sitting back isn't working."
-   ]
-  },
-  "x_behind_no": {
-   "role": "color",
-   "mood": "calm",
-   "fill": null,
-   "templates": [
-    "No, stay patient. There's still time.",
-    "I disagree. One goal and they're right back in it.",
-    "Not yet. Push too hard and it's over."
-   ]
-  },
-  "x_wrap_deserved": {
-   "role": "pbp",
-   "mood": "calm",
-   "fill": null,
-   "templates": [
-    "The better team won today. No doubt.",
-    "That was a deserved win.",
-    "They earned every bit of that one."
-   ]
-  },
-  "x_wrap_deserved_yes": {
-   "role": "color",
-   "mood": "calm",
-   "fill": null,
-   "templates": [
-    "Agreed. They found another gear when it mattered.",
-    "No arguments. They earned it.",
-    "Yep. That's a statement result."
-   ]
-  },
-  "x_wrap_deserved_no": {
-   "role": "color",
-   "mood": "calm",
-   "fill": null,
-   "templates": [
-    "I'm not so sure. There were stretches that could've gone either way.",
-    "Deserved? I'd say they were a bit lucky.",
-    "The scoreline flatters them a little."
-   ]
-  },
-  "x_wrap_close": {
-   "role": "pbp",
-   "mood": "calm",
-   "fill": null,
-   "templates": [
-    "That could have gone either way.",
-    "Honestly, there was nothing between these two.",
-    "What a tight one. A coin flip of a game."
-   ]
-  },
-  "x_wrap_close_yes": {
-   "role": "color",
-   "mood": "calm",
-   "fill": null,
-   "templates": [
-    "Completely. Tiny margins.",
-    "Agreed. Either team could have won that.",
-    "Right. One bounce decided it."
-   ]
-  },
-  "x_wrap_close_no": {
-   "role": "color",
-   "mood": "calm",
-   "fill": null,
-   "templates": [
-    "I don't know. I think the winners did just enough.",
-    "Either way? The better team found a way.",
-    "I disagree. The winners were in control at the end."
-   ]
-  },
-  "x_back_give": {
-   "role": "pbp",
-   "mood": "calm",
-   "fill": null,
-   "templates": [
-    "Fair enough. You might be right.",
-    "Okay, I'll give you that.",
-    "That's a fair point.",
-    "Alright, alright. I'll take that."
-   ]
-  },
-  "x_back_hold": {
-   "role": "pbp",
-   "mood": "calm",
-   "fill": null,
-   "templates": [
-    "We'll have to agree to disagree.",
-    "I'm sticking with my take.",
-    "You won't change my mind on that one.",
-    "Hmm. I'm still not convinced.",
-    "Let's just say we see it differently."
-   ]
-  },
   "wrap_comeback": {
    "role": "color",
    "mood": "calm",
@@ -3673,6 +3376,1022 @@
     "And the last man back had no boost to get there.",
     "No boost at the back, and that's the difference."
    ]
+  },
+  "x_goal_credit": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "What a goal. What a goal.",
+    "No chance. Nobody's saving that.",
+    "That's just cinema, that.",
+    "Oh my days. Where do you even start?",
+    "Fair play. That's just too good."
+   ]
+  },
+  "x_goal_credit_yes": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Nah, nothing you can do there.",
+    "Unsaveable. Completely.",
+    "Yep. Sometimes you just tip your hat.",
+    "That's going in against anyone."
+   ]
+  },
+  "x_goal_credit_no": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "I'll be honest, I think that's savable.",
+    "Ehh, the defender was in two minds there, though.",
+    "Great finish, but they had way too much time.",
+    "I'll be the bad guy. That should be a save."
+   ]
+  },
+  "x_goal_blame": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Oh, they're gonna hate that replay.",
+    "Where's the defense? Seriously, where is it?",
+    "That's way too easy. Way too easy.",
+    "Somebody got caught out the game there."
+   ]
+  },
+  "x_goal_blame_yes": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Yeah, nobody even challenged. Nobody.",
+    "Completely out the game. Not good enough.",
+    "Oh, that's a voice chat argument waiting to happen.",
+    "Yep. That one's on the defense."
+   ]
+  },
+  "x_goal_blame_no": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "I don't know. You've gotta credit the attack there.",
+    "Nah, what were they meant to do? Honestly?",
+    "Eh, that's harsh. That was a great goal.",
+    "I'll defend the defense here. That's just good play."
+   ]
+  },
+  "x_save_credit": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "What a save. What a save.",
+    "That could be a match-winning save, that.",
+    "How is that saved? How?"
+   ]
+  },
+  "x_save_credit_yes": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "That's worth a goal. Easily.",
+    "Unbelievable. Just unbelievable.",
+    "Yeah, that changes the whole game."
+   ]
+  },
+  "x_save_credit_no": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Good save, but it was kinda right at them.",
+    "Eh, at this level, that's a save you make.",
+    "It's good. Let's not lose our minds."
+   ]
+  },
+  "x_save_shot": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Ooh. That's gotta be a goal.",
+    "That's a big chance gone. Big chance.",
+    "They'll want that one back."
+   ]
+  },
+  "x_save_shot_yes": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Yeah, that has to be placed better.",
+    "Right at the keeper. Not good enough.",
+    "Should be in. Should be in."
+   ]
+  },
+  "x_save_shot_no": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Nah, credit the save. Great read.",
+    "Harsh. That was a great stop.",
+    "That's on the keeper. In a good way."
+   ]
+  },
+  "x_next": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Next goal's massive here. Massive.",
+    "I think whoever scores next takes this.",
+    "This feels like a one-goal game to me.",
+    "One mistake. That's all it's gonna take."
+   ]
+  },
+  "x_next_yes": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Hundred percent. Nobody wants to blink.",
+    "Yep. It's that tight.",
+    "Yeah, it's all nerves now."
+   ]
+  },
+  "x_next_no": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Nah, there's more goals in this. Trust me.",
+    "I don't buy it. This opens up any second.",
+    "Bit early for that, I think."
+   ]
+  },
+  "x_behind": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "They've gotta start going all in at some point.",
+    "You can't just wait around for a mistake. You've gotta go get it.",
+    "Time to take some risks. Has to be."
+   ]
+  },
+  "x_behind_yes": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Yeah, sitting back isn't working.",
+    "Exactly. Nothing's coming for free.",
+    "Has to be. Go all in."
+   ]
+  },
+  "x_behind_no": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Nah, stay patient. One goal and they're right there.",
+    "Go all in and they'll get punished, though.",
+    "There's still time. No need to panic yet."
+   ]
+  },
+  "x_quiet": {
+   "role": "pbp",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Bit of a chess match right now.",
+    "It's gone a bit quiet, hasn't it?",
+    "Both just waiting for the other to blink."
+   ]
+  },
+  "x_quiet_yes": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Yeah, nobody wants to make the first mistake.",
+    "Very cagey. Very cagey.",
+    "Yeah, all mind games at the moment."
+   ]
+  },
+  "x_quiet_no": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Nah, there's loads going on. Watch the positioning.",
+    "Calm before the storm, I reckon."
+   ]
+  },
+  "x_end2end": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "This is end to end now.",
+    "Oh, it's opened right up.",
+    "Back and forth. Back and forth."
+   ]
+  },
+  "x_end2end_yes": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Absolute cinema.",
+    "Love it. Love this.",
+    "I can barely keep up, honestly."
+   ]
+  },
+  "x_end2end_no": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Bit scrappy, though, isn't it?",
+    "Eh, the defenses are still holding up."
+   ]
+  },
+  "x_skill": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Did you see that touch?",
+    "Okay, that was nasty.",
+    "Hold on, can we talk about that touch?"
+   ]
+  },
+  "x_skill_yes": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Disgusting. Love it.",
+    "That's hours in free play, that.",
+    "Just showing off now."
+   ]
+  },
+  "x_skill_no": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Looked great. Went nowhere, though.",
+    "Bit much. Just hit it.",
+    "Pretty. Now finish the play."
+   ]
+  },
+  "x_demo": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "That demo was not an accident.",
+    "Oh, they were hunting for that one.",
+    "Huge demo. Right in the middle of the play."
+   ]
+  },
+  "x_demo_yes": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Completely on purpose.",
+    "Smart. Really smart.",
+    "Love that. Dirty, but I love it."
+   ]
+  },
+  "x_demo_no": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "I think that was a bit lucky, to be honest.",
+    "Accidental? Maybe a little bit.",
+    "Lucky. I'll take it, though."
+   ]
+  },
+  "x_miss": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "How is that not in?",
+    "I thought that was in!",
+    "So close. So close."
+   ]
+  },
+  "x_miss_yes": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Inches. Literally inches.",
+    "I was out of my seat.",
+    "Brutal. Just brutal."
+   ]
+  },
+  "x_miss_no": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "It was always drifting, I think.",
+    "Tough angle, to be fair.",
+    "Never quite in. Close, though."
+   ]
+  },
+  "x_rout": {
+   "role": "pbp",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "I think we can call this one.",
+    "Surely this is done now. Surely.",
+    "Not a lot of way back from this."
+   ]
+  },
+  "x_rout_yes": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Yeah, that's done.",
+    "It'd take a miracle.",
+    "Pretty much, yeah."
+   ]
+  },
+  "x_rout_no": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Don't jinx it.",
+    "Couple of quick goals and who knows.",
+    "I've seen weirder comebacks."
+   ]
+  },
+  "x_ot": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "I'm nervous and I'm not even playing.",
+    "My heart can't take this.",
+    "Every touch, I'm holding my breath."
+   ]
+  },
+  "x_ot_yes": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Same. Sweaty palms.",
+    "I can't sit still.",
+    "One touch and it's over. Brutal."
+   ]
+  },
+  "x_ot_no": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Really? I'm loving every second.",
+    "I'm calm. Totally calm.",
+    "Are you kidding? This is the best bit."
+   ]
+  },
+  "x_wrap_deserved": {
+   "role": "pbp",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Yeah, the better team won that one.",
+    "Deserved. Fully deserved.",
+    "They were just better today. Simple as that."
+   ]
+  },
+  "x_wrap_deserved_yes": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "No arguments.",
+    "They were sharper all game.",
+    "Not even close, really."
+   ]
+  },
+  "x_wrap_deserved_no": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Eh, they got a couple of bounces.",
+    "Deserved? I don't know about that."
+   ]
+  },
+  "x_wrap_close": {
+   "role": "pbp",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Man, that could've gone either way.",
+    "There was nothing in that. Nothing."
+   ]
+  },
+  "x_wrap_close_yes": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Coin flip. Total coin flip.",
+    "One bounce, honestly."
+   ]
+  },
+  "x_wrap_close_no": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Eh, I think the winners had a bit more.",
+    "They looked in control at the end, to be fair."
+   ]
+  },
+  "x_back_give": {
+   "role": "pbp",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Okay. Fair.",
+    "Yeah, alright. Fair enough.",
+    "Mm. You might have a point.",
+    "Okay, I'll take that back."
+   ]
+  },
+  "x_back_hold": {
+   "role": "pbp",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Nah. Still think I'm right.",
+    "Agree to disagree.",
+    "We'll see.",
+    "I know what I saw."
+   ]
+  },
+  "x_back_agree": {
+   "role": "pbp",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Right?",
+    "See?",
+    "Yeah."
+   ]
+  },
+  "x_ack": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Mm-hmm.",
+    "Yep.",
+    "For sure.",
+    "Hundred percent."
+   ]
+  },
+  "x_called": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "And there it is. Next goal, like we said.",
+    "What did we say? Next goal."
+   ]
+  },
+  "x_called_yes": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "We called it.",
+    "Every time."
+   ]
+  },
+  "x_jinx": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Of course. Soon as we say it's quiet.",
+    "That's what we get for saying it's quiet."
+   ]
+  },
+  "x_jinx_yes": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Every single time.",
+    "That's on us. That's on us."
+   ]
+  },
+  "x_jinx_rout": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Well. So much for calling it.",
+    "Okay, maybe don't call it just yet."
+   ]
+  },
+  "x_jinx_rout_yes": {
+   "role": "color",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "We jinxed it.",
+    "Told you not to say it."
+   ]
+  },
+  "x_chat_me": {
+   "role": "pbp",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "If I tried half of this, I'd score on myself.",
+    "I tried an air dribble once. We don't talk about that.",
+    "Every time I watch this, I think I could do it. I can't."
+   ]
+  },
+  "x_chat_me_yes": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "I've seen your games. Yeah.",
+    "The whole lobby remembers.",
+    "Can confirm."
+   ]
+  },
+  "x_chat_me_no": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "You're not that bad.",
+    "You'd be fine. Probably.",
+    "Hey, we all start somewhere."
+   ]
+  },
+  "x_chat_watch": {
+   "role": "pbp",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "I could watch this all day.",
+    "Best seat in the house, this.",
+    "I'm having so much fun with this one."
+   ]
+  },
+  "x_chat_watch_yes": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Best job in the world.",
+    "No complaints here.",
+    "Same, honestly."
+   ]
+  },
+  "x_chat_watch_no": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "All day? I've got plans.",
+    "Speak for yourself. My chair's awful."
+   ]
+  },
+  "x_chat_snack": {
+   "role": "pbp",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Quick question. What are we eating after this?",
+    "Did somebody promise snacks, or did I make that up?"
+   ]
+  },
+  "x_chat_snack_yes": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "I've been thinking about it all game.",
+    "Was literally gonna ask."
+   ]
+  },
+  "x_chat_snack_no": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Focus. We're working.",
+    "Eyes on the game."
+   ]
+  },
+  "x_chat_back": {
+   "role": "pbp",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Thanks. I think.",
+    "Wow. Okay.",
+    "Rude."
+   ]
+  },
+  "x_chat_return": {
+   "role": "pbp",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "Anyway.",
+    "Okay, back to it."
+   ]
+  },
+  "r_save_big": {
+   "role": "pbp",
+   "mood": "hype",
+   "fill": null,
+   "templates": [
+    "What a save. What a save!",
+    "How is that saved?",
+    "Oh my goodness, what a save!",
+    "No way. No way that's saved!",
+    "Stopped! Unbelievable!",
+    "Gets a piece of it! Huge!",
+    "Oh my days. Saved!",
+    "Big save. Big, big save!"
+   ]
+  },
+  "r_save": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Good save.",
+    "Saved. Comfortable.",
+    "Dealt with.",
+    "Nice save, that.",
+    "Saved, and that's fine."
+   ]
+  },
+  "r_save_line": {
+   "role": "pbp",
+   "mood": "hype",
+   "fill": null,
+   "templates": [
+    "Off the line! Off the line!",
+    "Stopped on the goal line!",
+    "Cleared off the line! How?"
+   ]
+  },
+  "r_save_again": {
+   "role": "pbp",
+   "mood": "hype",
+   "fill": null,
+   "templates": [
+    "Another save! Another one!",
+    "Save after save after save.",
+    "They keep coming. They keep saving.",
+    "Again! Saved again!"
+   ]
+  },
+  "r_goal": {
+   "role": "pbp",
+   "mood": "hype",
+   "fill": null,
+   "templates": [
+    "Oh my days! What a goal!",
+    "Bang! That's in!",
+    "Oh, that's filthy! That's in!",
+    "There it is!",
+    "Get in! What a finish!",
+    "Oh my goodness, what a goal!",
+    "That's in! No chance for the keeper!",
+    "Oh, they've done it!"
+   ]
+  },
+  "r_goal_calm": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "And that's in.",
+    "Side-footed in. No nonsense.",
+    "Walks it in.",
+    "Easy finish, that.",
+    "Slotted away."
+   ]
+  },
+  "r_shot": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Big shot!",
+    "Is it in? Is it in?",
+    "Fires it! On target!",
+    "Oh, shot!"
+   ]
+  },
+  "r_bar": {
+   "role": "pbp",
+   "mood": "hype",
+   "fill": null,
+   "templates": [
+    "Off the bar! Oh my goodness!",
+    "The crossbar saves them!",
+    "Clang! Off the bar!"
+   ]
+  },
+  "r_close": {
+   "role": "pbp",
+   "mood": "hype",
+   "fill": null,
+   "templates": [
+    "How has that not gone in?",
+    "Off the frame! Inches!",
+    "Oh, that's close! That's so close!",
+    "No way! That should be in!"
+   ]
+  },
+  "r_demo": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Demo! See you later!",
+    "Demo! Out the game!",
+    "Clean demo.",
+    "Deleted. Gone.",
+    "Oh, the demo's on! Got it!"
+   ]
+  },
+  "r_clear": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Just sends it.",
+    "Cleared. No nonsense.",
+    "Booted away.",
+    "Big clear. Gets them out of trouble.",
+    "Away it goes. Relief."
+   ]
+  },
+  "r_fifty": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Big fifty!",
+    "Oh, what a fifty!",
+    "Fifty. Nobody wins it.",
+    "They meet. Big hit."
+   ]
+  },
+  "r_pressure": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "They're all over them.",
+    "Can't get out. Can't get out.",
+    "Locked in their own half.",
+    "No way out for the defense right now."
+   ]
+  },
+  "r_counter": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Here they come.",
+    "Oh, the counter's on!",
+    "Caught out the game! Here they go!"
+   ]
+  },
+  "r_turnover": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Oh, lost it.",
+    "Not good enough. Gives it straight back.",
+    "Picked off! Read it all the way!"
+   ]
+  },
+  "r_skill": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Oh, look at this.",
+    "Ooh, nasty!",
+    "Oh, that's filthy.",
+    "Look out. Look out."
+   ]
+  },
+  "r_color": {
+   "role": "color",
+   "mood": "calm",
+   "fill": null,
+   "templates": [
+    "This is a great match, this.",
+    "I'm loving this one.",
+    "Proper match, this.",
+    "The level right now is crazy.",
+    "Both teams just trading punches.",
+    "Can't take your eyes off it.",
+    "Everyone's so locked in right now.",
+    "Fair play to both teams. Great stuff."
+   ]
+  },
+  "i_goal": {
+   "role": "pbp",
+   "mood": "hype",
+   "fill": null,
+   "templates": [
+    "Oh my goodness, out of nowhere, they score!",
+    "Wait, wait, wait, it's in! It's in!",
+    "Oh, hold on, they've scored!",
+    "Oh, never mind, it's in!",
+    "Whoa, whoa, that's in!",
+    "Hang on, it's in! How's that in?",
+    "And, oh, they score! Just like that!",
+    "Oh, forget that, it's a goal! It's a goal!",
+    "Oh, sorry, it's in! It's in!",
+    "Hold on, hold on, goal!",
+    "Oh, wow, okay, that's in!",
+    "Oh, out of nowhere! It's in!"
+   ],
+   "tag": "interruption"
+  },
+  "i_save_big": {
+   "role": "pbp",
+   "mood": "hype",
+   "fill": null,
+   "templates": [
+    "Oh, and what a save!",
+    "Wait, saved! How is that saved?",
+    "Oh, hold on, saved! Huge!",
+    "Whoa, what a stop!",
+    "Hang on, they've saved that! How?",
+    "Oh, wait, how did they save that?",
+    "Sorry, what a save that is!",
+    "Oh my, oh, what a stop!"
+   ],
+   "tag": "interruption"
+  },
+  "i_save": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Oh, and that's saved.",
+    "And, yeah, saved.",
+    "Oh, saved, though.",
+    "Well, that's saved.",
+    "Oh, kept out, there.",
+    "Sorry, saved there.",
+    "Oh, that's stopped.",
+    "And they keep that one out.",
+    "Hold on, saved.",
+    "Oh, and a stop, there.",
+    "Oh, nope, saved."
+   ],
+   "tag": "interruption"
+  },
+  "i_bar": {
+   "role": "pbp",
+   "mood": "hype",
+   "fill": null,
+   "templates": [
+    "Oh, off the woodwork!",
+    "Wait, off the frame! So close!",
+    "Oh, hold on, that's hit the frame!",
+    "Ooh, and that's off the woodwork!"
+   ],
+   "tag": "interruption"
+  },
+  "t_save": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "...but it's saved.",
+    "...but it doesn't make its way in.",
+    "...and it's kept out.",
+    "...but they get a body on it.",
+    "...and that's dealt with.",
+    "...but it's straight at them.",
+    "...and it's turned away.",
+    "...but it's not getting past them."
+   ],
+   "tag": "interruption"
+  },
+  "t_save_big": {
+   "role": "pbp",
+   "mood": "hype",
+   "fill": null,
+   "templates": [
+    "...but what a save!",
+    "...and it's saved! Unbelievable!",
+    "...but they get there! Huge save!"
+   ],
+   "tag": "interruption"
+  },
+  "t_goal": {
+   "role": "pbp",
+   "mood": "hype",
+   "fill": null,
+   "templates": [
+    "...and it's in!",
+    "...and that's a goal!",
+    "...and it finds the net!",
+    "...and they've buried it!",
+    "...and it's in the back of the net!",
+    "...and it goes in!"
+   ],
+   "tag": "interruption"
+  },
+  "t_bar": {
+   "role": "pbp",
+   "mood": "hype",
+   "fill": null,
+   "templates": [
+    "...and it's off the frame!",
+    "...but it rattles the woodwork!",
+    "...and it's off the woodwork!"
+   ],
+   "tag": "interruption"
+  },
+  "shotsave": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": null,
+   "templates": [
+    "Shot on target, but it's saved.",
+    "Gets a shot away, but it doesn't make its way in.",
+    "Lets one go, and it's kept out.",
+    "On target, but saved."
+   ],
+   "tag": "interruption"
+  },
+  "shotsave_name": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": "name",
+   "templates": [
+    "Shot on target from {name}, but it's saved.",
+    "{name} lets one go, but it doesn't make its way in.",
+    "{name} with the shot, and it's kept out."
+   ],
+   "tag": "interruption"
+  },
+  "shotsave_team": {
+   "role": "pbp",
+   "mood": "lively",
+   "fill": "team",
+   "templates": [
+    "Shot from {team}, but it doesn't make its way in.",
+    "{team} get a shot away, but it's saved."
+   ],
+   "tag": "interruption"
+  },
+  "shotsave_big": {
+   "role": "pbp",
+   "mood": "hype",
+   "fill": null,
+   "templates": [
+    "Shot on target, but what a save!",
+    "Big shot, and an even bigger save!",
+    "That's going in, no, saved! How?"
+   ],
+   "tag": "interruption"
   }
  },
  "domains": {

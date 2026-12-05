@@ -71,6 +71,30 @@ instantly.
 
 WHAT'S NEW
 ----------
+New in 2.6.2: as many casters as you like, casters who interrupt like real
+ones, and a queue for making voice packs.
+- More casters: Settings > Casters > "+ Add a caster" puts another caster on
+  the call, each with their own voice pack (or a live voice). They all call
+  the game, taking turns, and a back and forth is two of them; or set "Two or
+  more casters" to one on play-by-play and the rest on analysis. There are
+  two live voices, so live casters past the second share them.
+- Interruptions: when a goal, a save or the ball off the frame comes in the
+  middle of a line, the line stops at the end of a word and a line written to
+  take over comes in ("Oh, hold on, they've scored!", "...but it's saved.").
+  A shot reported together with its save is one line ("Shot on target from
+  Zen, but it's saved."). These are new lines: until your pack has them, the
+  casters finish the line they're on first, as before.
+- Banter that sounds like people talking, in two-caster booths, and quick
+  reactions for a caster on their own.
+- Calls checked against the play: "nobody's back" only when the ball is in
+  their half, no own goal from a guess in online play, and so on.
+- Make a voice pack: a queue, to make several packs or add-ons one after
+  another on one GPU (set it up once), and a sign-up link for RunPod.
+- Each pack made on this PC keeps its three clips and the words said in them
+  (hype.txt, lively.txt, calm.txt) in Casters\studio\voices ("Open saved
+  clips"). Picking a pack's add-on puts them straight in; if other clips are
+  already in the boxes, it asks first.
+
 New in 2.6.1: voice packs for online play. Make a voice pack has "Online
 play only": the pack leaves out player names, team names other than Blue and
 Orange, and the RL Career Hub season lines (events, the series, the table,

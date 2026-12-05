@@ -196,7 +196,7 @@ async function check({ version, packs, zips, log = () => {} }) {
 
 // ------------------------------------------------------------------ config.json
 // the window's choices, written back into config.json (everything else in it stays)
-const KEYS = ['language', 'playByPlayPack', 'analystPack', 'playByPlay', 'twoCasters', 'chatter', 'volume', 'units', 'crowd', 'crowdVolume', 'reverb', 'reverbLevel', 'careerHub', 'checkLines', 'whisperModel', 'callMyName', 'myName', 'myNameSaid'];
+const KEYS = ['language', 'playByPlayPack', 'analystPack', 'moreCasters', 'playByPlay', 'twoCasters', 'chatter', 'volume', 'units', 'crowd', 'crowdVolume', 'reverb', 'reverbLevel', 'careerHub', 'checkLines', 'whisperModel', 'callMyName', 'myName', 'myNameSaid'];
 function saveConfig(dataDir, choices, log = () => {}) {
   const file = path.join(dataDir, 'config.json');
   let user = {};
@@ -292,8 +292,6 @@ class Settings {
   // opts: hub (every player in the save), hubTeams (every team in it, not their players),
   // extra / extraTeams (typed: "Name" or "Name=how to say it")
   studioPick(names, { hub = false, hubTeams = false, extra = '', extraTeams = '', online = false } = {}) {
-    // 2.6: online play only: no names at all (the teams are Blue and Orange)
-    if (online) return { players: [], teams: [], nPlayers: 0, nTeams: 0, online: true };
     const typed = (v) => [...new Map((Array.isArray(v) ? v : String(v || '').split(/[,\r\n]+/))
       .map((x) => String(x).trim()).filter((x) => x && x.split('=')[0].trim())
       .map((x) => [pack.norm(x.split('=')[0]), x])).values()];
@@ -301,6 +299,12 @@ class Settings {
     const tp = typed(extra), tt = typed(extraTeams);
     const hubP = hub ? names.extraPlayers : [];
     const hubT = hub || hubTeams ? names.extraTeams : [];
+    // 2.6.2: online play only: not the popular players and main teams, just the names added here
+    // (you and your friends), and the teams are Blue and Orange plus any added
+    if (online) {
+      const uniq = (a) => new Set(a.map((x) => pack.norm(String(x).split('=')[0]))).size;
+      return { players: [...tp, ...hubP], teams: [...tt, ...hubT], nPlayers: uniq([...tp, ...hubP]), nTeams: uniq([...tt, ...hubT]), online: true };
+    }
     return {
       players: [...tp, ...hubP], teams: [...tt, ...hubT],
       nPlayers: names.base + hubP.length + fresh(tp, names.haveP, new Set(hubP.map((n) => pack.norm(n)))),
@@ -340,9 +344,7 @@ class Settings {
     for (const m of ['hype', 'lively', 'calm']) if (!clips[m] || !fs.existsSync(clips[m])) return { ok: false, text: `Pick the ${m} clip.` };
     const name = String(msg.name || '').trim().replace(/[<>:"/\\|?*]+/g, '');
     if (!name && !msg.addonPack) return { ok: false, text: 'Give the pack a name.' };
-    const checked = await require('./cliptest').checkClips(clips);
-    const bad = ['hype', 'lively', 'calm'].filter((m) => checked[m].level === 'bad');
-    if (bad.length) return { ok: false, text: `The ${bad.join(' and ')} clip${bad.length > 1 ? 's need' : ' needs'} fixing first: ${checked[bad[0]].notes[0]}` };
+    // (a clip with a problem isn't refused here: the window says so and asks, and it's the user's call)
     if (!this.packs) await this.state();
     const names = this.studioNames();
     const est = this.lastEstimate || require('./studio').estimate(await this.studioLines(msg.addonPack, names), []);
@@ -370,28 +372,174 @@ class Settings {
     this.log(`Studio: making "${job.name}" (${est.lines} lines)`);
     return { ok: true, text: 'Started. You can close this window: it carries on, and the GPU is deleted when it\'s done.' };
   }
+  // ---------------------------------------------------------------- 2.6.2: the queue
+  // Several packs made one after another on one GPU (set up once, the voice model loaded once).
+  // Kept in studio/queue.json, so it's still there when Settings is opened again.
+  get queueFile() { return path.join(this.studioDir, 'queue.json'); }
+  queue() { try { return JSON.parse(fs.readFileSync(this.queueFile, 'utf8')); } catch (e) { return []; } }
+  saveQueue(q) { fs.writeFileSync(this.queueFile, JSON.stringify(q, null, 1)); }
+  queueView(text, extra = {}) {
+    const q = this.queue();
+    return { t: 'studio-queue', text: text || '', lines: q.reduce((n, x) => n + (x.lines || 0), 0), ...extra,
+      items: q.map((x) => ({ name: x.name, addon: !!x.addonPack, lines: x.lines, online: !!x.online, fromPack: !!x.fromPack,
+        label: `${x.addonPack ? `New lines for ${x.name}` : `New pack: ${x.name}`}: about ${Number(x.lines || 0).toLocaleString('en-US')} lines${x.online ? ' (online play)' : ''}${x.fromPack ? ", clips from the pack's own lines" : ''}` })) };
+  }
+  // what's filled in on the Voice packs tab, as a queued pack (the same fields as "Make it")
+  async queueAdd(msg) {
+    const clips = msg.clips || {};
+    for (const m of ['hype', 'lively', 'calm']) if (!clips[m] || !fs.existsSync(clips[m])) return { error: `Pick the ${m} clip.` };
+    const name = String(msg.name || '').trim().replace(/[<>:"/\\|?*]+/g, '');
+    if (!name && !msg.addonPack) return { error: 'Give the pack a name.' };
+    if (!this.packs) await this.state();
+    const names = this.studioNames();
+    const opts = { hub: msg.hub === true, hubTeams: msg.hubTeams === true, extra: msg.extra, extraTeams: msg.extraTeams, caster: msg.caster, online: msg.online === true };
+    const pick = this.studioPick(names, opts);
+    const item = {
+      name: msg.addonPack || name, addonPack: msg.addonPack || null, clips, texts: msg.texts || {},
+      players: pick.players, teams: pick.teams, online: !!pick.online,
+      lines: await this.studioLines(msg.addonPack, names, opts),
+      caster: String(msg.caster || '').trim().slice(0, 40) || null, casterSay: String(msg.casterSay || '').trim().slice(0, 60) || null,
+    };
+    const q = this.queue().filter((x) => pack.norm(x.name) !== pack.norm(item.name)); // (the same pack twice: the newer one)
+    q.push(item); this.saveQueue(q);
+    return { text: `Added ${item.addonPack ? `new lines for ${item.name}` : `"${item.name}"`} to the queue.` };
+  }
+  // new lines for every pack here, each with its own clips (the ones it was made with, or, without
+  // those, clips made from the pack's own lines), its caster name, and online or not as it was made
+  async queueAll(msg) {
+    await this.state();
+    const names = this.studioNames(), kept = this.remembered();
+    const q = this.queue(), have = new Set(q.map((x) => pack.norm(x.name)));
+    const added = [], skipped = [];
+    for (const p of this.packs || []) {
+      if (p.language && p.language !== 'en') { skipped.push(`${p.name} (not English)`); continue; }
+      if (have.has(pack.norm(p.name))) { skipped.push(`${p.name} (already queued)`); continue; }
+      const r = kept[pack.norm(p.name)];
+      const own = r && r.clips && ['hype', 'lively', 'calm'].every((m) => r.clips[m] && fs.existsSync(r.clips[m]));
+      const caster = (r && r.caster && r.caster.name) || p.caster || null;
+      const opts = { hub: msg.hub === true, hubTeams: msg.hubTeams === true, extra: msg.extra, extraTeams: msg.extraTeams, caster, online: p.online };
+      const pick = this.studioPick(names, opts);
+      const lines = await this.studioLines(p.name, names, opts);
+      if (!lines) { skipped.push(`${p.name} (nothing missing)`); continue; }
+      q.push({ name: p.name, addonPack: p.name, clips: own ? r.clips : null, fromPack: !own, texts: own ? (r.texts || {}) : {},
+        players: pick.players, teams: pick.teams, online: !!p.online, lines, caster, casterSay: (r && r.caster && r.caster.say) || null });
+      added.push(p.name);
+    }
+    this.saveQueue(q);
+    return { text: `${added.length ? `Queued new lines for ${added.join(', ')}.` : 'No packs were added.'}${skipped.length ? ` Not added: ${skipped.join(', ')}.` : ''}` };
+  }
+  // the price of the whole queue on one GPU: the setup once, a few minutes more for each pack after
+  // the first (its clips sent, the voice warmed up, the pack downloaded)
+  async queueEstimate(msg) {
+    const q = this.queue();
+    if (!q.length) return { error: 'The queue is empty.' };
+    if (!msg.key) return { error: 'Paste your RunPod API key first.' };
+    const studio = require('./studio'), rp = new studio.RunPod(msg.key);
+    let gpus, balance = null, vol = null, dcs = [];
+    try { gpus = await rp.gpus(); balance = await rp.balance(); } catch (e) {
+      return { error: e.status === 401 || e.status === 403 ? 'RunPod didn\'t accept that API key.' : `Couldn't reach RunPod: ${e.message}` };
+    }
+    const image = await studio.imageReady();
+    try { vol = await rp.studioVolume(); } catch (e) {}
+    if (vol && msg.keepModel) { try { dcs = await rp.dataCenters(); } catch (e) {} }
+    const here = vol && msg.keepModel && dcs.length ? rp.inDc(vol.dc, gpus, dcs) : null;
+    const per = 4 * (q.length - 1);
+    const lines = q.reduce((n, x) => n + (x.lines || 0), 0);
+    let est = studio.estimate(lines, here && here.length ? here : gpus, { setupMin: studio.setupMinutes({ image, kept: !!(here && here.length) }) + per });
+    if (here && !here.length) est = studio.estimate(lines, gpus, { setupMin: studio.setupMinutes({ image }) + per });
+    this.lastQueueEstimate = est;
+    return { lines, count: q.length, best: est.best, why: est.why, balance: balance ? balance.amount : null,
+      short: !!(balance && balance.prepaid && est.best && balance.amount < est.best.cost * 1.15), image };
+  }
+  async queueStart(msg) {
+    const cur = this.studioLatest();
+    if (cur && !/^(finished|failed|cancelled)$/.test(cur.phase || '') && Date.now() - (cur.updated || 0) < 10 * 60000) return { ok: false, text: 'A voice pack is already being made.' };
+    const q = this.queue();
+    if (!q.length) return { ok: false, text: 'The queue is empty.' };
+    if (!msg.key) return { ok: false, text: 'Paste your RunPod API key first.' };
+    if (!msg.consent) return { ok: false, text: 'Tick the box to confirm everyone in the clips agreed.' };
+    const est = this.lastQueueEstimate;
+    if (!est || !est.best) return { ok: false, text: 'Check the queue\'s price first.' };
+    const bal = await new (require('./studio').RunPod)(msg.key).balance();
+    if (bal && bal.prepaid && bal.amount < est.best.cost * 1.15) return { ok: false, text: `Your RunPod balance is $${bal.amount.toFixed(2)}, and the queue needs about $${est.best.cost.toFixed(2)}. Add some credit on runpod.io (Billing), then try again.` };
+    if (!this.packs) await this.state();
+    const cfg = loadConfig(this.dataDir, () => {});
+    const stamp = Date.now(), files = [];
+    for (const [i, x] of q.entries()) {
+      let clips = x.clips, texts = x.texts || {};
+      // (a pack without its clips kept: made from its own lines now)
+      if (!clips) {
+        const main = (this.zips || []).find((z) => !z.man.addon && pack.norm(z.man.name || '') === pack.norm(x.name));
+        if (!main) return { ok: false, text: `Couldn't find the ${x.name} pack's zip next to the casters: take it out of the queue, or put the zip back.` };
+        try {
+          const r = await require('./packclips').clipsFromPack(main.file, path.join(this.studioDir, 'voices', `${pack.norm(x.name).replace(/\s+/g, '-') || 'pack'}-from-pack`), { log: (t) => this.log(t) });
+          clips = r.clips; texts = r.texts;
+        } catch (e) { return { ok: false, text: `Couldn't make clips for ${x.name} from its own lines (${e.message}). Take it out of the queue, or add it with its clips picked.` }; }
+      }
+      const job = {
+        name: x.name, clips, texts, consent: true, language: cfg.language || 'en',
+        players: x.players || [], teams: x.teams || [], useDefaultNames: !x.online, online: !!x.online, perPlayer: 5,
+        alreadyIn: x.addonPack ? this.studioHave(x.addonPack) : null,
+        lines: x.lines, options: est.options, maxPrice: Number(msg.maxPrice) || 99, maxHours: est.best.maxHours,
+        ref: `v${this.version}`, outDir: this.exeDir, created: new Date().toISOString(),
+        copyTo: msg.copyTo && fs.existsSync(msg.copyTo) ? msg.copyTo : null, keepModel: msg.keepModel === true,
+        whisperModel: this.whisperSize(msg.whisperModel), caster: x.caster || null, casterSay: x.casterSay || null, noNotify: true,
+      };
+      const f = path.join(this.studioDir, `batch-${stamp}-pack${i + 1}.json`);
+      fs.writeFileSync(f, JSON.stringify(job, null, 1));
+      files.push(f);
+      this.rememberClips(job.name, clips, texts, job.caster ? { name: job.caster, say: job.casterSay } : null);
+    }
+    const file = path.join(this.studioDir, `batch-${stamp}.json`);
+    fs.writeFileSync(file, JSON.stringify({ jobs: files, options: est.options, keepModel: msg.keepModel === true, maxPrice: Number(msg.maxPrice) || 99, created: new Date().toISOString() }, null, 1));
+    this.saveQueue([]);
+    this.spawnStudio(file, msg.key, [], '--studio-batch');
+    this.log(`Studio: making a queue of ${q.length} packs (${est.lines} lines) on one GPU`);
+    return { ok: true, text: `Started the queue: ${q.length} pack${q.length === 1 ? '' : 's'}, one after another on one GPU. You can close this window: it carries on, and the GPU is deleted when the last one's done.` };
+  }
   // its own process, out of sight, so it carries on when this window closes; the key goes in its
   // environment, never on disk
-  spawnStudio(file, key, more = []) {
+  spawnStudio(file, key, more = [], mode = '--studio') {
     const exe = process.execPath;
-    const args = [...(/node(\.exe)?$/i.test(exe) ? [process.argv[1]] : []), '--studio', file, '--data', this.dataDir, ...more];
+    const args = [...(/node(\.exe)?$/i.test(exe) ? [process.argv[1]] : []), mode, file, '--data', this.dataDir, ...more];
     const { spawn } = require('child_process');
     spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, RLCC_RUNPOD_KEY: key } }).unref();
   }
   // 2.6: each pack's three clips, kept in the Casters folder, for its add-ons later (the voice has
   // to be cloned from the same clips, or the new lines sound like someone else)
+  // (2.6.2: Casters\studio\voices\<pack>: hype/lively/calm clips, and the words said in each as
+  // hype.txt etc. - edit a .txt and the window uses it the next time it opens)
   get voicesFile() { return path.join(this.studioDir, 'voices.json'); }
-  remembered() { try { return JSON.parse(fs.readFileSync(this.voicesFile, 'utf8')); } catch (e) { return {}; } }
+  remembered() {
+    let all = {};
+    try { all = JSON.parse(fs.readFileSync(this.voicesFile, 'utf8')); } catch (e) { return {}; }
+    for (const v of Object.values(all)) {
+      if (!v || !v.clips) continue;
+      v.texts = v.texts || {};
+      for (const m of ['hype', 'lively', 'calm']) {
+        if (!v.clips[m]) continue;
+        const f = path.join(path.dirname(v.clips[m]), m + '.txt');
+        try { const t = fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '').trim(); if (t) v.texts[m] = t; } catch (e) {}
+      }
+    }
+    return all;
+  }
   rememberClips(name, clips, texts, caster) {
     try {
       const key = pack.norm(name);
       const dir = path.join(this.studioDir, 'voices', key.replace(/\s+/g, '-') || 'pack');
       fs.mkdirSync(dir, { recursive: true });
-      const kept = {};
+      const kept = {}, fresh = {};
       for (const m of ['hype', 'lively', 'calm']) {
         const to = path.join(dir, m + (path.extname(clips[m]) || '.wav').toLowerCase());
-        if (path.resolve(clips[m]) !== path.resolve(to)) fs.copyFileSync(clips[m], to);
+        if (path.resolve(clips[m]) !== path.resolve(to)) { fs.copyFileSync(clips[m], to); fresh[m] = true; }
         kept[m] = to;
+      }
+      // (2.6.2: and the words in each clip, next to it; a new clip without its words loses the old ones)
+      for (const m of ['hype', 'lively', 'calm']) {
+        const t = String((texts || {})[m] || '').trim(), f = path.join(dir, m + '.txt');
+        if (t) fs.writeFileSync(f, t + '\r\n');
+        else if (fresh[m]) try { fs.rmSync(f, { force: true }); } catch (e) {}
       }
       const all = this.remembered();
       all[key] = { name, clips: kept, texts: texts || {}, ...(caster || (all[key] && all[key].caster) ? { caster: caster || all[key].caster } : {}) };
@@ -415,7 +563,7 @@ class Settings {
   }
   studioLatest() {
     let files = [];
-    try { files = fs.readdirSync(this.studioDir).filter((f) => /^job-\d+\.json$/.test(f)).sort(); } catch (e) {}
+    try { files = fs.readdirSync(this.studioDir).filter((f) => /^(job|batch)-\d+\.json$/.test(f)).sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0])); } catch (e) {}
     const f = files[files.length - 1];
     if (!f) return null;
     const base = path.join(this.studioDir, f.replace(/\.json$/, ''));
@@ -424,6 +572,7 @@ class Settings {
     let job = {};
     try { job = JSON.parse(fs.readFileSync(base + '.json', 'utf8')); } catch (e) {}
     delete st.token; delete st.base; // (the GPU's pass: only the job needs it)
+    if (job.jobs) return { ...st, batch: true, name: `The queue (${job.jobs.length} pack${job.jobs.length === 1 ? '' : 's'})`, cancelFile: base + '.cancel', jobFile: base + '.json' };
     return { ...st, name: job.name, lines: job.lines, cancelFile: base + '.cancel', jobFile: base + '.json' };
   }
 
@@ -664,6 +813,22 @@ class Settings {
           } catch (e) {
             return send({ t: 'studio-storage', error: `Couldn't delete the storage: ${e.message}. Delete it on runpod.io > Storage.` });
           }
+        }
+        // 2.6.2: the queue
+        case 'studio-queue': return send(this.queueView());
+        case 'studio-queue-add': { const r = await this.queueAdd(msg); return send(this.queueView(r.text, r.error ? { error: r.error } : {})); }
+        case 'studio-queue-all': { const r = await this.queueAll(msg); return send(this.queueView(r.text)); }
+        case 'studio-queue-remove': {
+          const q = this.queue(); const i = Number(msg.index);
+          if (i >= 0 && i < q.length) q.splice(i, 1);
+          this.saveQueue(q); return send(this.queueView());
+        }
+        case 'studio-queue-clear': this.saveQueue([]); return send(this.queueView());
+        case 'studio-queue-estimate': return send({ t: 'studio-queue-estimate', ...(await this.queueEstimate(msg)) });
+        case 'studio-queue-start': {
+          const r = await this.queueStart(msg);
+          send(this.queueView());
+          return send({ t: 'studio-started', ok: !!r.ok, text: r.text, job: this.studioLatest() });
         }
         case 'studio-start': {
           const job = await this.studioStart(msg);

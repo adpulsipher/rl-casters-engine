@@ -7,7 +7,7 @@
 const OLD = require('../lines');
 const { LINES: NEW, META: META2 } = require('../lines2');
 const { LINES: NEW3, EXTRA, META: META3 } = require('../lines3');
-const { LINES: NEW4, META: META4 } = require('../lines4');
+const { LINES: NEW4, META: META4, INTERRUPT } = require('../lines4');
 const W = require('../words');
 
 for (const k of Object.keys(NEW)) if (OLD[k]) throw new Error(`line category ${k} is defined twice`);
@@ -57,9 +57,14 @@ const SEASON_MARKS = [5, 10, 15, 20, 25, 30, 40, 50];
 function studioSpec() {
   const categories = {};
   for (const [cat, templates] of Object.entries(LINES)) {
+    // (2.6.2: the 2.6 back-and-forth lines, kept for the packs that recorded them; a new pack
+    // records the ones that replaced them)
+    if (/^x_.*_old$/.test(cat)) continue;
     const vars = fillOf(cat);
     if (vars.length > 1) throw new Error(`${cat} mixes fill-ins ${vars.join(', ')}`);
     categories[cat] = { role: roleOf(cat), mood: moodOf(cat), fill: vars[0] || null, templates };
+    // (2.6.2: lines for cutting in, tagged so the studio can show them as such)
+    if (INTERRUPT.has(cat)) categories[cat].tag = 'interruption';
   }
   const score = [];
   for (let h = 1; h <= 9; h++) for (let l = 0; l < h; l++) score.push(W.scoreWords(h, l));
@@ -93,4 +98,4 @@ function sayOf(cat, i, vars) {
   return require('./lang').fill(FR[cat] && FR[cat][i], vars);
 }
 
-module.exports = { LINES, META, roleOf, moodOf, fill, tidy, fillOf, studioSpec, SEASON_MARKS, setLanguage, language, sayOf };
+module.exports = { LINES, META, INTERRUPT, roleOf, moodOf, fill, tidy, fillOf, studioSpec, SEASON_MARKS, setLanguage, language, sayOf };

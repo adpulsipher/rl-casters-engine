@@ -135,7 +135,10 @@ class Library {
     for (const entry of cats) {
       let list = this.options([entry], vars).filter((c) => this.unused(c, level))
         .filter((c) => !opts.needReady || this.ready(c))
-        .filter((c) => !opts.filter || opts.filter(c));
+        .filter((c) => !opts.filter || opts.filter(c))
+        // 2.6.2: and what it says is true (truth.js, set by the director): about the moment being
+        // called (opts.ev) and the match right now
+        .filter((c) => !this.when || this.when(c, opts.ev));
       // 2.5: the live voices make each line when it's first needed, which takes a second or two.
       // So in play, a line that's already made goes first (it plays the moment it's picked), and
       // a few that aren't get made now for next time. When none is made yet, only the calls

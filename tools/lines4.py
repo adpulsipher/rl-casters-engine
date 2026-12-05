@@ -294,6 +294,574 @@ cat('bd_empty', 'color', 'lively', [
  ("No boost at the back, and that's the difference.", "Plus de boost derrière, et ça fait la différence."),
 ])
 
+
+# ---------------------------------------------------------------- 2.6.2: the two casters, talking like people
+# The 2.6 back-and-forth lines above read like they were written, not said. They stay in the
+# bank as *_old (a pack that recorded them still has its banter), and the director only reaches
+# for them when a pack doesn't have the new ones below. The new ones are short, the way two
+# casters actually talk over a game: fragments, half-sentences, ribbing each other.
+for k in [k for k in list(B) if k.startswith('x_')]:
+    B[k + '_old'] = B.pop(k)
+
+# ---- after a goal: was it the finish, or the defense?
+# (2.6.2: written from a real two-person cast: reactions said twice, "fair play", "to be fair",
+# "out the game", "not good enough", owning a bad call ("I'll take that back"))
+cat('x_goal_credit', 'pbp', 'lively', [
+ ("What a goal. What a goal.", "Quel but. Quel but."),
+ ("No chance. Nobody's saving that.", "Aucune chance. Personne n'arrête ça."),
+ ("That's just cinema, that.", "C'est du cinéma, ça."),
+ ("Oh my days. Where do you even start?", "Oh là là. Par où tu commences ?"),
+ ("Fair play. That's just too good.", "Chapeau. C'est juste trop fort."),
+])
+cat('x_goal_credit_yes', 'color', 'lively', [
+ ("Nah, nothing you can do there.", "Non, rien à faire là-dessus."),
+ ("Unsaveable. Completely.", "Imparable. Complètement."),
+ ("Yep. Sometimes you just tip your hat.", "Ouais. Des fois, tu tires ton chapeau."),
+ ("That's going in against anyone.", "Ça rentre contre n'importe qui."),
+])
+cat('x_goal_credit_no', 'color', 'lively', [
+ ("I'll be honest, I think that's savable.", "Je vais être honnête, je pense que c'est arrêtable."),
+ ("Ehh, the defender was in two minds there, though.", "Bof, le défenseur a hésité, là, quand même."),
+ ("Great finish, but they had way too much time.", "Belle finition, mais ils avaient beaucoup trop de temps."),
+ ("I'll be the bad guy. That should be a save.", "Je vais faire le méchant. Ça doit être arrêté."),
+])
+cat('x_goal_blame', 'pbp', 'lively', [
+ ("Oh, they're gonna hate that replay.", "Oh, ils vont détester ce ralenti."),
+ ("Where's the defense? Seriously, where is it?", "Elle est où, la défense ? Sérieusement, elle est où ?"),
+ ("That's way too easy. Way too easy.", "C'est beaucoup trop facile. Beaucoup trop facile."),
+ ("Somebody got caught out the game there.", "Il y en a un qui s'est fait sortir du jeu, là."),
+])
+cat('x_goal_blame_yes', 'color', 'lively', [
+ ("Yeah, nobody even challenged. Nobody.", "Ouais, personne n'est allé au duel. Personne."),
+ ("Completely out the game. Not good enough.", "Complètement hors du jeu. Pas assez bien."),
+ ("Oh, that's a voice chat argument waiting to happen.", "Oh, ça, c'est une dispute en vocal qui se prépare."),
+ ("Yep. That one's on the defense.", "Ouais. Celui-là, c'est pour la défense."),
+])
+cat('x_goal_blame_no', 'color', 'lively', [
+ ("I don't know. You've gotta credit the attack there.", "Je sais pas. Il faut saluer l'attaque, là."),
+ ("Nah, what were they meant to do? Honestly?", "Non, ils étaient censés faire quoi ? Franchement ?"),
+ ("Eh, that's harsh. That was a great goal.", "Bof, c'est dur. C'était un super but."),
+ ("I'll defend the defense here. That's just good play.", "Je vais défendre la défense, là. C'est juste du beau jeu."),
+])
+# ---- after a big save
+cat('x_save_credit', 'pbp', 'lively', [
+ ("What a save. What a save.", "Quel arrêt. Quel arrêt."),
+ ("That could be a match-winning save, that.", "Ça peut être l'arrêt qui fait gagner le match, ça."),
+ ("How is that saved? How?", "Comment c'est arrêté, ça ? Comment ?"),
+])
+cat('x_save_credit_yes', 'color', 'lively', [
+ ("That's worth a goal. Easily.", "Ça vaut un but. Facilement."),
+ ("Unbelievable. Just unbelievable.", "Incroyable. Juste incroyable."),
+ ("Yeah, that changes the whole game.", "Ouais, ça change tout le match."),
+])
+cat('x_save_credit_no', 'color', 'lively', [
+ ("Good save, but it was kinda right at them.", "Bel arrêt, mais c'était un peu sur eux."),
+ ("Eh, at this level, that's a save you make.", "Bof, à ce niveau, c'est un arrêt qu'on fait."),
+ ("It's good. Let's not lose our minds.", "C'est bien. On va pas devenir fous."),
+])
+cat('x_save_shot', 'pbp', 'lively', [
+ ("Ooh. That's gotta be a goal.", "Ouh. Ça doit être but."),
+ ("That's a big chance gone. Big chance.", "C'est une grosse occasion qui s'envole. Grosse occasion."),
+ ("They'll want that one back.", "Ils vont vouloir la rejouer, celle-là."),
+])
+cat('x_save_shot_yes', 'color', 'lively', [
+ ("Yeah, that has to be placed better.", "Ouais, il faut la placer mieux que ça."),
+ ("Right at the keeper. Not good enough.", "Sur le gardien. Pas assez bien."),
+ ("Should be in. Should be in.", "Ça doit rentrer. Ça doit rentrer."),
+])
+cat('x_save_shot_no', 'color', 'lively', [
+ ("Nah, credit the save. Great read.", "Non, il faut saluer l'arrêt. Belle lecture."),
+ ("Harsh. That was a great stop.", "Dur. C'était un superbe arrêt."),
+ ("That's on the keeper. In a good way.", "Ça, c'est le gardien. Dans le bon sens."),
+])
+# ---- a calm spell in a close one
+cat('x_next', 'pbp', 'lively', [
+ ("Next goal's massive here. Massive.", "Le prochain but est énorme, là. Énorme."),
+ ("I think whoever scores next takes this.", "Je pense que celui qui marque le prochain l'emporte."),
+ ("This feels like a one-goal game to me.", "Ça sent le match à un but, pour moi."),
+ ("One mistake. That's all it's gonna take.", "Une erreur. C'est tout ce qu'il faudra."),
+])
+cat('x_next_yes', 'color', 'calm', [
+ ("Hundred percent. Nobody wants to blink.", "À cent pour cent. Personne ne veut craquer."),
+ ("Yep. It's that tight.", "Ouais. C'est aussi serré que ça."),
+ ("Yeah, it's all nerves now.", "Ouais, c'est que des nerfs maintenant."),
+])
+cat('x_next_no', 'color', 'calm', [
+ ("Nah, there's more goals in this. Trust me.", "Non, il y a encore des buts dans ce match. Crois-moi."),
+ ("I don't buy it. This opens up any second.", "J'y crois pas. Ça va s'ouvrir d'une seconde à l'autre."),
+ ("Bit early for that, I think.", "Un peu tôt pour dire ça, je pense."),
+])
+cat('x_behind', 'pbp', 'lively', [
+ ("They've gotta start going all in at some point.", "À un moment, il faut qu'ils commencent à tout donner."),
+ ("You can't just wait around for a mistake. You've gotta go get it.", "Tu peux pas juste attendre une erreur. Il faut aller la chercher."),
+ ("Time to take some risks. Has to be.", "C'est le moment de prendre des risques. Il le faut."),
+])
+cat('x_behind_yes', 'color', 'calm', [
+ ("Yeah, sitting back isn't working.", "Ouais, rester derrière, ça marche pas."),
+ ("Exactly. Nothing's coming for free.", "Exactement. Rien ne va tomber tout seul."),
+ ("Has to be. Go all in.", "Il le faut. Tout donner."),
+])
+cat('x_behind_no', 'color', 'calm', [
+ ("Nah, stay patient. One goal and they're right there.", "Non, patience. Un but et ils sont relancés."),
+ ("Go all in and they'll get punished, though.", "S'ils donnent tout, ils vont se faire punir, par contre."),
+ ("There's still time. No need to panic yet.", "Il reste du temps. Pas besoin de paniquer encore."),
+])
+cat('x_quiet', 'pbp', 'calm', [
+ ("Bit of a chess match right now.", "Un peu une partie d'échecs en ce moment."),
+ ("It's gone a bit quiet, hasn't it?", "C'est devenu un peu calme, non ?"),
+ ("Both just waiting for the other to blink.", "Les deux attendent que l'autre craque."),
+])
+cat('x_quiet_yes', 'color', 'calm', [
+ ("Yeah, nobody wants to make the first mistake.", "Ouais, personne ne veut faire la première erreur."),
+ ("Very cagey. Very cagey.", "Très fermé. Très fermé."),
+ ("Yeah, all mind games at the moment.", "Ouais, c'est que du jeu mental en ce moment."),
+])
+cat('x_quiet_no', 'color', 'calm', [
+ ("Nah, there's loads going on. Watch the positioning.", "Non, il se passe plein de choses. Regarde le placement."),
+ ("Calm before the storm, I reckon.", "Le calme avant la tempête, à mon avis."),
+])
+cat('x_end2end', 'pbp', 'lively', [
+ ("This is end to end now.", "Ça va d'un but à l'autre, maintenant."),
+ ("Oh, it's opened right up.", "Oh, ça s'est complètement ouvert."),
+ ("Back and forth. Back and forth.", "Aller, retour. Aller, retour."),
+])
+cat('x_end2end_yes', 'color', 'lively', [
+ ("Absolute cinema.", "Du pur cinéma."),
+ ("Love it. Love this.", "J'adore. J'adore ça."),
+ ("I can barely keep up, honestly.", "J'arrive à peine à suivre, honnêtement."),
+])
+cat('x_end2end_no', 'color', 'lively', [
+ ("Bit scrappy, though, isn't it?", "Un peu brouillon, quand même, non ?"),
+ ("Eh, the defenses are still holding up.", "Bof, les défenses tiennent encore."),
+])
+# ---- right after something worth a word
+cat('x_skill', 'pbp', 'lively', [
+ ("Did you see that touch?", "T'as vu cette touche ?"),
+ ("Okay, that was nasty.", "Bon, ça, c'était sale."),
+ ("Hold on, can we talk about that touch?", "Attends, on peut parler de cette touche ?"),
+])
+cat('x_skill_yes', 'color', 'lively', [
+ ("Disgusting. Love it.", "Dégoûtant. J'adore."),
+ ("That's hours in free play, that.", "Ça, c'est des heures d'entraînement."),
+ ("Just showing off now.", "Il frime, maintenant."),
+])
+cat('x_skill_no', 'color', 'lively', [
+ ("Looked great. Went nowhere, though.", "C'était beau. Ça n'a mené nulle part, par contre."),
+ ("Bit much. Just hit it.", "Un peu trop. Frappe, c'est tout."),
+ ("Pretty. Now finish the play.", "Joli. Maintenant, finis l'action."),
+])
+cat('x_demo', 'pbp', 'lively', [
+ ("That demo was not an accident.", "Cette démolition n'était pas un accident."),
+ ("Oh, they were hunting for that one.", "Oh, ils la cherchaient, celle-là."),
+ ("Huge demo. Right in the middle of the play.", "Énorme démolition. En plein milieu de l'action."),
+])
+cat('x_demo_yes', 'color', 'lively', [
+ ("Completely on purpose.", "Complètement volontaire."),
+ ("Smart. Really smart.", "Malin. Vraiment malin."),
+ ("Love that. Dirty, but I love it.", "J'adore. C'est vicieux, mais j'adore."),
+])
+cat('x_demo_no', 'color', 'lively', [
+ ("I think that was a bit lucky, to be honest.", "Je pense que c'était un peu de la chance, pour être honnête."),
+ ("Accidental? Maybe a little bit.", "Accidentel ? Peut-être un petit peu."),
+ ("Lucky. I'll take it, though.", "De la chance. Je prends quand même."),
+])
+cat('x_miss', 'pbp', 'lively', [
+ ("How is that not in?", "Comment c'est pas rentré ?"),
+ ("I thought that was in!", "Je croyais que c'était dedans !"),
+ ("So close. So close.", "Si près. Si près."),
+])
+cat('x_miss_yes', 'color', 'lively', [
+ ("Inches. Literally inches.", "Quelques centimètres. Littéralement."),
+ ("I was out of my seat.", "J'étais debout."),
+ ("Brutal. Just brutal.", "Cruel. Juste cruel."),
+])
+cat('x_miss_no', 'color', 'lively', [
+ ("It was always drifting, I think.", "Ça dérivait depuis le début, je pense."),
+ ("Tough angle, to be fair.", "Angle difficile, pour être honnête."),
+ ("Never quite in. Close, though.", "Jamais vraiment dedans. Proche, quand même."),
+])
+cat('x_rout', 'pbp', 'calm', [
+ ("I think we can call this one.", "Je pense qu'on peut dire que c'est plié."),
+ ("Surely this is done now. Surely.", "C'est forcément fini, là. Forcément."),
+ ("Not a lot of way back from this.", "Pas beaucoup de retour possible à partir de là."),
+])
+cat('x_rout_yes', 'color', 'calm', [
+ ("Yeah, that's done.", "Ouais, c'est plié."),
+ ("It'd take a miracle.", "Il faudrait un miracle."),
+ ("Pretty much, yeah.", "À peu près, ouais."),
+])
+cat('x_rout_no', 'color', 'calm', [
+ ("Don't jinx it.", "Porte pas la poisse."),
+ ("Couple of quick goals and who knows.", "Deux buts rapides et qui sait."),
+ ("I've seen weirder comebacks.", "J'ai vu des remontées plus bizarres."),
+])
+cat('x_ot', 'pbp', 'lively', [
+ ("I'm nervous and I'm not even playing.", "Je suis stressé et je joue même pas."),
+ ("My heart can't take this.", "Mon cœur ne va pas tenir."),
+ ("Every touch, I'm holding my breath.", "À chaque touche, je retiens mon souffle."),
+])
+cat('x_ot_yes', 'color', 'lively', [
+ ("Same. Sweaty palms.", "Pareil. Les mains moites."),
+ ("I can't sit still.", "J'arrive pas à rester assis."),
+ ("One touch and it's over. Brutal.", "Une touche et c'est fini. Brutal."),
+])
+cat('x_ot_no', 'color', 'lively', [
+ ("Really? I'm loving every second.", "Ah bon ? Moi j'adore chaque seconde."),
+ ("I'm calm. Totally calm.", "Je suis calme. Totalement calme."),
+ ("Are you kidding? This is the best bit.", "Tu rigoles ? C'est le meilleur moment."),
+])
+# ---- after the match
+cat('x_wrap_deserved', 'pbp', 'calm', [
+ ("Yeah, the better team won that one.", "Ouais, la meilleure équipe a gagné."),
+ ("Deserved. Fully deserved.", "Mérité. Amplement mérité."),
+ ("They were just better today. Simple as that.", "Ils étaient juste meilleurs aujourd'hui. C'est tout."),
+])
+cat('x_wrap_deserved_yes', 'color', 'calm', [
+ ("No arguments.", "Rien à redire."),
+ ("They were sharper all game.", "Ils étaient plus tranchants tout le match."),
+ ("Not even close, really.", "Même pas serré, en vrai."),
+])
+cat('x_wrap_deserved_no', 'color', 'calm', [
+ ("Eh, they got a couple of bounces.", "Bof, ils ont eu quelques rebonds."),
+ ("Deserved? I don't know about that.", "Mérité ? Je sais pas trop."),
+])
+cat('x_wrap_close', 'pbp', 'calm', [
+ ("Man, that could've gone either way.", "Franchement, ça aurait pu tourner dans les deux sens."),
+ ("There was nothing in that. Nothing.", "Il n'y avait rien entre eux. Rien."),
+])
+cat('x_wrap_close_yes', 'color', 'calm', [
+ ("Coin flip. Total coin flip.", "Pile ou face. Complètement pile ou face."),
+ ("One bounce, honestly.", "Un rebond, honnêtement."),
+])
+cat('x_wrap_close_no', 'color', 'calm', [
+ ("Eh, I think the winners had a bit more.", "Bof, je pense que les vainqueurs avaient un petit truc en plus."),
+ ("They looked in control at the end, to be fair.", "Ils avaient l'air de maîtriser à la fin, pour être honnête."),
+])
+# ---- closing a back and forth
+cat('x_back_give', 'pbp', 'calm', [
+ ("Okay. Fair.", "D'accord. C'est juste."),
+ ("Yeah, alright. Fair enough.", "Ouais, bon. Ça se tient."),
+ ("Mm. You might have a point.", "Mm. T'as peut-être raison."),
+ ("Okay, I'll take that back.", "Bon, je retire ce que j'ai dit."),
+])
+cat('x_back_hold', 'pbp', 'calm', [
+ ("Nah. Still think I'm right.", "Non. Je pense toujours que j'ai raison."),
+ ("Agree to disagree.", "On n'est pas d'accord, et c'est pas grave."),
+ ("We'll see.", "On verra."),
+ ("I know what I saw.", "Je sais ce que j'ai vu."),
+])
+cat('x_back_agree', 'pbp', 'calm', [
+ ("Right?", "Hein ?"),
+ ("See?", "Tu vois ?"),
+ ("Yeah.", "Ouais."),
+])
+cat('x_ack', 'color', 'calm', [
+ ("Mm-hmm.", "Mm-hmm."),
+ ("Yep.", "Ouais."),
+ ("For sure.", "Clairement."),
+ ("Hundred percent.", "À cent pour cent."),
+])
+# ---- something they said, and then the game answered (a callback)
+cat('x_called', 'pbp', 'lively', [
+ ("And there it is. Next goal, like we said.", "Et voilà. Le prochain but, comme on disait."),
+ ("What did we say? Next goal.", "Qu'est-ce qu'on disait ? Le prochain but."),
+])
+cat('x_called_yes', 'color', 'lively', [
+ ("We called it.", "On l'avait dit."),
+ ("Every time.", "À chaque fois."),
+])
+cat('x_jinx', 'pbp', 'lively', [
+ ("Of course. Soon as we say it's quiet.", "Évidemment. Dès qu'on dit que c'est calme."),
+ ("That's what we get for saying it's quiet.", "Voilà ce qu'on gagne à dire que c'est calme."),
+])
+cat('x_jinx_yes', 'color', 'lively', [
+ ("Every single time.", "À chaque fois, sans exception."),
+ ("That's on us. That's on us.", "C'est notre faute. C'est notre faute."),
+])
+cat('x_jinx_rout', 'pbp', 'lively', [
+ ("Well. So much for calling it.", "Bon. Tant pis pour le « c'est plié »."),
+ ("Okay, maybe don't call it just yet.", "Bon, on va peut-être pas dire que c'est plié tout de suite."),
+])
+cat('x_jinx_rout_yes', 'color', 'lively', [
+ ("We jinxed it.", "On leur a porté la poisse."),
+ ("Told you not to say it.", "Je t'avais dit de pas le dire."),
+])
+# ---- just the two of them, in a calm spell (rare)
+cat('x_chat_me', 'pbp', 'calm', [
+ ("If I tried half of this, I'd score on myself.", "Si j'essayais la moitié de ça, je marquerais contre mon camp."),
+ ("I tried an air dribble once. We don't talk about that.", "J'ai essayé un air dribble une fois. On n'en parle pas."),
+ ("Every time I watch this, I think I could do it. I can't.", "À chaque fois que je regarde ça, je me dis que je pourrais le faire. Non."),
+])
+cat('x_chat_me_yes', 'color', 'calm', [
+ ("I've seen your games. Yeah.", "J'ai vu tes matchs. Ouais."),
+ ("The whole lobby remembers.", "Tout le salon s'en souvient."),
+ ("Can confirm.", "Je confirme."),
+])
+cat('x_chat_me_no', 'color', 'calm', [
+ ("You're not that bad.", "T'es pas si nul."),
+ ("You'd be fine. Probably.", "Ça irait. Sûrement."),
+ ("Hey, we all start somewhere.", "Hé, tout le monde commence quelque part."),
+])
+cat('x_chat_watch', 'pbp', 'calm', [
+ ("I could watch this all day.", "Je pourrais regarder ça toute la journée."),
+ ("Best seat in the house, this.", "Meilleure place de la salle, ici."),
+ ("I'm having so much fun with this one.", "Je m'amuse tellement sur celui-là."),
+])
+cat('x_chat_watch_yes', 'color', 'calm', [
+ ("Best job in the world.", "Le meilleur boulot du monde."),
+ ("No complaints here.", "Aucune plainte de mon côté."),
+ ("Same, honestly.", "Pareil, honnêtement."),
+])
+cat('x_chat_watch_no', 'color', 'calm', [
+ ("All day? I've got plans.", "Toute la journée ? J'ai des trucs de prévus."),
+ ("Speak for yourself. My chair's awful.", "Parle pour toi. Ma chaise est horrible."),
+])
+cat('x_chat_snack', 'pbp', 'calm', [
+ ("Quick question. What are we eating after this?", "Petite question. On mange quoi après ?"),
+ ("Did somebody promise snacks, or did I make that up?", "Quelqu'un a promis des snacks, ou je l'ai inventé ?"),
+])
+cat('x_chat_snack_yes', 'color', 'calm', [
+ ("I've been thinking about it all game.", "J'y pense depuis le début du match."),
+ ("Was literally gonna ask.", "J'allais littéralement demander."),
+])
+cat('x_chat_snack_no', 'color', 'calm', [
+ ("Focus. We're working.", "Concentre-toi. On travaille."),
+ ("Eyes on the game.", "Les yeux sur le match."),
+])
+cat('x_chat_back', 'pbp', 'calm', [
+ ("Thanks. I think.", "Merci. Je crois."),
+ ("Wow. Okay.", "Waouh. D'accord."),
+ ("Rude.", "Méchant."),
+])
+cat('x_chat_return', 'pbp', 'calm', [
+ ("Anyway.", "Bref."),
+ ("Okay, back to it.", "Bon, on y retourne."),
+])
+
+
+# ---------------------------------------------------------------- 2.6.2: the calls, in a real caster's voice
+# Reactions the way a caster actually says them live (from a real cast): short, said twice when
+# it's big, "oh my days", "no way", "get in", "not good enough", "out the game". No names in them
+# (cheap to record), so they sit beside the named calls, not instead of them.
+cat('r_save_big', 'pbp', 'hype', [
+ ("What a save. What a save!", "Quel arrêt. Quel arrêt !"),
+ ("How is that saved?", "Comment c'est arrêté, ça ?"),
+ ("Oh my goodness, what a save!", "Oh mon dieu, quel arrêt !"),
+ ("No way. No way that's saved!", "Pas possible. Pas possible que ce soit arrêté !"),
+ ("Stopped! Unbelievable!", "Arrêté ! Incroyable !"),
+ ("Gets a piece of it! Huge!", "Il la touche ! Énorme !"),
+ ("Oh my days. Saved!", "Oh là là. Arrêté !"),
+ ("Big save. Big, big save!", "Gros arrêt. Très gros arrêt !"),
+])
+cat('r_save', 'pbp', 'lively', [
+ ("Good save.", "Bel arrêt."),
+ ("Saved. Comfortable.", "Arrêté. Tranquille."),
+ ("Dealt with.", "C'est réglé."),
+ ("Nice save, that.", "Joli arrêt, ça."),
+ ("Saved, and that's fine.", "Arrêté, et c'est bon."),
+])
+cat('r_save_line', 'pbp', 'hype', [
+ ("Off the line! Off the line!", "Sur la ligne ! Sur la ligne !"),
+ ("Stopped on the goal line!", "Arrêté sur la ligne !"),
+ ("Cleared off the line! How?", "Sauvé sur la ligne ! Comment ?"),
+])
+cat('r_save_again', 'pbp', 'hype', [
+ ("Another save! Another one!", "Encore un arrêt ! Encore un !"),
+ ("Save after save after save.", "Arrêt sur arrêt sur arrêt."),
+ ("They keep coming. They keep saving.", "Ils reviennent sans cesse. Et ça arrête sans cesse."),
+ ("Again! Saved again!", "Encore ! Encore arrêté !"),
+])
+cat('r_goal', 'pbp', 'hype', [
+ ("Oh my days! What a goal!", "Oh là là ! Quel but !"),
+ ("Bang! That's in!", "Bam ! C'est dedans !"),
+ ("Oh, that's filthy! That's in!", "Oh, c'est sale ! C'est dedans !"),
+ ("There it is!", "Et voilà !"),
+ ("Get in! What a finish!", "Allez ! Quelle finition !"),
+ ("Oh my goodness, what a goal!", "Oh mon dieu, quel but !"),
+ ("That's in! No chance for the keeper!", "C'est dedans ! Aucune chance pour le gardien !"),
+ ("Oh, they've done it!", "Oh, ils l'ont fait !"),
+])
+cat('r_goal_calm', 'pbp', 'lively', [
+ ("And that's in.", "Et c'est dedans."),
+ ("Side-footed in. No nonsense.", "Plat du pied. Sans fioritures."),
+ ("Walks it in.", "Il rentre avec le ballon."),
+ ("Easy finish, that.", "Finition facile, ça."),
+ ("Slotted away.", "Placé au fond."),
+])
+cat('r_shot', 'pbp', 'lively', [
+ ("Big shot!", "Grosse frappe !"),
+ ("Is it in? Is it in?", "C'est dedans ? C'est dedans ?"),
+ ("Fires it! On target!", "Il frappe ! Cadrée !"),
+ ("Oh, shot!", "Oh, frappe !"),
+])
+cat('r_bar', 'pbp', 'hype', [
+ ("Off the bar! Oh my goodness!", "Sur la barre ! Oh mon dieu !"),
+ ("The crossbar saves them!", "La barre les sauve !"),
+ ("Clang! Off the bar!", "Bong ! Sur la barre !"),
+])
+cat('r_close', 'pbp', 'hype', [
+ ("How has that not gone in?", "Comment ça n'est pas rentré ?"),
+ ("Off the frame! Inches!", "Sur le cadre ! À quelques centimètres !"),
+ ("Oh, that's close! That's so close!", "Oh, c'est près ! C'est tellement près !"),
+ ("No way! That should be in!", "Pas possible ! Ça doit être dedans !"),
+])
+cat('r_demo', 'pbp', 'lively', [
+ ("Demo! See you later!", "Démo ! À plus tard !"),
+ ("Demo! Out the game!", "Démo ! Hors du jeu !"),
+ ("Clean demo.", "Démo propre."),
+ ("Deleted. Gone.", "Supprimé. Disparu."),
+ ("Oh, the demo's on! Got it!", "Oh, la démo est là ! Réussie !"),
+])
+cat('r_clear', 'pbp', 'lively', [
+ ("Just sends it.", "Il l'envoie, c'est tout."),
+ ("Cleared. No nonsense.", "Dégagé. Sans fioritures."),
+ ("Booted away.", "Dégagé au loin."),
+ ("Big clear. Gets them out of trouble.", "Gros dégagement. Ça les sort du pétrin."),
+ ("Away it goes. Relief.", "Et c'est parti. Soulagement."),
+])
+cat('r_fifty', 'pbp', 'lively', [
+ ("Big fifty!", "Gros duel !"),
+ ("Oh, what a fifty!", "Oh, quel duel !"),
+ ("Fifty. Nobody wins it.", "Duel. Personne ne le gagne."),
+ ("They meet. Big hit.", "Ils se rencontrent. Gros choc."),
+])
+cat('r_pressure', 'pbp', 'lively', [
+ ("They're all over them.", "Ils sont partout sur eux."),
+ ("Can't get out. Can't get out.", "Impossible de sortir. Impossible de sortir."),
+ ("Locked in their own half.", "Enfermés dans leur moitié."),
+ ("No way out for the defense right now.", "Aucune sortie pour la défense en ce moment."),
+])
+cat('r_counter', 'pbp', 'lively', [
+ ("Here they come.", "Les voilà qui arrivent."),
+ ("Oh, the counter's on!", "Oh, la contre-attaque est lancée !"),
+ ("Caught out the game! Here they go!", "Pris hors du jeu ! C'est parti !"),
+])
+cat('r_turnover', 'pbp', 'lively', [
+ ("Oh, lost it.", "Oh, perdu."),
+ ("Not good enough. Gives it straight back.", "Pas assez bien. Il le rend direct."),
+ ("Picked off! Read it all the way!", "Intercepté ! Lu de bout en bout !"),
+])
+cat('r_skill', 'pbp', 'lively', [
+ ("Oh, look at this.", "Oh, regarde ça."),
+ ("Ooh, nasty!", "Ouh, vicieux !"),
+ ("Oh, that's filthy.", "Oh, c'est dégoûtant."),
+ ("Look out. Look out.", "Attention. Attention."),
+])
+cat('r_color', 'color', 'calm', [
+ ("This is a great match, this.", "C'est un super match, ça."),
+ ("I'm loving this one.", "J'adore celui-là."),
+ ("Proper match, this.", "Un vrai match, ça."),
+ ("The level right now is crazy.", "Le niveau en ce moment est dingue."),
+ ("Both teams just trading punches.", "Les deux équipes se rendent coup pour coup."),
+ ("Can't take your eyes off it.", "Impossible de détourner les yeux."),
+ ("Everyone's so locked in right now.", "Tout le monde est tellement concentré en ce moment."),
+ ("Fair play to both teams. Great stuff.", "Chapeau aux deux équipes. Du super boulot."),
+])
+
+# ---------------------------------------------------------------- 2.6.2: interruption lines
+# A big moment while a caster is mid-line: the line stops at the end of a word and one of these
+# takes over. They're written to start the way people break off ("Oh, hold on, they've
+# scored!"), so the cut sounds like a caster reacting, not a skipped track. i_: an interruption
+# that works after any line. ...: a line that carries on from a shot call that was cut ("Shot
+# from Zen... but it's saved."). shotsave: the shot and the save in one breath, for when the
+# game reports both together (it usually does).
+INTERRUPT = set()
+def icat(name, role, mood, pairs):
+    cat(name, role, mood, pairs)
+    INTERRUPT.add(name)
+
+icat('i_goal', 'pbp', 'hype', [
+ ("Oh my goodness, out of nowhere, they score!", "Oh mon dieu, sorti de nulle part, ils marquent !"),
+ ("Wait, wait, wait, it's in! It's in!", "Attends, attends, attends, c'est dedans ! C'est dedans !"),
+ ("Oh, hold on, they've scored!", "Oh, minute, ils ont marqué !"),
+ ("Oh, never mind, it's in!", "Oh, laisse tomber, c'est dedans !"),
+ ("Whoa, whoa, that's in!", "Wouah, wouah, c'est dedans !"),
+ ("Hang on, it's in! How's that in?", "Attends, c'est dedans ! Comment c'est rentré, ça ?"),
+ ("And, oh, they score! Just like that!", "Et, oh, ils marquent ! Comme ça !"),
+ ("Oh, forget that, it's a goal! It's a goal!", "Oh, oublie ça, c'est un but ! C'est un but !"),
+ ("Oh, sorry, it's in! It's in!", "Oh, pardon, c'est dedans ! C'est dedans !"),
+ ("Hold on, hold on, goal!", "Minute, minute, but !"),
+ ("Oh, wow, okay, that's in!", "Oh, waouh, d'accord, c'est dedans !"),
+ ("Oh, out of nowhere! It's in!", "Oh, sorti de nulle part ! C'est dedans !"),
+])
+icat('i_save_big', 'pbp', 'hype', [
+ ("Oh, and what a save!", "Oh, et quel arrêt !"),
+ ("Wait, saved! How is that saved?", "Attends, arrêté ! Comment c'est arrêté, ça ?"),
+ ("Oh, hold on, saved! Huge!", "Oh, minute, arrêté ! Énorme !"),
+ ("Whoa, what a stop!", "Wouah, quel arrêt !"),
+ ("Hang on, they've saved that! How?", "Attends, ils ont arrêté ça ! Comment ?"),
+ ("Oh, wait, how did they save that?", "Oh, attends, comment ils ont arrêté ça ?"),
+ ("Sorry, what a save that is!", "Pardon, quel arrêt, celui-là !"),
+ ("Oh my, oh, what a stop!", "Oh là, oh, quel arrêt !"),
+])
+icat('i_save', 'pbp', 'lively', [
+ ("Oh, and that's saved.", "Oh, et c'est arrêté."),
+ ("And, yeah, saved.", "Et, ouais, arrêté."),
+ ("Oh, saved, though.", "Oh, arrêté, quand même."),
+ ("Well, that's saved.", "Bon, c'est arrêté."),
+ ("Oh, kept out, there.", "Oh, repoussé, là."),
+ ("Sorry, saved there.", "Pardon, arrêté, là."),
+ ("Oh, that's stopped.", "Oh, c'est stoppé."),
+ ("And they keep that one out.", "Et ils repoussent celle-là."),
+ ("Hold on, saved.", "Attends, arrêté."),
+ ("Oh, and a stop, there.", "Oh, et un arrêt, là."),
+ ("Oh, nope, saved.", "Oh, non, arrêté."),
+])
+icat('i_bar', 'pbp', 'hype', [
+ ("Oh, off the woodwork!", "Oh, sur les montants !"),
+ ("Wait, off the frame! So close!", "Attends, sur le cadre ! Si près !"),
+ ("Oh, hold on, that's hit the frame!", "Oh, minute, ça a touché le cadre !"),
+ ("Ooh, and that's off the woodwork!", "Ouh, et c'est sur les montants !"),
+])
+icat('t_save', 'pbp', 'lively', [
+ ("...but it's saved.", "...mais c'est arrêté."),
+ ("...but it doesn't make its way in.", "...mais ça ne rentre pas."),
+ ("...and it's kept out.", "...et c'est repoussé."),
+ ("...but they get a body on it.", "...mais ils se mettent devant."),
+ ("...and that's dealt with.", "...et c'est réglé."),
+ ("...but it's straight at them.", "...mais c'est droit sur eux."),
+ ("...and it's turned away.", "...et c'est détourné."),
+ ("...but it's not getting past them.", "...mais ça ne passe pas."),
+])
+icat('t_save_big', 'pbp', 'hype', [
+ ("...but what a save!", "...mais quel arrêt !"),
+ ("...and it's saved! Unbelievable!", "...et c'est arrêté ! Incroyable !"),
+ ("...but they get there! Huge save!", "...mais ils y arrivent ! Énorme arrêt !"),
+])
+icat('t_goal', 'pbp', 'hype', [
+ ("...and it's in!", "...et c'est dedans !"),
+ ("...and that's a goal!", "...et c'est un but !"),
+ ("...and it finds the net!", "...et ça trouve le filet !"),
+ ("...and they've buried it!", "...et ils l'ont mise au fond !"),
+ ("...and it's in the back of the net!", "...et c'est au fond des filets !"),
+ ("...and it goes in!", "...et ça rentre !"),
+])
+icat('t_bar', 'pbp', 'hype', [
+ ("...and it's off the frame!", "...et c'est sur le cadre !"),
+ ("...but it rattles the woodwork!", "...mais ça fait trembler les montants !"),
+ ("...and it's off the woodwork!", "...et c'est sur les montants !"),
+])
+icat('shotsave', 'pbp', 'lively', [
+ ("Shot on target, but it's saved.", "Frappe cadrée, mais c'est arrêté."),
+ ("Gets a shot away, but it doesn't make its way in.", "Il arrive à frapper, mais ça ne rentre pas."),
+ ("Lets one go, and it's kept out.", "Il en lâche une, et c'est repoussé."),
+ ("On target, but saved.", "Cadré, mais arrêté."),
+])
+icat('shotsave_name', 'pbp', 'lively', [
+ ("Shot on target from {name}, but it's saved.", "Frappe cadrée de {name}, mais c'est arrêté."),
+ ("{name} lets one go, but it doesn't make its way in.", "{name} en lâche une, mais ça ne rentre pas."),
+ ("{name} with the shot, and it's kept out.", "{name} avec la frappe, et c'est repoussé."),
+])
+icat('shotsave_team', 'pbp', 'lively', [
+ ("Shot from {team}, but it doesn't make its way in.", "Frappe de {team}, mais ça ne rentre pas."),
+ ("{team} get a shot away, but it's saved.", "{team} arrivent à frapper, mais c'est arrêté."),
+])
+icat('shotsave_big', 'pbp', 'hype', [
+ ("Shot on target, but what a save!", "Frappe cadrée, mais quel arrêt !"),
+ ("Big shot, and an even bigger save!", "Grosse frappe, et un arrêt encore plus gros !"),
+ ("That's going in, no, saved! How?", "Ça va rentrer, non, arrêté ! Comment ?"),
+])
+
 js = ["'use strict';",
 "// Engine 2.6's lines: the two casters going back and forth (x_: a take, then the other caster",
 "// agreeing or disagreeing with it, and sometimes a come-back), and the story of the match for",
@@ -310,7 +878,10 @@ js.append("const META = {")
 for k, (r, m, p) in B.items(): js.append(f"  {k}: {{ role: '{r}', mood: '{m}' }},")
 js.append("};")
 js.append("")
-js.append("module.exports = { LINES, META };")
+js.append("// interruption lines: said when a big moment cuts into a line (the line stops at the end of a word)")
+js.append("const INTERRUPT = new Set([" + ", ".join(f"'{k}'" for k in B if k in INTERRUPT) + "]);")
+js.append("")
+js.append("module.exports = { LINES, META, INTERRUPT };")
 open(os.path.join(ROOT, 'app', 'lines4.js'), 'w').write("\n".join(js) + "\n")
 fr = []
 for k, (r, m, p) in B.items():

@@ -34,7 +34,7 @@ class GameModel {
     this.m = {
       active: false, phase: 'idle', joinedLate: false, initialized: false,
       overtime: false, paused: false, stateReplay: false, goalReplay: false,
-      score: [0, 0], stateScore: [0, 0], scoreBehindSince: 0, scoreOffSince: 0, stateScored: false, goalCheck: null, time: null, clockAt: 0, countdownAt: 0,
+      score: [0, 0], stateScore: [0, 0], scoreBehindSince: 0, scoreOffSince: 0, stateScored: false, goalCheck: null, scoreJump: null, time: null, clockAt: 0, countdownAt: 0,
       teams: ['Blue', 'Orange'], players: new Map(), teamSize: 0, spectator: false,
       ballSpeed: 0, ballTeam: 255, speeds: [], touches: [], lastTouch: null,
       chain: { team: -1, count: 0, names: [] }, run: { name: null, count: 0 },
@@ -42,6 +42,8 @@ class GameModel {
       lastShot: null, lastSave: null, pendingSave: null, pendingMiss: null, lastClear: null,
       lastGoal: null, goals: [], demos: [], demolished: new Map(), counts: new Map(),
       marks: new Set(), roundAt: 0, lastLiveAt: 0, passes: [], demoLog: [],
+      // 2.6.2: what the lines' claims are checked against (truth.js)
+      kickWins: [0, 0], fifties: [], turnovers: [],
     };
   }
 
@@ -171,20 +173,26 @@ class GameModel {
     const g = d.Game || {};
     if (!m.active) { m.active = true; m.joinedLate = true; m.phase = 'live'; emit('joined_late'); }
     if (Array.isArray(g.Teams)) {
+      const was = m.stateScore.slice(), counted = m.stateScored;
       for (const t of g.Teams) {
         if (!t || typeof t !== 'object') continue;
         const n = t.TeamNum === 1 ? 1 : 0;
         if (t.Name) m.teams[n] = String(t.Name);
         if (typeof t.Score === 'number') { m.stateScore[n] = t.Score | 0; m.stateScored = true; }
       }
+      // 2.6.2: the scoreboard just went up by one for one team: that's whose goal it was. (Not
+      // "the scoreboard is ahead of our own count": that can be off from an earlier goal, and gave
+      // goals to the wrong team, called as own goals.)
+      const up = [0, 1].filter((n) => m.stateScore[n] > was[n]);
+      if (counted && up.length === 1 && m.stateScore[up[0]] === was[up[0]] + 1 && m.stateScore[1 - up[0]] === was[1 - up[0]]) m.scoreJump = { at: this.now(), team: up[0] };
       // 2.6: the game's own scoreboard says whose goal it was. A goal we gave the wrong team (an
       // own goal, say) is put right as soon as the scoreboard counts it.
       const gc = m.goalCheck;
       if (gc && m.stateScored) {
-        const up = [0, 1].filter((n) => m.stateScore[n] > gc.before[n]);
-        if (up.length === 1) {
-          m.goalCheck = null;
-          if (up[0] !== gc.team) this.fixGoal(up[0], emit);
+        const j = m.scoreJump;
+        if (j && j.at >= gc.at - 50) {
+          m.goalCheck = null; j.used = true;
+          if (j.team !== gc.team) this.fixGoal(j.team, emit);
         } else if (this.now() - gc.at > 8000) m.goalCheck = null;
       }
       // the game's score is ahead of ours (we joined late, or missed a goal): catch up, but give the
@@ -300,6 +308,7 @@ class GameModel {
         // the first team on the ball in the other half has won it
         // (tested on 477 real kickoffs: right 87% of the time; calls about one kickoff in six)
         k.resolved = true;
+        m.kickWins[team]++;
         emit('kickoff_result', { team, name: p.Name, even: false });
       }
     }
@@ -307,13 +316,19 @@ class GameModel {
 
     // a 50/50: both teams on the ball at once
     const fifty = !kickoffContact && (t.multi || (prev && prev.team !== team && now - prev.at < 220));
-    if (fifty) emit('fifty', { team, name: p.Name, other: prev && prev.name, zone });
+    if (fifty) {
+      m.fifties.push(now); if (m.fifties.length > 20) m.fifties.shift();
+      emit('fifty', { team, name: p.Name, other: prev && prev.name, zone, y });
+    }
 
     // possession
     const turnover = m.chain.team !== -1 && m.chain.team !== team && m.chain.count >= 3 && !fifty;
+    if (turnover) { m.turnovers.push(now); if (m.turnovers.length > 20) m.turnovers.shift(); }
+    // (2.6.2: "Intercepted!" is for a ball struck by the other team and cut out, not one picked up)
+    const intercept = !!(turnover && prev && prev.team !== team && prev.post >= 1200 && now - prev.at < 1500);
     if (m.chain.team === team) { m.chain.count++; if (!m.chain.names.includes(p.Name)) m.chain.names.push(p.Name); }
     else m.chain = { team, count: 1, names: [p.Name] };
-    if (m.run.name === p.Name && prev && now - prev.at < 1300) m.run.count++; else m.run = { name: p.Name, count: 1 };
+    if (m.run.name === p.Name && prev && now - prev.at < 1300) m.run.count++; else m.run = { name: p.Name, count: 1, a0: a };
 
     const kinds = [];
     if (turnover) kinds.push('turnover');
@@ -323,37 +338,46 @@ class GameModel {
     const scramble = before && before.team !== team && prev && prev.at - before.at < 600;
     if (!fifty && prev && prev.team === team && prev.name !== p.Name && now - prev.at < 2000 && prev.post > 500 && !kickoffContact
       && Math.hypot(x - prev.x, y - prev.y) >= 500 && !scramble && !prev.multi) {
-      emit('pass', { team, from: prev.name, to: p.Name, zone, forward: a - prev.a });
+      emit('pass', { team, from: prev.name, to: p.Name, zone, forward: a - prev.a, a, fromX: prev.x, toX: x });
       m.passes.push({ at: now, team });
       if (m.passes.length > 30) m.passes.shift();
       kinds.push('pass');
     }
     // a clear: struck hard out of your own third
     if (zone === 'def' && post >= 1600 && z < 1200 && !fifty) {
-      m.lastClear = { at: now, team, name: p.Name };
-      emit('clear', { team, name: p.Name, speed: post });
+      // (2.6.2: "Relief for the defense" only when there was danger: the other team on the ball in
+      // this half moments ago, their pressure, or a shot or a save just now)
+      const other = 1 - team;
+      const threat = m.touches.some((q) => q.team === other && now - q.at < 4000 && this.attackY(other, q.y) > 0)
+        || (m.pressure.active && m.pressure.team === other)
+        || !!(m.lastSave && m.lastSave.team === team && now - m.lastSave.at < 3000)
+        || !!(m.lastShot && m.lastShot.team === other && now - m.lastShot.at < 3000);
+      // the other team committed forward: three touches or more in this team's third in the last 8 s
+      const committed = m.touches.filter((q) => q.team === other && now - q.at < 8000 && this.attackY(other, q.y) > THIRD).length >= 3;
+      m.lastClear = { at: now, team, name: p.Name, committed };
+      emit('clear', { team, name: p.Name, speed: post, a, threat });
       kinds.push('clear');
     }
     // a counter: cleared from your third, then on the ball in their half within a few seconds
     if (m.lastClear && m.lastClear.team === team && now - m.lastClear.at < 3500 && now - m.lastClear.at > 400 && a > 0 && !m.lastClear.countered) {
       m.lastClear.countered = true;
-      emit('counter', { team, name: p.Name });
+      emit('counter', { team, name: p.Name, committed: !!m.lastClear.committed });
       kinds.push('counter');
     }
     // dribble and flick: the same car keeping the ball close, then hitting it hard
-    if (m.run.count === 3 && post < 1400) { emit('dribble', { team, name: p.Name, zone }); kinds.push('dribble'); }
-    if (m.run.count >= 3 && post - pre > 900) { emit('flick', { team, name: p.Name }); kinds.push('flick'); }
+    if (m.run.count === 3 && post < 1400) { emit('dribble', { team, name: p.Name, zone, gain: a - (m.run.a0 === undefined ? a : m.run.a0) }); kinds.push('dribble'); }
+    if (m.run.count >= 3 && post - pre > 900) { emit('flick', { team, name: p.Name, zone, a }); kinds.push('flick'); }
     if (surface === 'wall') kinds.push('wall');
     if (surface === 'ceiling') kinds.push('ceiling');
     if (surface === 'air' && z > 500) kinds.push('aerial');
     // a rebound: the attackers back on it right after a save
     if (m.lastSave && m.lastSave.team !== team && now - m.lastSave.at < 1600 && zone === 'att' && !m.lastSave.rebounded) {
       m.lastSave.rebounded = true;
-      emit('rebound', { team, name: p.Name });
+      emit('rebound', { team, name: p.Name, a });
       kinds.push('rebound');
     }
     const car = this.tracker.cars.get(p.Name);
-    emit('touch', { name: p.Name, team, zone, surface, speed: post, kinds, chain: m.chain.count, run: m.run.count, x, y, z, sup: !!(car && car.sup) });
+    emit('touch', { name: p.Name, team, zone, surface, speed: post, pre, post, a, kinds, chain: m.chain.count, run: m.run.count, x, y, z, sup: !!(car && car.sup), intercept });
 
   }
 
@@ -404,7 +428,9 @@ class GameModel {
       const inEnd = vt >= 0 && !!t && now - t.at < 4000 && this.zoneOf(vt, t.y) === 'def';
       const vHit = vic ? this.lastHitOf(vic, 5000) : null;
       const defender = inEnd || !!(vHit && vHit.team === vt && this.zoneOf(vt, vHit.y) === 'def');
-      m.pendingDemo = { at: now, att, vic, team, victimTeam: vt, down, inEnd, defender };
+      // (2.6.2: "a long way back" is for a car taken out up the field, the ball in its attacking half)
+      const vAtt = vt >= 0 && !!t && now - t.at < 4000 && this.attackY(vt, t.y) > 0;
+      m.pendingDemo = { at: now, att, vic, team, victimTeam: vt, down, inEnd, defender, vAtt };
       m.demoLog.push({ at: now, victimTeam: vt });
       if (m.demoLog.length > 20) m.demoLog.shift();
     } else if (key === 'assist') {
@@ -429,7 +455,16 @@ class GameModel {
     if (!this.live()) return;
     const p = d.BallLastTouch && d.BallLastTouch.Player;
     m.pendingMiss = null;
-    m.pendingBar = { at: this.now(), name: p && p.Name, team: p ? (p.TeamNum === 1 ? 1 : 0) : -1, speed: this.speed(d.BallSpeed) };
+    const team = p ? (p.TeamNum === 1 ? 1 : 0) : -1;
+    const l = d.BallLocation || {};
+    // 2.6.2: which goal's frame, and the bar (642 high) or a post. Off your own frame (a clearance,
+    // a deflection) is no chance for you: called only if the other team had just shot, and nameless.
+    const y = typeof l.Y === 'number' ? l.Y : null;
+    const ownFrame = y !== null && team >= 0 && this.attackY(team, y) < 0;
+    const shotBy = ownFrame && m.lastShot && m.lastShot.team !== team && this.now() - m.lastShot.at < 2500;
+    if (ownFrame && !shotBy) return;
+    m.pendingBar = { at: this.now(), name: ownFrame ? null : p && p.Name, team: ownFrame ? 1 - team : team, speed: this.speed(d.BallSpeed),
+      post: typeof l.Z === 'number' ? l.Z < 520 : false, ownFrame };
   }
 
   // the scoreboard gave this goal to the other team: turn it round (the scorer, an own goal, the score)
@@ -490,9 +525,13 @@ class GameModel {
     const sc = d.Scorer || (d.BallLastTouch && d.BallLastTouch.Player) || {};
     // which goal it went in says who scored, even for an own goal; if the scoreboard has already
     // counted it, that says so for certain (2.6)
-    const jumped = [0, 1].filter((n) => m.stateScore[n] > m.score[n]);
-    const team = jumped.length === 1 ? jumped[0]
-      : typeof imp.Y === 'number' && Math.abs(imp.Y) > 1000 ? (imp.Y > 0 ? 0 : 1) : sc.TeamNum === 1 ? 1 : 0;
+    // (2.6.2: the scoreboard's count is only used when it just went up by one, for one team, in
+    // the last few seconds; the game's own count can be off from ours from earlier in the match)
+    const j = m.scoreJump && !m.scoreJump.used && now - m.scoreJump.at < 4000 ? m.scoreJump : null;
+    if (j) j.used = true;
+    const inNet = typeof imp.Y === 'number' && Math.abs(imp.Y) > 1000 ? (imp.Y > 0 ? 0 : 1) : null;
+    const team = j ? j.team : inNet !== null ? inNet : sc.TeamNum === 1 ? 1 : 0;
+    const jumped = j ? [j.team] : [];
     const before = m.score.slice();
     const after = before.slice();
     after[team]++;
@@ -501,7 +540,11 @@ class GameModel {
     const lt = d.BallLastTouch && d.BallLastTouch.Player;
     const scorer = sc.Name && (sc.TeamNum === 1 ? 1 : 0) === team ? sc.Name : null;
     // an own goal: the game credits nobody on the scoring team and a defender touched it last
-    const own = !scorer && !!(lt && lt.Name && (lt.TeamNum === 1 ? 1 : 0) !== team);
+    // 2.6.2: and only when that's certain: the game credited nobody, or the scoreboard has just
+    // counted it for this team. The game credits a player from the other team, and only where the
+    // ball went in says otherwise, isn't enough: that's been wrong in online matches, and it called
+    // ordinary goals own goals. (Then the goal is called without a name, which is right either way.)
+    const own = !scorer && !!(lt && lt.Name && (lt.TeamNum === 1 ? 1 : 0) !== team) && (!!j || !(d.Scorer && d.Scorer.Name));
     const assister = d.Assister && d.Assister.Name ? d.Assister.Name : null;
     const sHit = scorer ? this.lastHitOf(scorer, 3000) : null;
     // how it was built: a counter (from your own third moments ago), pressure, a solo run, a passing move
@@ -511,6 +554,14 @@ class GameModel {
     const mine = [];
     for (let i = recent.length - 1; i >= 0 && recent[i].team === team; i--) mine.push(recent[i].name);
     const solo = mine.length >= 3 && mine.every((n) => n === scorer);
+    // 2.6.2: facts the goal lines claim: one clear and it's in, a solo run from the own half, off the
+    // wall, a loose ball just before, the other team caught forward
+    let soloFrom = null;
+    if (solo) { for (let i = recent.length - 1; i >= 0 && recent[i].team === team; i--) soloFrom = recent[i].a; }
+    const clearAt = m.lastClear && m.lastClear.team === team && now - m.lastClear.at < 8000 ? m.lastClear.at : null;
+    const committed = !!(clearAt && m.lastClear.committed);
+    const wall = recent.slice(-3).some((t) => t.team === team && t.surface === 'wall' && now - t.at < 4000);
+    const fiftyBefore = m.fifties.some((at) => now - at < 5000) || !!(m.lastSave && now - m.lastSave.at < 4000);
     const buildup = own ? 'own' : fromDef && !pressured ? 'counter' : pressured ? 'pressure' : solo ? 'solo' : assister ? 'team' : null;
     const types = new Set();
     if (sHit && sHit.z > 500) types.add('aerial');
@@ -523,6 +574,7 @@ class GameModel {
       dist: sHit ? Math.hypot(sHit.x, GOAL_Y - sHit.a) : null, // how far out it was hit from
       before, after, late, overtime: m.overtime, types, buildup, goals: nGoals, assists: nAssists, hattrick: nGoals === 3,
       lastToucher: lt && lt.Name,
+      soloFrom, clearAt, committed, wall, fiftyBefore,
     };
     if (!own) g.bd = this.breakdown(g, team, scorer, now);
     m.lastGoal = g;
@@ -553,7 +605,7 @@ class GameModel {
         const again = !!(m.lastSave && m.lastSave.team === s.team && now - m.lastSave.at < 9000);
         m.lastSave = { at: now, team: s.team, name: s.name };
         m.pendingMiss = null;
-        emit('save', { name: s.name, team: s.team, epic: s.epic, onLine, big: s.epic || onLine, again, n: s.n || (s.name ? this.stat(s.name, 'saves') : 0) });
+        emit('save', { name: s.name, team: s.team, epic: s.epic, onLine, big: s.epic || onLine, again, toLine, n: s.n || (s.name ? this.stat(s.name, 'saves') : 0) });
       }
     }
     if (m.pendingBar && now - m.pendingBar.at >= 900) { // it can still go in (0.2-0.8 s later in real matches)
@@ -579,10 +631,11 @@ class GameModel {
       for (const team of [0, 1]) {
         const s = m.spec[team];
         // nobody back: every car of a team up the field while the other team has the ball
-        const nb = !!(lt && lt.team !== team && now - lt.at < 2500 && T.nobodyBack(team, now));
+        // (2.6.2: and the ball in their half: nobody back with the ball at the other end is no danger)
+        const nb = !!(lt && lt.team !== team && now - lt.at < 2500 && this.attackY(lt.team, lt.y) > 0 && T.nobodyBack(team, now));
         if (nb && !s.nb) { s.nb = now; emit('nobody_back', { team }); } else if (!nb && s.nb && now - s.nb > 4000) s.nb = 0;
         // no boost at the back: the car furthest back, clear of the rest, empty, with the other team coming
-        if (lt && lt.team !== team && this.attackY(lt.team, lt.y) > 0 && (!s.emptyAt || now - s.emptyAt > 20000)) {
+        if (lt && lt.team !== team && now - lt.at < 2500 && this.attackY(lt.team, lt.y) > 0 && (!s.emptyAt || now - s.emptyAt > 20000)) {
           const g = T.lastBack(team, now);
           const gap = g && g.others.length ? Math.min(...g.others.map((o) => o.w.a)) - g.w.a : 0;
           if (g && g.w.sure && g.w.r < 1200 && gap >= 2000 && typeof g.boost === 'number' && g.boost < 8) { s.emptyAt = now; emit('empty_back', { team, name: g.name }); }

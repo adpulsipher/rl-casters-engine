@@ -58,6 +58,11 @@ MAX_TAKES = 3
 BENCH_RTF = {1: 0.28, 4: 0.40, 8: 0.51}
 
 CAT_LABELS = {'intro': 'Match intro', 'intro_blue': 'Intro: blue team', 'intro_orange': 'Intro: orange team', 'intro_color': 'Analyst preview', 'intro_star': 'Analyst: player to watch', 'kickoff': 'Kickoff', 'kickoff_lead': 'Kickoff: team in front', 'kickoff_tie': 'Kickoff: tied', 'goal': 'Goal', 'goal_generic': 'Goal', 'goal_ot': 'Overtime winner', 'goal_ot_generic': 'Overtime winner', 'score_first': 'First goal of the match', 'score_take_lead': 'Takes the lead', 'score_extend': 'Extends the lead', 'score_equalize': 'Equalizer', 'score_pull_back': 'Pulls one back', 'score_late_lead': 'Late go-ahead goal', 'score_late_tie': 'Late equalizer', 'score_now': 'The score', 'score_tie': 'Tied score', 'an_aerial': 'Replay: aerial goal', 'an_bicycle': 'Replay: bicycle goal', 'an_long': 'Replay: long-range goal', 'an_backwards': 'Replay: backwards goal', 'an_turtle': 'Replay: turtle goal', 'an_hattrick': 'Replay: hat trick', 'an_speed': 'Replay: shot speed', 'an_assist': 'Replay: the assist', 'an_named': 'Replay: the scorer', 'an_generic': 'Replay: general', 'save': 'Save', 'save_generic': 'Save', 'save_again': 'Another save', 'epicsave': 'Epic save', 'epicsave_generic': 'Epic save', 'demo': 'Demo', 'demo_victim': 'Demo (victim)', 'demo_generic': 'Demo', 'crossbar': 'Crossbar', 'crossbar_generic': 'Crossbar', 'bighit_clear': 'Big clear', 'bighit_attack': 'Big hit on attack', 'aerial': 'High touch in attack', 'shot': 'Shot', 't60_tie': 'One minute: tied', 't60_nil': 'One minute: no goals', 't60_close': 'One minute: one-goal lead', 't60_big': 'One minute: big lead', 't30_tie': 'Thirty seconds: tied', 't30_close': 'Thirty seconds: one-goal lead', 't10_tie': 'Ten seconds: tied', 't10_close': 'Ten seconds: trailing team', 'ot': 'Overtime starts', 'ot_color': 'Analyst: overtime', 'end': 'Match over', 'end_close': 'Match over: close', 'end_blowout': 'Match over: blowout', 'end_ot': 'Match over: overtime', 'end_score': 'Final score', 'end_mvp': 'Player of the match', 'end_winner': 'Analyst: the winners', 'end_loser': 'Analyst: the losers', 'signoff': 'Sign-off', 'filler_color': 'Analyst filler', 'filler_pbp': 'Play-by-play filler', 'filler_ot': 'Overtime filler', 'filler_pressure': 'Filler: team pressing', 'filler_saves': 'Filler: lots of saves', 'filler_goals': 'Filler: multiple goals', 'filler_demos': 'Filler: lots of demos', 'filler_shots': 'Filler: shot count', 'filler_trailing': 'Filler: trailing late', 'filler_leading': 'Filler: leading late', 'goal_rout': 'Goal in a blowout', 'goal_rout_generic': 'Goal in a blowout', 'score_rout': 'Blowout: piling on', 'goal_consolation': 'Consolation goal', 'goal_consolation_generic': 'Consolation goal', 'score_consolation': 'Consolation: too late', 'intro_game': 'Series: game number', 'series_lead': 'Series: who leads', 'series_score': 'Series: the score', 'series_level': 'Series: tied score', 'series_tied': 'Series: tied'}
+# 2.6.2: lines for cutting in (tagged 'interruption' in the spec)
+CAT_LABELS.update({'i_goal': 'Interruption: goal', 'i_save_big': 'Interruption: big save', 'i_save': 'Interruption: save',
+                   'i_bar': 'Interruption: off the frame', 't_save': 'Interruption: shot, then saved', 't_save_big': 'Interruption: shot, then a big save',
+                   't_goal': 'Interruption: shot, then in', 't_bar': 'Interruption: shot, then off the frame', 'shotsave': 'Interruption: shot and save',
+                   'shotsave_name': 'Interruption: shot and save', 'shotsave_team': 'Interruption: shot and save', 'shotsave_big': 'Interruption: shot and a big save'})
 
 # which lines get two takes for you to choose between (by the kind of fill-in they have)
 TWO_TAKES = {
@@ -539,7 +544,7 @@ class DramaServer:
             if self.proc.poll() is not None:
                 raise SystemExit('The voice server stopped while starting. The end of its log:\n' + self.tail())
             if time.time() - t0 > 3600:
-                self.close()
+                self.stop()
                 raise SystemExit('The voice server did not start within an hour. The end of its log:\n' + self.tail())
             if time.time() - last > 60:
                 last = time.time()
@@ -562,6 +567,11 @@ class DramaServer:
             return ''
 
     def close(self):
+        if os.environ.get('STUDIO_KEEP_SERVER') == '1':
+            return  # (the agent keeps it for a batch's next pack)
+        self.stop()
+
+    def stop(self):
         if self.proc and self.proc.poll() is None:
             log('Stopping the voice server.')
             try:

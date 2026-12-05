@@ -110,9 +110,14 @@ namespace Casters {
     float scale = 1f;
 
     ComboBox cLang, cPbp, cAna, cLive, cChat, cCrowd, cReverb, cUnits, cDuo;
+    // 2.6.2: casters 3, 4, ... (a row each, added with "+ Add a caster")
+    FlowLayoutPanel moreBox; Button bAddCaster;
+    readonly List<ComboBox> moreCombos = new List<ComboBox>();
+    readonly List<List<string>> moreValues = new List<List<string>>();
+    readonly List<Label> moreLabels = new List<Label>();
     Slider vol, crowdVol, reverbAmt;
     Label seatNote, status, lVer;
-    LinkLabel lNew;
+    LinkLabel lNew, sSignUp;
     CheckBox chHub, chCheck, chName;
     TextBox tName, tSaid;
     ListView lv, lu;
@@ -129,6 +134,8 @@ namespace Casters {
     CheckBox sCloud, sKeep; Label sKeepNote; Button sKeepDel; ComboBox sCloudDir; List<string> sCloudPaths = new List<string>(); Button sAgain, bRecord;
     TabControl tabsCtl; TabPage tabMake;
     Button sPrice, sMake, sStop;
+    // 2.6.2: the queue (several packs, one after another on one GPU)
+    ListBox qList; Button qAdd, qAll, qRemove, qClear, qPrice, qMake; Label qInfo; Dictionary<string, object> qEst; int qCount;
     Label sInfo, sState; ProgressBar sBar;
     List<string> sKindValues = new List<string>();
     Dictionary<string, object> sEstimate, sJob;
@@ -216,7 +223,7 @@ namespace Casters {
       var gC = NewGrid(); tabC.Controls.Add(gC); tabs.TabPages.Add(tabC);
       cLang = NewCombo("English", "Français (French)");
       cPbp = NewCombo(); cAna = NewCombo();
-      cDuo = NewCombo("Both call the game, taking turns", "One on play-by-play, one on analysis");
+      cDuo = NewCombo("They all call the game, taking turns", "One on play-by-play, the rest on analysis");
       cLive = NewCombo("Male play-by-play, female analyst", "Female play-by-play, male analyst");
       cChat = NewCombo("Big moments only", "Quiet", "Normal (broadcast pace)", "Chatty");
       string[] venue = { "At LAN events (Worlds, Majors)", "Every match", "Off" };
@@ -226,10 +233,15 @@ namespace Casters {
       AddRow(gC, "Language", cLang);
       AddRow(gC, "First caster", cPbp);
       AddRow(gC, "Second caster", cAna);
+      // 2.6.2: as many casters as you like
+      moreBox = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0) };
+      bAddCaster = NewButton("+ Add a caster");
+      moreBox.Controls.Add(bAddCaster);
+      AddRow(gC, "More casters", moreBox);
       seatNote = NewLabel("", small);
       seatNote.ForeColor = Color.FromArgb(170, 90, 0); seatNote.MaximumSize = new Size((int)(420 * scale), 0); seatNote.Margin = new Padding(3, 0, 3, 3);
       AddRow(gC, (Label)null, seatNote);
-      AddRow(gC, "Two casters", cDuo);
+      AddRow(gC, "Two or more casters", cDuo);
       AddRow(gC, "Live voices", cLive);
       AddRow(gC, "How much they talk", cChat);
       AddRow(gC, "Volume", vol.Panel);
@@ -249,7 +261,7 @@ namespace Casters {
       noteN.ForeColor = grey; noteN.MaximumSize = new Size((int)(420 * scale), 0); noteN.Margin = new Padding(3, 0, 3, 3);
       AddRow(gC, (Label)null, noteN);
       chName.CheckedChanged += (s, e) => { tName.Enabled = tSaid.Enabled = chName.Checked; };
-      var noteC = NewLabel("Two different voice packs make two casters. Live voices are built in and say every line; a pack says the lines it recorded. The reverb is the casters' mics going through the arena's speakers and ringing round the room, like at a LAN. The casters use these settings the next time they start.", small);
+      var noteC = NewLabel("Each caster needs a voice of their own: a voice pack, or a live voice. \"+ Add a caster\" puts another one on the call. Live voices are built in and say every line (there are two: live casters past the second share them); a pack says the lines it recorded. The reverb is the casters' mics going through the arena's speakers and ringing round the room, like at a LAN. The casters use these settings the next time they start.", small);
       noteC.ForeColor = grey; noteC.MaximumSize = new Size((int)(580 * scale), 0); noteC.Margin = new Padding(3, 14, 3, 3);
       AddRow(gC, (Label)null, noteC);
 
@@ -284,6 +296,13 @@ namespace Casters {
       // ---- Make a voice pack (2.6)
       var tabS = new TabPage("Make a voice pack") { UseVisualStyleBackColor = true }; tabMake = tabS;
       var gS = NewGrid(); tabS.Controls.Add(gS); tabs.TabPages.Add(tabS);
+      // 2.6.2: no key yet: a sign-up link (Alex's RunPod referral)
+      var tSign = "Don't have a RunPod account? Sign up with my link so we both get bonus credit to spend on voice packs.";
+      sSignUp = new LinkLabel { Text = tSign, AutoSize = true, Margin = new Padding(3, 0, 3, 8), Font = new Font(Font, FontStyle.Bold) };
+      sSignUp.MaximumSize = new Size((int)(580 * scale), 0);
+      sSignUp.LinkArea = new LinkArea(tSign.IndexOf("Sign up with my link"), "Sign up with my link".Length);
+      sSignUp.LinkClicked += (s, e) => Open("https://runpod.io?ref=qy3xlwtz");
+      AddRow(gS, (Label)null, sSignUp);
       var introS = NewLabel("Three clips of one voice, and the casters make a whole voice pack from them on a GPU rented from RunPod with your own account. It takes a few hours and you pay RunPod for that time; the GPU is deleted when it's done.", small);
       introS.ForeColor = grey; introS.MaximumSize = new Size((int)(580 * scale), 0); introS.Margin = new Padding(3, 0, 3, 6);
       AddRow(gS, (Label)null, introS);
@@ -297,7 +316,20 @@ namespace Casters {
         sFromPack.Enabled = false; sInfo.ForeColor = grey; sInfo.Text = "Making clips from " + AddonOf() + "'s own lines...";
         engine.Send(new Dictionary<string, object> { { "cmd", "studio-pack-clips" }, { "pack", AddonOf() } });
       };
-      AddRow(gS, (Label)null, sFromPack);
+      // 2.6.2: the clips and words each pack was made from, saved on this PC
+      var bSavedClips = NewButton("Open saved clips"); bSavedClips.Margin = new Padding(3, 0, 3, 6);
+      new ToolTip().SetToolTip(bSavedClips, "Each voice pack made on this PC keeps its three clips and the words said in them (hype.txt, lively.txt, calm.txt) here, and an add-on for it puts them straight in");
+      bSavedClips.Click += (s, e) => {
+        string d = Str(S, "dataFolder"); if (d == null) return;
+        string dir = Path.Combine(d, "studio", "voices");
+        var v = AddonOf() != null ? SavedVoice(AddonOf()) : null;
+        string one = v != null ? Str(Obj(v, "clips"), "hype") : null;
+        if (one != null && File.Exists(one)) dir = Path.GetDirectoryName(one);
+        Directory.CreateDirectory(dir); OpenFolder(dir);
+      };
+      var rowFP = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(0) };
+      rowFP.Controls.Add(sFromPack); rowFP.Controls.Add(bSavedClips);
+      AddRow(gS, (Label)null, rowFP);
       sName = new TextBox { Width = 260, Margin = new Padding(3, 5, 3, 3) };
       AddRow(gS, "Pack name", sName);
       // 2.6: the caster's own name, for the lines where he introduces himself ("Hey everyone, Alex here.")
@@ -343,9 +375,9 @@ namespace Casters {
       var clipNote = NewLabel("8 to 15 seconds each, one person, no music, the same mic: shouting a goal, an everyday call, a calm bit of analysis. Picking a clip writes down what's said in it, here on this PC: check it and fix any names.", small);
       clipNote.ForeColor = grey; clipNote.MaximumSize = new Size((int)(560 * scale), 0); clipNote.Margin = new Padding(3, 0, 3, 6);
       AddRow(gS, (Label)null, clipNote);
-      sExtra = new TextBox { Width = 410, Height = 46, Multiline = true, ScrollBars = ScrollBars.Vertical, Margin = new Padding(3, 6, 3, 3) };
+      sExtra = new TextBox { Width = 410, Height = 72, Multiline = true, AcceptsReturn = true, ScrollBars = ScrollBars.Vertical, Margin = new Padding(3, 6, 3, 3) };
       AddRow(gS, "Extra players", sExtra);
-      sExtraT = new TextBox { Width = 410, Height = 46, Multiline = true, ScrollBars = ScrollBars.Vertical, Margin = new Padding(3, 6, 3, 3) };
+      sExtraT = new TextBox { Width = 410, Height = 72, Multiline = true, AcceptsReturn = true, ScrollBars = ScrollBars.Vertical, Margin = new Padding(3, 6, 3, 3) };
       AddRow(gS, "Extra teams", sExtraT);
       sNamesNote = NewLabel("", small); sNamesNote.ForeColor = grey; sNamesNote.MaximumSize = new Size((int)(560 * scale), 0); sNamesNote.Margin = new Padding(3, 0, 3, 3);
       AddRow(gS, (Label)null, sNamesNote);
@@ -354,12 +386,10 @@ namespace Casters {
       sHubT = new CheckBox { Text = "Also record the teams in my RL Career Hub save (not their players)", AutoSize = true, Checked = false, Visible = false, Margin = new Padding(3, 2, 3, 3) };
       AddRow(gS, (Label)null, sHubT);
       // 2.6: a pack for online play: no names, and no RL Career Hub season lines
-      sOnline = new CheckBox { Text = "Online play only (no names or RL Career Hub lines: about 2,200 lines)", AutoSize = true, Checked = false, Margin = new Padding(3, 6, 3, 3) };
-      new ToolTip().SetToolTip(sOnline, "Online, the teams are Blue and Orange and the players aren't in any list, so names and season lines would never be said. The live voices still say anything the pack doesn't have.");
+      sOnline = new CheckBox { Text = "Online play only (just the names you add, no RL Career Hub season lines)", AutoSize = true, Checked = false, Margin = new Padding(3, 6, 3, 3) };
+      new ToolTip().SetToolTip(sOnline, "Leaves out the popular players, the main teams and the RL Career Hub season lines: about 2,200 lines, plus about 150 for each name you add above (you and your friends). The live voices still say anything the pack doesn't have.");
       AddRow(gS, (Label)null, sOnline);
       sOnline.CheckedChanged += (s, e) => {
-        bool on = sOnline.Checked;
-        sExtra.Enabled = sExtraT.Enabled = sHub.Enabled = sHubT.Enabled = !on;
         sEstimate = null; sInfo.Text = ""; StudioButtons();
       };
       sConsent = new CheckBox { Text = "This is my voice, or the person in the clips agreed to this", AutoSize = true, Margin = new Padding(3, 6, 3, 3) };
@@ -423,19 +453,72 @@ namespace Casters {
       AddRow(gS, (Label)null, sBar);
       sState = NewLabel("", small); sState.MaximumSize = new Size((int)(580 * scale), 0); sState.Margin = new Padding(3, 2, 3, 3);
       AddRow(gS, (Label)null, sState);
+      // ---- 2.6.2: the queue
+      var qHead = NewLabel("The queue: several packs, one after another on one GPU. It's rented and set up once and the voice model loaded once, so it costs less than making them one at a time.", small);
+      qHead.MaximumSize = new Size((int)(580 * scale), 0); qHead.Margin = new Padding(3, 12, 3, 3);
+      AddRow(gS, (Label)null, qHead);
+      qList = new ListBox { Width = (int)(560 * scale), Height = (int)(84 * scale), Margin = new Padding(3, 2, 3, 3), HorizontalScrollbar = true };
+      AddRow(gS, (Label)null, qList);
+      var rowQ = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 0) };
+      qAdd = NewButton("Add this to the queue"); qAll = NewButton("Add new lines for all my packs"); qRemove = NewButton("Remove"); qClear = NewButton("Clear");
+      rowQ.Controls.AddRange(new Control[] { qAdd, qAll, qRemove });
+      AddRow(gS, (Label)null, rowQ);
+      var rowQ2 = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 2, 0, 0) };
+      qPrice = NewButton("Check the queue's price"); qMake = NewButton("Make the queue");
+      rowQ2.Controls.AddRange(new Control[] { qPrice, qMake, qClear });
+      AddRow(gS, (Label)null, rowQ2);
+      qInfo = NewLabel("", small); qInfo.MaximumSize = new Size((int)(580 * scale), 0); qInfo.Margin = new Padding(3, 4, 3, 3);
+      AddRow(gS, (Label)null, qInfo);
+      qInfo.TextChanged += (s, e) => { gS.PerformLayout(); gS.AutoScrollMinSize = new Size(0, gS.GetPreferredSize(new Size(gS.ClientSize.Width, 0)).Height); };
+      qAdd.Click += (s, e) => {
+        var clips = new Dictionary<string, object>(); var texts = new Dictionary<string, object>();
+        for (int i = 0; i < 3; i++) { clips[moods[i]] = sClip[i].Text; texts[moods[i]] = sText[i].Text.Trim(); }
+        StudioRemember();
+        engine.Send(new Dictionary<string, object> {
+          { "cmd", "studio-queue-add" }, { "name", sName.Text.Trim() }, { "addonPack", AddonOf() }, { "clips", clips }, { "texts", texts },
+          { "hub", sHub.Visible && sHub.Checked }, { "hubTeams", sHubT.Visible && sHubT.Checked }, { "extra", sExtra.Text }, { "extraTeams", sExtraT.Text },
+          { "caster", sCaster.Text.Trim() }, { "casterSay", sCasterSay.Text.Trim() }, { "online", sOnline.Checked } });
+      };
+      qAll.Click += (s, e) => {
+        qInfo.ForeColor = SystemColors.ControlText; qInfo.Text = "Looking at your packs...";
+        engine.Send(new Dictionary<string, object> { { "cmd", "studio-queue-all" }, { "hub", sHub.Visible && sHub.Checked }, { "hubTeams", sHubT.Visible && sHubT.Checked }, { "extra", sExtra.Text }, { "extraTeams", sExtraT.Text } });
+      };
+      qRemove.Click += (s, e) => { if (qList.SelectedIndex >= 0) engine.Send(new Dictionary<string, object> { { "cmd", "studio-queue-remove" }, { "index", qList.SelectedIndex } }); };
+      qClear.Click += (s, e) => engine.Send(new Dictionary<string, object> { { "cmd", "studio-queue-clear" } });
+      qList.SelectedIndexChanged += (s, e) => StudioButtons();
+      qPrice.Click += (s, e) => {
+        if (sKey.Text.Trim().Length == 0) { qInfo.Text = "Paste your RunPod API key first."; return; }
+        qPrice.Text = "Checking..."; qPrice.Enabled = false;
+        engine.Send(new Dictionary<string, object> { { "cmd", "studio-queue-estimate" }, { "key", sKey.Text.Trim() }, { "keepModel", sKeep.Checked } });
+      };
+      qMake.Click += (s, e) => {
+        var best = Obj(qEst, "best");
+        if (best == null) return;
+        string copyTo = sCloud.Checked && sCloudDir.SelectedIndex >= 0 && sCloudDir.SelectedIndex < sCloudPaths.Count && !sCloudPaths[sCloudDir.SelectedIndex].StartsWith("?") ? sCloudPaths[sCloudDir.SelectedIndex] : null;
+        string ask = "Make the " + qCount + " pack" + (qCount == 1 ? "" : "s") + " in the queue, one after another?\r\n\r\nThis rents the " + Str(best, "name") + " GPU on your RunPod account at $" + Num(best, "price").ToString("0.00")
+          + " an hour (or the next cheapest free GPU) for about " + Hours(Num(best, "minutes")) + ": about $" + Num(best, "cost").ToString("0.00")
+          + " in all. It stops at " + Num(best, "maxHours") + " hours whatever happens.\r\n\r\nEach pack appears next to the casters as it's done; if one doesn't work, the rest still get made. The GPU is deleted after the last one. Keep this PC on and awake until then."
+          + (copyTo != null ? "\r\n\r\nA copy of each goes to " + copyTo + "." : "");
+        if (MessageBox.Show(this, ask, "RL Career Casters", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+        StudioRemember();
+        engine.Send(new Dictionary<string, object> {
+          { "cmd", "studio-queue-start" }, { "key", sKey.Text.Trim() }, { "consent", sConsent.Checked }, { "maxPrice", Num(best, "price") + 1.5 },
+          { "copyTo", copyTo }, { "keepModel", sKeep.Checked }, { "whisperModel", WSize() } });
+        qMake.Enabled = false;
+      };
       // room below the last line, and the scroll range redone when the messages grow, so the
       // window always scrolls down to the bottom of them
       AddRow(gS, (Label)null, new Panel { Width = 1, Height = (int)(28 * scale), Margin = new Padding(0) });
       EventHandler relayout = (s, e) => { gS.PerformLayout(); gS.AutoScrollMinSize = new Size(0, gS.GetPreferredSize(new Size(gS.ClientSize.Width, 0)).Height); };
       sState.TextChanged += relayout; sInfo.TextChanged += relayout; sBar.VisibleChanged += relayout; gS.Resize += relayout;
       sName.TextChanged += (s, e) => StudioButtons();
-      sKey.TextChanged += (s, e) => { sEstimate = null; StudioButtons(); };
+      sKey.TextChanged += (s, e) => { sEstimate = null; sSignUp.Visible = sKey.Text.Trim().Length == 0; StudioButtons(); };
       sConsent.CheckedChanged += (s, e) => StudioButtons();
       sHub.CheckedChanged += (s, e) => { sEstimate = null; sInfo.Text = ""; StudioButtons(); };
       sExtra.TextChanged += (s, e) => { sEstimate = null; StudioButtons(); };
       sExtraT.TextChanged += (s, e) => { sEstimate = null; StudioButtons(); };
       sHubT.CheckedChanged += (s, e) => { sEstimate = null; sInfo.Text = ""; StudioButtons(); };
-      sKind.SelectedIndexChanged += (s, e) => { sEstimate = null; sName.Enabled = sKind.SelectedIndex <= 0; sFromPack.Visible = sKind.SelectedIndex > 0; FillRemembered(); StudioButtons(); };
+      sKind.SelectedIndexChanged += (s, e) => { sEstimate = null; sName.Enabled = sKind.SelectedIndex <= 0; sFromPack.Visible = sKind.SelectedIndex > 0; if (sKindFilling) FillRemembered(); else AskThenFill(); StudioButtons(); };
       sPrice.Click += (s, e) => StudioPrice();
       sMake.Click += (s, e) => StudioMake();
       sStop.Click += (s, e) => {
@@ -520,7 +603,8 @@ namespace Casters {
       // ---- what things do
       cPbp.SelectedIndexChanged += (s, e) => SeatNote();
       cAna.SelectedIndexChanged += (s, e) => SeatNote();
-      cLang.SelectedIndexChanged += (s, e) => { if (S != null) FillSeats(Value(cPbp, pbpValues), Value(cAna, anaValues)); };
+      cLang.SelectedIndexChanged += (s, e) => { if (S != null) { var keep = MoreChoices(); FillSeats(Value(cPbp, pbpValues), Value(cAna, anaValues)); FillMore(keep); } };
+      bAddCaster.Click += (s, e) => { AddCaster(NextVoice()); SeatNote(); };
       lv.SelectedIndexChanged += (s, e) => UpdateButtons();
       lu.SelectedIndexChanged += (s, e) => UpdateButtons();
       bCombine.Click += (s, e) => {
@@ -557,6 +641,11 @@ namespace Casters {
       return o;
     }
     static string Fmt(double n) { return n.ToString("N0"); }
+    static List<string> StrList(Dictionary<string, object> d, string k) {
+      var o = new List<string>(); object v;
+      if (d != null && d.TryGetValue(k, out v) && v is IEnumerable && !(v is string)) foreach (var x in (IEnumerable)v) if (x != null) o.Add(Convert.ToString(x));
+      return o;
+    }
     static string Value(ComboBox c, List<string> values) { return c.SelectedIndex >= 0 && c.SelectedIndex < values.Count ? values[c.SelectedIndex] : null; }
     static void Select(ComboBox c, List<string> values, string v) {
       for (int i = 0; i < values.Count; i++) if (string.Equals(values[i], v, StringComparison.OrdinalIgnoreCase)) { c.SelectedIndex = i; return; }
@@ -592,7 +681,7 @@ namespace Casters {
           bool first = S == null;
           string keepP = Value(cPbp, pbpValues), keepA = Value(cAna, anaValues);
           S = m;
-          if (first) { LoadConfig(Obj(S, "config")); SetBusy(false, ""); StudioLoad(); engine.Send(new Dictionary<string, object> { { "cmd", "studio-info" } }); }
+          if (first) { LoadConfig(Obj(S, "config")); SetBusy(false, ""); StudioLoad(); engine.Send(new Dictionary<string, object> { { "cmd", "studio-info" } }); engine.Send(new Dictionary<string, object> { { "cmd", "studio-queue" } }); }
           else FillSeats(keepP, keepA);
           FillKinds();
           lVer.Text = "RL Career Casters " + Str(S, "version");
@@ -659,6 +748,29 @@ namespace Casters {
           break;
         }
         case "studio-status": sJob = Obj(m, "job"); StudioShow(); break;
+        case "studio-queue": {
+          qList.Items.Clear(); qEst = null;
+          var items = m.ContainsKey("items") ? m["items"] as System.Collections.IEnumerable : null;
+          qCount = 0;
+          if (items != null) foreach (var it in items) { var d = it as Dictionary<string, object>; if (d != null) { qList.Items.Add(Str(d, "label") ?? ""); qCount++; } }
+          string err = Str(m, "error");
+          qInfo.ForeColor = err != null ? Color.FromArgb(170, 40, 0) : SystemColors.ControlText;
+          qInfo.Text = err ?? ((Str(m, "text") ?? "") + (qCount > 0 ? (Str(m, "text") != null && Str(m, "text").Length > 0 ? " " : "") + qCount + " in the queue, about " + Fmt(Num(m, "lines")) + " lines in all. Check its price, then Make the queue." : ""));
+          StudioButtons();
+          break;
+        }
+        case "studio-queue-estimate": {
+          qPrice.Text = "Check the queue's price";
+          if (Str(m, "error") != null) { qEst = null; qInfo.ForeColor = Color.FromArgb(170, 40, 0); qInfo.Text = Str(m, "error"); StudioButtons(); break; }
+          qEst = m; var best = Obj(m, "best");
+          qInfo.ForeColor = Bool(m, "short") ? Color.FromArgb(170, 40, 0) : SystemColors.ControlText;
+          if (best == null) qInfo.Text = Str(m, "why") == "none" ? "RunPod didn't list any of the GPUs the studio runs on (H200, H100)." : "The GPUs the studio runs on (H200, H100) are all taken on RunPod right now. Try again in a while.";
+          else qInfo.Text = (Bool(m, "short") ? "Your RunPod balance ($" + Num(m, "balance").ToString("0.00") + ") won't cover this: add some credit on runpod.io first. " : "")
+            + Num(m, "count") + " packs, about " + Fmt(Num(m, "lines")) + " lines on one GPU. Cheapest free now: " + Str(best, "name") + " at $" + Num(best, "price").ToString("0.00") + " an hour: about " + Hours(Num(best, "minutes")) + ", about $" + Num(best, "cost").ToString("0.00") + " in all."
+            + (m.ContainsKey("balance") && m["balance"] != null && !Bool(m, "short") ? " Your RunPod balance: $" + Num(m, "balance").ToString("0.00") + "." : "");
+          StudioButtons();
+          break;
+        }
         case "studio-storage":
           sKeepDel.Enabled = true;
           if (Str(m, "error") != null) MessageBox.Show(this, Str(m, "error"), "RL Career Casters", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -679,7 +791,7 @@ namespace Casters {
             if (best == null) sInfo.Text = Str(m, "why") == "none"
               ? "RunPod didn't list any of the GPUs the studio runs on (H200, H100). Check that your API key can read RunPod's GPU list, or try again later."
               : "The GPUs the studio runs on (H200, H100) are all taken on RunPod right now. Try again in a while.";
-            else sInfo.Text = (Bool(m, "short") ? "Your RunPod balance ($" + Num(m, "balance").ToString("0.00") + ") won't cover this: add some credit on runpod.io first. " : "") + Fmt(Num(m, "lines")) + (Bool(m, "online") ? " lines (online play: no names, no season lines)." : " lines (" + Fmt(Num(m, "players")) + " player names, " + Fmt(Num(m, "teams")) + " teams).") + hubNote + " Cheapest GPU free now: " + Str(best, "name") + " at $" + Num(best, "price").ToString("0.00") + " an hour: about " + Hours(Num(best, "minutes")) + ", about $" + Num(best, "cost").ToString("0.00") + " in all. If that one's taken, the next cheapest is used." + (m.ContainsKey("balance") && m["balance"] != null && !Bool(m, "short") ? " Your RunPod balance: $" + Num(m, "balance").ToString("0.00") + "." : "");
+            else sInfo.Text = (Bool(m, "short") ? "Your RunPod balance ($" + Num(m, "balance").ToString("0.00") + ") won't cover this: add some credit on runpod.io first. " : "") + Fmt(Num(m, "lines")) + (Bool(m, "online") ? " lines (online play" + (Num(m, "players") > 0 ? ": " + Fmt(Num(m, "players")) + " player name" + (Num(m, "players") == 1 ? "" : "s") + " you added" : ", no names") + ", no season lines)." : " lines (" + Fmt(Num(m, "players")) + " player names, " + Fmt(Num(m, "teams")) + " teams).") + hubNote + " Cheapest GPU free now: " + Str(best, "name") + " at $" + Num(best, "price").ToString("0.00") + " an hour: about " + Hours(Num(best, "minutes")) + ", about $" + Num(best, "cost").ToString("0.00") + " in all. If that one's taken, the next cheapest is used." + (m.ContainsKey("balance") && m["balance"] != null && !Bool(m, "short") ? " Your RunPod balance: $" + Num(m, "balance").ToString("0.00") + "." : "");
             if (best != null) {
               var st = Obj(m, "storage");
               string more = !Bool(m, "image") ? " (The GPU installs the voice model first, about 20 minutes: the studio's ready-made setup isn't published yet.)" : "";
@@ -705,6 +817,7 @@ namespace Casters {
       if (c == null) c = new Dictionary<string, object>();
       cLang.SelectedIndex = Str(c, "language") == "fr" ? 1 : 0;
       FillSeats(Str(c, "playByPlayPack"), Str(c, "analystPack"));
+      FillMore(StrList(c, "moreCasters"));
       cLive.SelectedIndex = Str(c, "playByPlay") == "female" ? 1 : 0;
       SelectIn(cChat, chatValues, Str(c, "chatter"), 2);
       SelectIn(cDuo, duoValues, Str(c, "twoCasters"), 0);
@@ -752,10 +865,79 @@ namespace Casters {
       string p = Value(cPbp, pbpValues), a = Value(cAna, anaValues);
       var packs = PacksIn(Lang());
       string newest = packs.Count > 0 ? Str(packs[0], "name") : "";
-      string pn = p == "auto" ? newest : p, an = a == "same" ? pn : a;
-      seatNote.Text = !string.IsNullOrEmpty(pn) && !string.IsNullOrEmpty(an) && !string.Equals(pn, "live", StringComparison.OrdinalIgnoreCase) && string.Equals(pn, an, StringComparison.OrdinalIgnoreCase)
-        ? "One caster: both seats use the same pack. For two casters, pick a different voice pack (or the live voice) for the second caster. Add-ons are part of their pack, the same voice."
-        : "";
+      var more = MoreChoices();
+      string pn = p == "auto" ? newest : p, an = a == "same" ? (more.Count > 0 ? more[0] : pn) : a;
+      if (a == "same" && more.Count > 0) more.RemoveAt(0); // (the first of them is the second caster)
+      if (more.Count == 0) {
+        seatNote.Text = !string.IsNullOrEmpty(pn) && !string.IsNullOrEmpty(an) && !string.Equals(pn, "live", StringComparison.OrdinalIgnoreCase) && string.Equals(pn, an, StringComparison.OrdinalIgnoreCase)
+          ? "One caster: both seats use the same pack. For two casters, pick a different voice pack (or the live voice) for the second caster. Add-ons are part of their pack, the same voice."
+          : "";
+        return;
+      }
+      // 2.6.2: more casters: the same pack twice is the same person twice; two live voices to share
+      var all = new List<string> { pn, an }; all.AddRange(more);
+      var notes = new List<string>();
+      var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+      foreach (var v in all) {
+        if (string.IsNullOrEmpty(v) || string.Equals(v, "live", StringComparison.OrdinalIgnoreCase)) continue;
+        if (!seen.Add(v) && !notes.Contains(v)) notes.Add(v);
+      }
+      int live = 0; foreach (var v in all) if (string.Equals(v, "live", StringComparison.OrdinalIgnoreCase)) live++;
+      string t = "";
+      if (notes.Count > 0) t = string.Join(", ", notes.ToArray()) + (notes.Count > 1 ? " are" : " is") + " picked for more than one caster, so they'd sound like the same person. ";
+      if (live > 2) t += "There are two live voices: " + live + " live casters means some share one.";
+      seatNote.Text = t.Trim();
+    }
+    // ------------------------------------------------------------------ 2.6.2: more casters
+    List<string> MoreChoices() {
+      var o = new List<string>();
+      for (int i = 0; i < moreCombos.Count; i++) { string v = Value(moreCombos[i], moreValues[i]); if (!string.IsNullOrEmpty(v)) o.Add(v); }
+      return o;
+    }
+    // a voice for a new caster: a pack in this language nobody has yet, or a live voice
+    string NextVoice() {
+      var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Value(cPbp, pbpValues) ?? "", Value(cAna, anaValues) ?? "" };
+      foreach (var v in MoreChoices()) used.Add(v);
+      var packs = PacksIn(Lang());
+      if (packs.Count > 0 && Value(cPbp, pbpValues) == "auto") used.Add(Str(packs[0], "name"));
+      foreach (var k in packs) if (!used.Contains(Str(k, "name"))) return Str(k, "name");
+      return "live";
+    }
+    void FillMore(List<string> keep) {
+      moreBox.SuspendLayout();
+      while (moreBox.Controls.Count > 1) { var c = moreBox.Controls[0]; moreBox.Controls.Remove(c); c.Dispose(); }
+      moreCombos.Clear(); moreValues.Clear(); moreLabels.Clear();
+      foreach (var v in keep ?? new List<string>()) AddCaster(v);
+      moreBox.ResumeLayout();
+      SeatNote();
+    }
+    void AddCaster(string keep) {
+      var row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(0) };
+      var lab = NewLabel("Caster " + (moreCombos.Count + 3)); lab.Margin = new Padding(3, 9, 6, 3);
+      var c = NewCombo(); c.Width = 290;
+      var rm = NewButton("Remove");
+      row.Controls.Add(lab); row.Controls.Add(c); row.Controls.Add(rm);
+      moreBox.Controls.Add(row);
+      moreBox.Controls.SetChildIndex(row, moreBox.Controls.Count - 2); // (above the + button)
+      var vals = new List<string>();
+      moreCombos.Add(c); moreValues.Add(vals); moreLabels.Add(lab);
+      foreach (var k in PacksIn(Lang())) {
+        string who = Str(k, "caster") != null ? Str(k, "name") + ", " + Str(k, "caster") : Str(k, "name");
+        c.Items.Add(who + " (" + Fmt(Num(k, "lines")) + " lines)"); vals.Add(Str(k, "name"));
+      }
+      c.Items.Add("Live voice (built in)"); vals.Add("live");
+      KeepMissing(c, vals, keep);
+      Select(c, vals, keep);
+      if (c.SelectedIndex < 0) c.SelectedIndex = c.Items.Count - 1;
+      c.SelectedIndexChanged += (s, e) => SeatNote();
+      rm.Click += (s, e) => {
+        int i = moreCombos.IndexOf(c);
+        if (i < 0) return;
+        moreCombos.RemoveAt(i); moreValues.RemoveAt(i); moreLabels.RemoveAt(i);
+        moreBox.Controls.Remove(row); row.Dispose();
+        for (int j = 0; j < moreLabels.Count; j++) moreLabels[j].Text = "Caster " + (j + 3);
+        SeatNote();
+      };
     }
     double MissingNewest(Dictionary<string, object> k) {
       if (check != null) foreach (var x in List(check, "packs")) if (Str(x, "name") == Str(k, "name") && x.ContainsKey("missingNewest") && x["missingNewest"] != null) return Num(x, "missingNewest");
@@ -880,6 +1062,7 @@ namespace Casters {
         { "language", Lang() },
         { "playByPlayPack", Value(cPbp, pbpValues) },
         { "analystPack", Value(cAna, anaValues) },
+        { "moreCasters", MoreChoices() },
         { "playByPlay", cLive.SelectedIndex == 1 ? "female" : "male" },
         { "chatter", chatValues[Math.Max(0, cChat.SelectedIndex)] },
         { "twoCasters", duoValues[Math.Max(0, cDuo.SelectedIndex)] },
@@ -989,13 +1172,53 @@ namespace Casters {
       sInfo.ForeColor = Color.FromArgb(170, 90, 0);
       sInfo.Text = "Pick the same three clips " + pack + " was made from, so the new lines sound like the rest of it. Don't have them? \"Use the pack's own lines as the clips\".";
     }
+    bool sKindFilling;
     void FillKinds() {
       int keep = sKind.SelectedIndex; string keepV = keep >= 0 && keep < sKindValues.Count ? sKindValues[keep] : null;
-      sKind.Items.Clear(); sKindValues.Clear();
-      sKind.Items.Add("A new voice pack"); sKindValues.Add("");
-      foreach (var k in PacksIn("en")) { sKind.Items.Add("New lines for " + Str(k, "name") + " (an add-on)"); sKindValues.Add(Str(k, "name")); }
-      int i = keepV == null ? 0 : Math.Max(0, sKindValues.IndexOf(keepV));
-      sKind.SelectedIndex = i;
+      sKindFilling = true;
+      try {
+        sKind.Items.Clear(); sKindValues.Clear();
+        sKind.Items.Add("A new voice pack"); sKindValues.Add("");
+        foreach (var k in PacksIn("en")) { sKind.Items.Add("New lines for " + Str(k, "name") + " (an add-on)"); sKindValues.Add(Str(k, "name")); }
+        int i = keepV == null ? 0 : Math.Max(0, sKindValues.IndexOf(keepV));
+        sKind.SelectedIndex = i;
+      } finally { sKindFilling = false; }
+    }
+    // 2.6.2: picking a pack's add-on with clips already in the boxes: ask before they're swapped
+    // for the clips and words that pack was made from (saved in Casters\studio\voices)
+    Dictionary<string, object> SavedVoice(string pack) {
+      foreach (var v in sVoices) if (string.Equals(Str(v, "name"), pack, StringComparison.OrdinalIgnoreCase)) return v;
+      return null;
+    }
+    void AskThenFill() {
+      string pack = AddonOf();
+      if (pack == null) return;
+      bool any = false;
+      for (int i = 0; i < 3; i++) if (sClip[i].Text.Length > 0 || sText[i].Text.Trim().Length > 0) any = true;
+      var saved = SavedVoice(pack);
+      bool same = saved != null;
+      if (saved != null) {
+        var c = Obj(saved, "clips"); var tx = Obj(saved, "texts");
+        for (int i = 0; i < 3; i++) {
+          if (!string.Equals(Str(c, moods[i]) ?? "", sClip[i].Text, StringComparison.OrdinalIgnoreCase)) same = false;
+          if (sText[i].Text.Trim().Length > 0 && (Str(tx, moods[i]) ?? "").Trim() != sText[i].Text.Trim()) same = false;
+        }
+      }
+      if (any && !same) {
+        string q = saved != null
+          ? "Clear the clips and words in the boxes and put in the ones " + pack + " was made from?"
+          : "Clear the clips and words in the boxes?\r\n\r\nThe clips " + pack + " was made from aren't saved on this PC: pick them, or use \"Use the pack's own lines as the clips\".";
+        if (MessageBox.Show(this, q, "RL Career Casters", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) {
+          // the boxes stay as they are; the pack's own setting (online play) still goes with it
+          foreach (var k in Packs()) if (string.Equals(Str(k, "name"), pack, StringComparison.OrdinalIgnoreCase)) sOnline.Checked = Bool(k, "online");
+          sInfo.ForeColor = Color.FromArgb(170, 90, 0);
+          sInfo.Text = "Kept the clips in the boxes. They need to be " + pack + "'s voice, or the new lines sound like someone else.";
+          return;
+        }
+        for (int i = 0; i < 3; i++) { sClip[i].Text = ""; sText[i].Text = ""; sClipNote[i].Text = ""; sHear[i].Text = ""; }
+        sClipCheck = null;
+      }
+      FillRemembered();
     }
     // the key, locked to this Windows account (DPAPI): never in config.json
     string KeyFile() { string d = Str(S, "dataFolder"); return d == null ? null : Path.Combine(d, "runpod.key"); }
@@ -1087,6 +1310,14 @@ namespace Casters {
       sStop.Text = stuck ? "Let it go" : "Stop";
       sAgain.Visible = stuck;
       sAgain.Enabled = stuck && sKey.Text.Trim().Length > 0;
+      if (qList != null) {
+        qAdd.Enabled = S != null && clips && named;
+        qAll.Enabled = S != null;
+        qRemove.Enabled = qList.SelectedIndex >= 0;
+        qClear.Enabled = qCount > 0;
+        qPrice.Enabled = ready && qCount > 0 && sKey.Text.Trim().Length > 0 && qPrice.Text != "Checking...";
+        qMake.Enabled = ready && qCount > 0 && sConsent.Checked && Obj(qEst, "best") != null && !Bool(qEst, "short");
+      }
     }
   }
 }

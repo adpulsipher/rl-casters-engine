@@ -9,6 +9,9 @@ made for this pod (STUDIO_TOKEN): nothing else can upload, start or download.
   POST /start             {"addon": false}: set up the GPU, record every line, build the pack
   GET  /status            where it's up to (phase, lines done of total, the last log lines)
   GET  /result?at=N&n=M   the pack zip, a piece at a time (the web proxy cuts a request at 100 s)
+  POST /next              2.6.2, a batch: the pack came down, get ready for the next one on the
+                          same GPU (the setup and the voice server are kept, so it starts recording
+                          straight away)
   POST /done              the casters have the pack: the pod deletes itself
 
 A safety net, for a PC that went to sleep or lost its connection: the pod deletes itself (with
@@ -35,6 +38,7 @@ state = {'phase': 'waiting', 'message': 'Waiting for the clips.', 'done': 0, 'to
 lock = threading.Lock()
 last_seen = time.time()
 proc = None
+set_up = False                                       # a batch's later packs skip the GPU check and setup
 
 
 def log(msg):
@@ -166,8 +170,11 @@ def transcribe_missing():
 
 
 def job(addon):
+    global set_up
     try:
-        if not FAKE:
+        if set_up:
+            set_phase('setup', 'Next pack: the GPU is already set up...')
+        elif not FAKE:
             set_phase('setup', 'Checking the GPU...')
             gpu_check()
             try:
@@ -180,10 +187,12 @@ def job(addon):
                       else 'Getting the voice model ready (downloading it, about 10 minutes)...' if ready
                       else 'Setting up the GPU (installing the voice model, about 20 minutes)...')
             run(['bash', os.path.join(HERE, 'setup.sh')])
+        set_up = True
         transcribe_missing()
         set_phase('recording', 'Recording the lines...')
         args = [python(), os.path.join(HERE, 'studio_cloud.py'), 'record'] + (['--addon'] if addon else []) + (['--fake'] if FAKE else [])
-        run(args)
+        # (the voice server stays up after the pack, for a batch's next one: the pod's deletion stops it)
+        run(args, env=dict(os.environ, STUDIO_KEEP_SERVER='1'))
         with open(os.path.join(HERE, 'settings.json'), encoding='utf-8') as f:
             out = json.load(f).get('output_dir') or '/workspace/studio-output'
         zips = sorted((os.path.join(out, z) for z in os.listdir(out) if z.endswith('.zip')), key=os.path.getmtime)
@@ -318,7 +327,31 @@ class Handler(BaseHTTPRequestHandler):
                 state['phase'] = 'setup'
             threading.Thread(target=job, args=(bool(opts.get('addon')),), daemon=True).start()
             return self.reply(200, {'ok': True})
+        if u.path == '/next':
+            self.body()  # (read, or it's left in the connection and spoils the next request)
+            with lock:
+                if state['phase'] not in ('done', 'error', 'waiting'):
+                    return self.reply(409, {'error': 'still working'})
+                old = (state['result'] or {}).get('path')
+                state.update(phase='waiting', message='Waiting for the next pack.', done=0, total=0, result=None, error=None, ready_at=None)
+                state.pop('code', None)
+            # the last pack's files go, so nothing of it carries into the next one (not players.txt
+            # and teams.txt: those are the studio's own lists)
+            for name in ('settings.json', 'already_in.json'):
+                try:
+                    os.remove(os.path.join(HERE, name))
+                except OSError:
+                    pass
+            shutil.rmtree(os.path.join(HERE, 'clips'), ignore_errors=True)
+            if old:
+                try:
+                    os.remove(old)
+                except OSError:
+                    pass
+            log('Ready for the next pack.')
+            return self.reply(200, {'ok': True})
         if u.path == '/done':
+            self.body()
             self.reply(200, {'ok': True})
             threading.Thread(target=lambda: (time.sleep(2), delete_myself('the casters have the pack')), daemon=True).start()
             return

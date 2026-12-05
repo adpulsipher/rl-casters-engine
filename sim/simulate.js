@@ -137,6 +137,7 @@ class SimPlayer {
   stop() { if (!this.cur) return; const c = this.cur; this.cur = null; clearTimeout(c.timer); c.rec.end = Math.min(c.rec.end, NOW); c.resolve(false); }
   fadeOut(ms) { if (!this.cur) return; const c = this.cur; this.cur = null; clearTimeout(c.timer); c.rec.end = Math.min(c.rec.end, NOW + ms); this.fadeUntil = NOW + ms + 30; c.resolve(false); }
   get playing() { return !!this.cur; }
+  get latencyMs() { return LAT; } // (play() to sound, like the real player's)
   // two casters talking over (2.5): the line playing trails off for ms under the new one
   playOver(clip, ms) { if (this.cur) { const c = this.cur; this.cur = null; clearTimeout(c.timer); c.rec.end = Math.min(c.rec.end, NOW + ms); c.rec.over = true; c.resolve(false); } this.fadeUntil = 0; return this.play(clip); }
   close() {}
@@ -184,10 +185,13 @@ async function main() {
   {
     const { Speaker } = require(path.join(APP, 'speaker.js'));
     const { Commentary } = require(path.join(APP, 'commentary.js'));
-    speaker = new Speaker({ tts: TTS, player, log, oneVoice: !process.argv.includes('--duo'),
+    speaker = new Speaker({ tts: TTS, player, log, oneVoice: !process.argv.includes('--duo') && !(Number(opt('--casters', '1')) > 1),
       onLine: (c) => timeline.push({ start: NOW + LAT, end: null, text: c.text, role: c.role, seat: c.seat, mood: c.mood, cat: c.cat, kind: lastSayKind }),
       onLineEnd: (c, how) => { const tl = [...timeline].reverse().find((x) => x.text === c.text && x.end === null); if (tl) { tl.end = NOW + (how === 'cut' ? 140 : 0); tl.how = how; } } });
-    commentary = new Commentary({ tts: TTS, speaker, config, log, statePath: null, hub, duo: process.argv.includes('--duo'), trace: (k, x) => { if (k === 'say') lastSayKind = x.kind; trace.push({ t: NOW - T0, k, ...x, clip: x.clip ? { text: x.clip.text, cat: x.clip.cat } : undefined }); } });
+    // (2.6.2: --casters N: that many on the call, all calling the game)
+    const nCast = Number(opt('--casters', process.argv.includes('--duo') ? '2' : '1')) || 1;
+    const seats = nCast > 2 ? ['pbp', 'color', ...Array.from({ length: nCast - 2 }, (_, i) => `c${i + 3}`)] : null;
+    commentary = new Commentary({ tts: TTS, speaker, config, log, statePath: null, hub, seats, duo: process.argv.includes('--duo') || nCast > 1, trace: (k, x) => { if (k === 'say') lastSayKind = x.kind; trace.push({ t: NOW - T0, k, ...x, clip: x.clip ? { text: x.clip.text, cat: x.clip.cat } : undefined }); } });
   }
   // capture each line's real end time from the player
   const origPlay = player.play.bind(player);

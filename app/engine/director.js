@@ -14,6 +14,7 @@
 
 const W = require('../words');
 const C = require('./catalog');
+const TRUTH = require('./truth');
 
 const rand = (a) => a[Math.floor(Math.random() * a.length)];
 const chance = (p) => Math.random() < p;
@@ -57,30 +58,28 @@ const MICRO = new Set(['pbp_touch', 'pbp_flow', 'clear', 'fifty', 'aerial', 'wal
 // words, so in calm play the analyst can take the time a real one does (2.5)
 // what the other caster may say over the top of a play being called: the moment it led to
 const ANSWERS = new Set(['goal', 'save', 'epicsave', 'crossbar', 'demo']);
-const other = (s) => (s === 'color' ? 'pbp' : 'color');
 const seatOf = (c) => (c && (c.seat || c.role)) || 'pbp';
 // the topics a goal sets up (goalStory)
 const GOAL_STORY = new Set(['comeback', 'unanswered', 'momentum', 'response', 'back_level', 'comeback_on', 'bounce_back', 'series_close', 'need_something', 'leading']);
 const TALK = new Set(['color', 'filler', 'topic', 'drift', 'celebrate', 'pbp_flow', 'replay', 'debate', 'nobody_back', 'empty_back', 'boost_low']);
+// 2.6.2: the moments that cut into any other line when an interruption line is ready to take
+// over ("Oh, hold on, they've scored!"), and the lines they never cut into
+const SPLICERS = new Set(['goal', 'save', 'crossbar']);
+// (a goal cuts into a save call too: "What a sa- oh, never mind, it's in!")
+const NO_SPLICE = new Set(['goal', 'end', 'overtime', 'zero', 'intro', 'signoff', 'restart']);
+const NO_SPLICE_SAVE = new Set([...NO_SPLICE, 'save']);
 
-// the generic lines that describe a particular situation: only said when it's true
-const FLOW_WHEN = {
-  'Back in the middle.': (t) => Math.abs(t.x) < 1600 && Math.abs(t.y) < 1600,
-  'Back to the defense.': (t) => t.zone === 'def',
-  'Up the field it goes.': (t) => t.zone === 'def' && t.speed > 1400,
-  'Into the corner.': (t) => Math.abs(t.x) > 2400 && Math.abs(t.y) > 3400,
-  'Off the back wall.': (t) => t.surface === 'wall' && Math.abs(t.y) > 4600,
-  'Loose ball.': (t, d) => d.fiftyRecent,
-  'Settling it down now.': (t) => t.speed < 1100 && t.chain >= 2,
-  'Resetting the play.': (t) => t.zone !== 'att' && t.speed < 1300,
-  'Working it around.': (t) => t.chain >= 3,
-  'Looking for an opening.': (t) => t.zone === 'att' && t.chain >= 2,
-};
+// (2.6.2: what the flow lines say about the play is checked with every other line's claim, in truth.js)
+const { FLOW_WHEN } = TRUTH;
 
 class Director {
-  constructor({ model, lib, speaker, config, log, now = () => Date.now(), trace = null, crowd = null, duo = false }) {
+  // (2.6.2, seats: the casters on the call - pbp, color, then c3, c4, ... - as many as there are)
+  constructor({ model, lib, speaker, config, log, now = () => Date.now(), trace = null, crowd = null, duo = false, seats = null }) {
     Object.assign(this, { model, lib, speaker, config: config || {}, log, now, trace, crowd, duo: !!duo });
+    this.seats = Array.isArray(seats) && seats.length >= 2 ? [...seats] : ['pbp', 'color'];
     this.pace = PACE[this.config.chatter] || PACE.normal;
+    // 2.6.2: every line the library could pick is checked: is what it says true right now?
+    if (lib && model && model.m && typeof model.danger === 'function') lib.when = (c, ev) => TRUTH.ok(c, this.sit(), ev);
     this.reset();
   }
 
@@ -105,6 +104,16 @@ class Director {
   }
 
   gap() { return between(this.pace.gap[0], this.pace.gap[1]); }
+  noShotSince(at) { return !this.shots.some((x) => x.at >= at); }
+  // 2.6.2: a call in a real caster's voice (the r_* lines) first, p of the time; the rest of the
+  // call's lines after it, so a pack without them still says something
+  voice(cat, cats, p = 0.5) { return chance(p) ? [cat, ...cats] : [...cats, cat]; }
+  // the match right now, for the truth rules (made once per moment)
+  sit() {
+    const now = this.now();
+    if (!this._sit || this._sit.now !== now || this._sitTouch !== this.model.m.lastTouch) { this._sit = TRUTH.situation(this); this._sitTouch = this.model.m.lastTouch; }
+    return this._sit;
+  }
   // the least time between two quick calls: shorter in a close game, longer once it's decided
   microGap() { return this.pace.micro * (this.model.isClose() ? 0.85 : 1.25) * (this.routState() ? 1.6 : 1); }
   name(n) { return n ? W.speakName(n, this.config.pronunciations) : null; }
@@ -136,17 +145,45 @@ class Director {
   // a line from these categories (best first), or null
   line(cats, vars, opts = {}) { return this.lib.pick(cats, vars || {}, opts); }
 
+  // 2.6.2: a goal, a save or a ball off the frame cutting into a line (this.cutting: what's being
+  // cut): the line stops at the end of a word and one of these takes over - after a shot call,
+  // one that carries it on ("...but it's saved."), after anything else, one that starts the way
+  // a caster breaks off ("Oh, hold on, they've scored!"). null: none recorded.
+  splice(kind, { big = false, filter = null, ev = null } = {}) {
+    const cut = this.cutting;
+    if (!cut) return null;
+    const afterShot = cut.kind === 'shot' || cut.kind === 'rebound';
+    const calm = TALK.has(cut.kind); // ("out of nowhere" only breaking into talk, not into a call of the play)
+    const f = (c) => (!filter || filter(c)) && (calm || !/out of nowhere/i.test(c.text));
+    const cats = {
+      goal: afterShot ? ['t_goal', 'i_goal'] : ['i_goal'],
+      save: afterShot ? (big ? ['t_save_big', 'i_save_big'] : ['t_save', 'i_save']) : big ? ['i_save_big'] : ['i_save'],
+      crossbar: afterShot ? ['t_bar', 'i_bar'] : ['i_bar'],
+    }[kind];
+    return cats ? this.line(cats, {}, { filter: f, ev, maxMs: 4200 }) : null;
+  }
+
   // ------------------------------------------------------------------ calls
   // within: ms it may wait to start. Nothing cuts in over a line that's being said (2.1: cuts
   // chopped words), except a game-deciding goal (decisive), and that waits for the next pause
   // between words. A more important call does stop a run of lines after the current one.
-  call(kind, prio, make, { within = 1500, decisive = false, cutsLeadIn = false, protect = false, key = kind, gap = 0 } = {}) {
+  // (2.6.2: hold, ms: not before then - a shot waits a beat in case its save is right behind it)
+  call(kind, prio, make, { within = 1500, decisive = false, cutsLeadIn = false, protect = false, key = kind, gap = 0, hold = 0 } = {}) {
     if (prio < this.pace.minPrio && prio < 50) return;
     const now = this.now();
     if (MICRO.has(kind) && now - this.at.micro < this.microGap()) return;
     this.queue = this.queue.filter((c) => c.key !== key);
-    this.queue.push({ kind, prio, make, at: now, deadline: now + within, decisive, cutsLeadIn, protect, key, gap });
+    this.queue.push({ kind, prio, make, at: now, deadline: now + within + hold, notBefore: now + hold, decisive, cutsLeadIn, protect, key, gap });
     this.pump();
+  }
+
+  // ms until the line being said is done (the rest of its lines too, unless it's been told to stop after this one)
+  endsIn(cur) {
+    if (!cur) return 0;
+    let ms = cur.clipEnd ? cur.clipEnd + ((this.speaker.player && this.speaker.player.latencyMs) || 0) - Date.now() : Infinity; // (as heard)
+    const clips = cur.utt.clips || [], at = cur.clip ? clips.indexOf(cur.clip) : -1;
+    if (!cur.utt.trim && at >= 0) for (const c of clips.slice(at + 1)) ms += (c.ms || 1500) + 200;
+    return ms;
   }
 
   // a topic: something worth saying in the next lull (form, a stat, momentum)
@@ -163,7 +200,12 @@ class Director {
     if (!this.queue.length) return false;
     this.queue.sort((a, b) => b.prio - a.prio || a.at - b.at);
     const cur = this.speaker.current;
+    // (2.6.2: a call already on its way in, waiting for the end of a word: only something bigger
+    // takes its place, and nothing takes a goal's or the result's)
+    const inc = this.speaker.incoming;
     for (const c of this.queue) {
+      if (c.notBefore && now < c.notBefore) continue;
+      if (inc && (c.prio <= inc.prio || inc.kind === 'goal' || inc.kind === 'end')) continue;
       if (cur) {
         const u = cur.utt;
         if (c.prio <= u.prio) continue;
@@ -171,8 +213,13 @@ class Director {
         // (a drift - "Be honest, did you see this coming?" - is said whole, or the question hangs)
         if (!goalCall && u.kind !== 'drift' && u.kind !== 'debate' && c.prio >= u.prio + 10) u.trim = true; // finish this line, skip the rest (2.6: a back and forth is said whole, like a drift)
         const overTalk = TALK.has(u.kind) && (c.kind === 'goal' || (c.prio >= 70 && u.kind !== 'drift'));
-        if (goalCall || !(c.decisive || overTalk || (c.cutsLeadIn && LEAD_INS.has(u.kind)))) continue;
-        if (this.start(c, true)) return true;
+        const cuts = c.decisive || overTalk || (c.cutsLeadIn && LEAD_INS.has(u.kind));
+        // 2.6.2: a goal, a save or a ball off the frame also cuts into any other line that has a
+        // while to run, if an interruption line is ready to take over from it (none recorded:
+        // it waits for the line to end, as before)
+        const splice = !cuts && !c.noSplice && SPLICERS.has(c.kind) && !(c.kind === 'goal' ? NO_SPLICE : NO_SPLICE_SAVE).has(u.kind) && this.endsIn(cur) > 500;
+        if (goalCall || !(cuts || splice)) continue;
+        if (this.start(c, true, { needSplice: splice })) { if (inc) inc.superseded = true; return true; }
       } else {
         if (c.gap && now - this.speaker.lastSpokeAt < c.gap) continue;
         // a shot is on its way: keep quiet for the save or the goal (nothing gets cut for it now)
@@ -183,10 +230,16 @@ class Director {
     return false;
   }
 
-  start(c, cutting) {
+  start(c, cutting, { needSplice = false } = {}) {
     this.queue = this.queue.filter((q) => q !== c);
+    // (2.6.2: what's being cut into, so the call can start with a line that takes over from it)
+    const was = cutting ? this.speaker.current : null;
+    const wasClip = was && (was.clip || (was.utt.clips || [])[0]);
+    this.cutting = was ? { kind: was.utt.kind, cat: wasClip && wasClip.cat } : null;
     let clips;
-    try { clips = (c.make() || []).filter(Boolean); } catch (e) { this.log(`Director: ${c.kind}: ${e.stack || e.message}`); clips = []; }
+    try { clips = (c.make() || []).filter(Boolean); } catch (e) { this.log(`Director: ${c.kind}: ${e.stack || e.message}`); clips = []; } finally { this.cutting = null; }
+    // no interruption line for it: it waits for the line to end, like any other call
+    if (needSplice && !(clips[0] && C.INTERRUPT.has(clips[0].cat))) { c.noSplice = true; this.queue.push(c); return false; }
     if (!clips.length) { this.dropped(c, 'no line'); return false; }
     const left = this.finalMs();
     if (left !== null && c.prio < 80 && clips.reduce((a, x) => a + (x.ms || 0), 0) > left - 250) { this.dropped(c, 'clock'); return false; }
@@ -199,13 +252,25 @@ class Director {
       // stops at a pause and calls it themselves
       if (this.duo && cur) {
         const curClip = cur.clip || (cur.utt.clips || [])[0];
-        if (curClip && curClip.role !== 'color' && ANSWERS.has(c.kind)) over = other(seatOf(curClip));
+        if (curClip && curClip.role !== 'color' && ANSWERS.has(c.kind)) over = this.other(seatOf(curClip));
         else self = seatOf(curClip);
       }
     }
-    this.say(c.kind, c.prio, clips, { protect: c.protect, latency: this.now() - c.at, cutWithin: cutting ? 450 : 0, over, self });
+    this.say(c.kind, c.prio, clips, { protect: c.protect, latency: this.now() - c.at, cutWithin: cutting ? 800 : 0, over, self });
     return true;
   }
+
+  // 2.6.2: another caster than this one: with two, the other; with more, whoever has been quiet
+  // longest (so everyone on the call gets their say)
+  other(s) {
+    if (this.seats.length <= 2) return s === this.seats[1] ? this.seats[0] : this.seats[1];
+    const spoke = (this.duoState && this.duoState.spoke) || {};
+    const rest = this.seats.filter((x) => x !== s);
+    let best = rest[0];
+    for (const x of rest) if ((spoke[x] || 0) < (spoke[best] || 0)) best = x;
+    return best;
+  }
+  spoke(seat, now) { const d = this.duoState; if (d) (d.spoke || (d.spoke = {}))[seat] = now; }
 
   // 2.5, two casters both calling the game. One has the mic for a stretch (the calls and the
   // talk around them); the other comes in with a reply: their take on what was just called
@@ -216,9 +281,9 @@ class Director {
   // say it with a play-by-play and an analyst).
   seat(kind, clips, over, self = null) {
     const now = this.now();
-    const d = this.duoState || (this.duoState = { on: Math.random() < 0.5 ? 'pbp' : 'color', n: 0, len: 2 + Math.floor(Math.random() * 3), last: 0, lastRole: null });
+    const d = this.duoState || (this.duoState = { on: this.seats[Math.floor(Math.random() * this.seats.length)], n: 0, len: 2 + Math.floor(Math.random() * 3), last: 0, lastRole: null, spoke: {} });
     const lead = clips[0] && clips[0].role;
-    const swap = () => { d.on = other(d.on); d.n = 0; d.len = 2 + Math.floor(Math.random() * 3); };
+    const swap = () => { d.on = this.other(d.on); d.n = 0; d.len = 2 + Math.floor(Math.random() * 3); };
     // 2.6: a back and forth (clip.turn): the take from whoever has the mic, the answer from the
     // other one, a come-back from the first; then the mic stays with whoever spoke last
     if (clips.some((c) => c.turn !== undefined)) return this.seatTurns(clips, d, now);
@@ -226,28 +291,62 @@ class Director {
     else if (self) d.on = self;
     else if (lead === 'color' && d.lastRole !== 'color' && d.n >= Math.min(2, d.len) && now - d.last < 4000) swap(); // a reply
     else if (lead === 'color' && d.n >= d.len + 3) swap(); // a long stretch: the other one gives their take
+    const reply = this.other(d.on);
     const out = clips.map((c, i) => {
-      let s = i > 0 && c.role === 'color' && lead !== 'color' ? other(d.on) : d.on;
-      // a pack that hasn't recorded this line for that seat: the other caster has it
-      if (this.lib.tts && this.lib.tts.recorded && !this.lib.tts.recorded({ ...c, seat: s }) && this.lib.tts.recorded({ ...c, seat: other(s) })) s = other(s);
+      let s = i > 0 && c.role === 'color' && lead !== 'color' ? reply : d.on;
+      // a pack that hasn't recorded this line for that seat: another caster that has it
+      const tts = this.lib.tts;
+      if (tts && tts.recorded && !tts.recorded({ ...c, seat: s })) {
+        const has = [this.other(s), ...this.seats].find((x) => x !== s && tts.recorded({ ...c, seat: x }));
+        if (has) s = has;
+      }
       return { ...c, seat: s };
     });
+    for (const c of out) this.spoke(c.seat, now);
     d.n += out.filter((c) => c.seat === d.on).length; d.last = now;
     d.lastRole = out.length ? out[out.length - 1].role : d.lastRole;
+    return out;
+  }
+
+  // 2.6.2: one on play-by-play and the rest on analysis (twoCasters: roles): the analysis goes
+  // to one analyst for a stretch, then to whoever has been quiet longest
+  seatRoles(clips) {
+    const now = this.now();
+    const d = this.duoState || (this.duoState = { on: 'pbp', n: 0, len: 2, last: 0, lastRole: null, spoke: {} });
+    const analysts = this.seats.filter((x) => x !== 'pbp');
+    if (!analysts.length) return clips;
+    if (!d.analyst || !analysts.includes(d.analyst)) d.analyst = analysts[0];
+    if (clips.some((c) => c.role === 'color') && (d.an || 0) >= (d.anLen || 2)) {
+      const quiet = analysts.filter((x) => x !== d.analyst).sort((x, y) => (d.spoke[x] || 0) - (d.spoke[y] || 0))[0];
+      if (quiet) d.analyst = quiet;
+      d.an = 0; d.anLen = 2 + Math.floor(Math.random() * 3);
+    }
+    const tts = this.lib.tts;
+    const out = clips.map((c) => {
+      if (c.role !== 'color') return c;
+      let s = d.analyst;
+      if (tts && tts.recorded && !tts.recorded({ ...c, seat: s })) s = analysts.find((x) => tts.recorded({ ...c, seat: x })) || s;
+      return { ...c, seat: s };
+    });
+    if (out.some((c) => c.role === 'color')) d.an = (d.an || 0) + 1;
+    for (const c of out) if (c.seat) d.spoke[c.seat] = now;
     return out;
   }
 
   seatTurns(clips, d, now) {
     const tts = this.lib.tts;
     const has = (c, s) => !tts || !tts.recorded || tts.recorded({ ...c, seat: s });
-    const seatFor = (a) => (c) => (c.turn === 1 ? other(a) : a);
+    // (2.6.2: the take from whoever has the mic, the answer from one other caster - with more
+    // than two on the call, whoever has been quiet longest)
+    const seatFor = (x, y) => (c) => (c.turn === 1 ? y : x);
     // the caster with the take, if each of them has their line (a pack recorded before 2.6 may not)
-    let a = d.on;
-    const fits = (x) => { const s = seatFor(x); let n = 0; for (const c of clips) { if (!has(c, s(c))) break; n++; } return n; };
-    if (fits(other(a)) > fits(a)) a = other(a);
-    const n = fits(a);
-    const out = clips.slice(0, n).map((c) => ({ ...c, seat: seatFor(a)(c) }));
+    let a = d.on, b = this.other(a);
+    const fits = (x, y) => { const s = seatFor(x, y); let n = 0; for (const c of clips) { if (!has(c, s(c))) break; n++; } return n; };
+    if (fits(b, a) > fits(a, b)) [a, b] = [b, a];
+    const n = fits(a, b);
+    const out = clips.slice(0, n).map((c) => ({ ...c, seat: seatFor(a, b)(c) }));
     if (out.length < 2) return out.map((c) => ({ ...c, seat: a })); // no answer: just the take
+    for (const c of out) this.spoke(c.seat, now);
     d.on = out[out.length - 1].seat; d.n = 1; d.len = 2 + Math.floor(Math.random() * 3); d.last = now;
     d.lastRole = out[out.length - 1].role;
     return out;
@@ -259,34 +358,89 @@ class Director {
   // disagreement, more often than not, a come-back ("Fair enough." / "We'll have to agree to
   // disagree."). Each answer is written for its own take. Only with two voices.
   canDebate() { return !this.speaker.oneVoice; }
-  exchange(take, { maxMs = 9500, disagree = 0.35, comeBack = 0.6 } = {}) {
+  // 2.6.2: after an agreement, the caster with the take sometimes closes it ("Right? That's all
+  // I'm saying."); a bit of banter between the two of them has its own come-backs ("Ha, thank
+  // you. I think.") and ends with a word back to the game
+  exchange(take, { maxMs = 9500, disagree = 0.35, comeBack = 0.6, agreeBack = 0.3, back = null, end = null } = {}) {
     if (!this.canDebate()) return null;
-    const a = this.line([take], {}, { maxMs: 4200 });
+    // (2.6.2: room for the way people talk: "Okay, so, kind of a slow patch here, right?")
+    // (2.6.2: the new lines first; the 2.6 ones, *_old, for a pack that only has those)
+    const v = (c) => [c, `${c}_old`];
+    const a = this.line(v(take), {}, { maxMs: 6000 });
     if (!a) return null;
-    const b = this.line(chance(disagree) ? [`${take}_no`, `${take}_yes`] : [`${take}_yes`, `${take}_no`], {}, { maxMs: 4800 });
+    const b = this.line(chance(disagree) ? [...v(`${take}_no`), ...v(`${take}_yes`)] : [...v(`${take}_yes`), ...v(`${take}_no`)], {}, { maxMs: 6500 });
     if (!b) return null;
     const out = [{ ...a, turn: 0 }, { ...b, turn: 1 }];
-    if (b.cat.endsWith('_no') && chance(comeBack)) {
-      const c = this.line(chance(0.5) ? ['x_back_hold', 'x_back_give'] : ['x_back_give', 'x_back_hold'], {}, { maxMs: 3000 });
+    if (back && chance(comeBack)) {
+      const c = this.line(back, {}, { maxMs: 4000 });
+      if (c) out.push({ ...c, turn: 0 });
+    } else if (/_no(_old)?$/.test(b.cat) && chance(comeBack)) {
+      const c = this.line(chance(0.5) ? [...v('x_back_hold'), ...v('x_back_give')] : [...v('x_back_give'), ...v('x_back_hold')], {}, { maxMs: 4000 });
+      if (c) out.push({ ...c, turn: 0 });
+    } else if (/_yes(_old)?$/.test(b.cat) && chance(agreeBack)) {
+      const c = this.line(['x_back_agree'], {}, { maxMs: 2500 });
+      if (c) out.push({ ...c, turn: 0 });
+    }
+    if (end && chance(0.6)) {
+      const c = this.line(end, {}, { maxMs: 2500 });
       if (c) out.push({ ...c, turn: 0 });
     }
     let ms = 0;
     for (let i = 0; i < out.length; i++) { ms += out[i].ms || 0; if (ms > maxMs) return i >= 2 ? out.slice(0, i) : null; }
     return out;
   }
-  // in play: a calm moment in a close game
+  // in play: a calm moment, and the two casters talk. 2.6.2: about more than the next goal: a
+  // quiet spell, the game opening up, a blowout, overtime nerves, and now and then just the two
+  // of them (each only when it's true right now)
   debateLine(maxMs) {
-    if (!this.canDebate() || this.since('debate') < 75000 || this.model.danger() >= 0.45) return null;
-    const M = this.model, m = M.m;
-    const left = m.time === null || m.time === undefined || m.countsUp || m.overtime ? null : m.time;
-    if (left === null || this.routState()) return null;
+    if (!this.canDebate() || this.since('debate') < 45000 || this.model.danger() >= 0.45) return null;
+    const M = this.model, m = M.m, now = this.now(), S = this.sit();
+    const left = m.time === null || m.time === undefined || m.countsUp ? null : m.time;
     const diff = M.scoreDiff();
-    let take = null;
-    if (diff >= 1 && diff <= 2 && left >= 60 && left <= 270 && chance(0.4)) take = 'x_behind';
-    else if (diff <= 1 && left >= 60 && left <= 270 && chance(0.2)) take = 'x_next';
-    if (!take) return null;
-    const clips = this.exchange(take, { maxMs: Math.max(maxMs, 6500) * 2 });
-    return clips && { kind: 'debate', clips };
+    const rout = this.routState();
+    if (!m.overtime && left !== null && left < 25) return null; // the last seconds: the clock, not a chat
+    const opts = []; // [take, weight, options]
+    if (m.overtime) opts.push(['x_ot', 3]);
+    else if (rout) opts.push(['x_rout', rout.deep ? 2 : 1]);
+    else {
+      if (left !== null && diff >= 1 && diff <= 2 && left >= 60 && left <= 270) opts.push(['x_behind', 2]);
+      if (left !== null && diff <= 1 && left >= 60 && left <= 270) opts.push(['x_next', 1]);
+      if (diff <= 1 && S.shots(30000) === 0 && S.danger < 0.35 && now - (this.playFrom || now) > 40000) opts.push(['x_quiet', 2]);
+      if (diff <= 2 && S.ends && S.shots(60000, 0) >= 1 && S.shots(60000, 1) >= 1) opts.push(['x_end2end', 2]);
+      // just the two of them: a calm spell, not too late in a close one, twice a match at most
+      if ((this.chats || 0) < 2 && S.danger < 0.3 && (left === null || left > 120) && (!this.chatAt || now - this.chatAt > 150000)) {
+        for (const k of ['x_chat_me', 'x_chat_watch', 'x_chat_snack']) if (!(this.chatsDone || new Set()).has(k)) opts.push([k, 0.6, { chat: true }]);
+      }
+    }
+    if (!opts.length) return null;
+    // one, weighted (a blowout's and overtime's talk more often than not; the rest now and then)
+    const total = opts.reduce((a, o) => a + o[1], 0);
+    if (!chance(Math.min(0.75, 0.25 + total * 0.1))) return null;
+    let r = Math.random() * total, pick = opts[0];
+    for (const o of opts) { r -= o[1]; if (r <= 0) { pick = o; break; } }
+    const [take, , o = {}] = pick;
+    const clips = this.exchange(take, { maxMs: Math.max(maxMs, 6500) * 2, ...(o.chat ? { back: ['x_chat_back'], comeBack: 0.5, end: ['x_chat_return'], disagree: 0.45 } : {}) });
+    if (!clips) return null;
+    if (o.chat) { this.chats = (this.chats || 0) + 1; this.chatAt = now; (this.chatsDone = this.chatsDone || new Set()).add(take); }
+    // (kept for a callback: "What did we say? Next goal." if the game answers it)
+    this.lastTake = { take, at: now, lead: rout ? rout.lead : -1 };
+    return { kind: 'debate', clips };
+  }
+
+  // 2.6.2: something worth a word between the two casters just happened (a bit of skill, a demo
+  // that took a defender out, a ball off the frame): in the next lull, one says so and the other
+  // answers. Once in a while, and only if it's still true then (valid).
+  moment(take, valid, { p = 0.35, forMs = 20000 } = {}) {
+    if (!this.duo || !this.canDebate() || this.since('debate') < 30000 || !chance(p)) return;
+    this.topic('x_moment', 28, () => this.exchange(take, { maxMs: 12000 }) || [], { forMs, long: true, valid });
+  }
+  // the other caster, now and then, under a line of analysis: "Mm-hmm." "Yeah, for sure."
+  withAck(clips) {
+    if (!this.duo || !this.canDebate() || !clips || clips.length !== 1 || clips[0].turn !== undefined || !chance(0.18)) return clips;
+    const c = clips[0];
+    if ((c.ms || 0) < 2500 || c.role !== 'color') return clips;
+    const ack = this.line(['x_ack'], {}, { maxMs: 1500 });
+    return ack ? [{ ...c, turn: 0 }, { ...ack, turn: 1 }] : clips;
   }
 
   dropped(c, why) {
@@ -300,6 +454,7 @@ class Director {
 
   say(kind, prio, clips, { protect = false, latency = 0, cutWithin = 0, over = null, self = null } = {}) {
     if (this.duo) clips = this.seat(kind, clips, over, self);
+    else if (this.seats.length > 2) clips = this.seatRoles(clips);
     const started = this.now();
     this.kindAt.set(kind, started);
     if (MICRO.has(kind)) this.at.micro = started;
@@ -386,36 +541,37 @@ class Director {
         break;
       case 'pass':
         if (this.since('pass') < 7000 || !close) break;
-        this.call('pass', 36, () => [this.line(chance(0.45) ? [['pbp_pass', { name: this.name(mo.from) }], 'pbp_pass_g'] : ['pbp_pass_g', ['pbp_pass', { name: this.name(mo.from) }]], {}, { maxMs: this.maxMs(1900) })], { within: 650, gap: 150 });
+        this.call('pass', 36, () => [this.line(chance(0.45) ? [['pbp_pass', { name: this.name(mo.from) }], 'pbp_pass_g'] : ['pbp_pass_g', ['pbp_pass', { name: this.name(mo.from) }]], {}, { maxMs: this.maxMs(1900), ev: { kind: 'pass', ...mo } })], { within: 650, gap: 150 });
         break;
       case 'clear':
         if (this.since('clear') < 6000) break;
-        this.call('clear', 36, () => [this.line(chance(0.5) ? [['pbp_clear', { name: this.name(mo.name) }], ['bighit_clear', { name: this.name(mo.name) }], 'pbp_clear_g'] : ['pbp_clear_g', ['pbp_clear', { name: this.name(mo.name) }]], {}, { maxMs: 2800 })], { within: 650, gap: 150 });
+        this.call('clear', 36, () => [this.line(this.voice('r_clear', chance(0.5) ? [['pbp_clear', { name: this.name(mo.name) }], ['bighit_clear', { name: this.name(mo.name) }], 'pbp_clear_g'] : ['pbp_clear_g', ['pbp_clear', { name: this.name(mo.name) }]], 0.4), {}, { maxMs: 2800, ev: { kind: 'clear', ...mo } })], { within: 650, gap: 150 });
         break;
       case 'fifty':
         this.fiftyAt = this.now();
         if (this.since('fifty') < 8000) break;
-        this.call('fifty', 37, () => [this.line(['pbp_fifty_g'], {}, { maxMs: 2300 })], { within: 450 });
+        this.call('fifty', 37, () => [this.line(this.voice('r_fifty', ['pbp_fifty_g']), {}, { maxMs: 2300, ev: { kind: 'fifty', ...mo } })], { within: 450 });
         break;
       case 'turnover':
         break; // folded into the touch call
       case 'counter':
         if (this.since('counter') < 15000) break;
-        this.call('counter', 38, () => [this.line(chance(0.5) ? [['pbp_transition', { team: this.teamName(mo.team) }], 'pbp_transition_g'] : ['pbp_transition_g', ['pbp_transition', { team: this.teamName(mo.team) }]], {}, { maxMs: 2600 })], { within: 800 });
+        this.call('counter', 38, () => [this.line(this.voice('r_counter', chance(0.5) ? [['pbp_transition', { team: this.teamName(mo.team) }], 'pbp_transition_g'] : ['pbp_transition_g', ['pbp_transition', { team: this.teamName(mo.team) }]], 0.4), {}, { maxMs: 2600, ev: { kind: 'counter', ...mo } })], { within: 800 });
         break;
       case 'dribble':
         if (this.since('dribble') < 12000) break;
-        this.call('dribble', 33, () => [this.line([['pbp_dribble', { name: this.name(mo.name) }]], {}, { maxMs: 2600 })], { within: 700 });
+        this.call('dribble', 33, () => [this.line([['pbp_dribble', { name: this.name(mo.name) }]], {}, { maxMs: 2600, ev: { kind: 'dribble', ...mo } })], { within: 700 });
         break;
       case 'flick':
-        this.call('flick', 41, () => [this.line(['pbp_flick_g'], {}, { maxMs: 1900 })], { within: 450 });
+        { const n = this.model.m.goals.length, at = this.now(); this.moment('x_skill', () => this.noShotSince(at) && this.model.m.goals.length === n, { p: 0.5, forMs: 8000 }); }
+        this.call('flick', 41, () => [this.line(this.voice('r_skill', ['pbp_flick_g']), {}, { maxMs: 1900, ev: { kind: 'flick', ...mo } })], { within: 450 });
         break;
       case 'rebound':
-        this.call('rebound', 55, () => [this.line(['rebound_g'], {}, { maxMs: 1800 })], { within: 450 });
+        this.call('rebound', 55, () => [this.line(['rebound_g'], {}, { maxMs: 1800, ev: { kind: 'rebound', ...mo } })], { within: 450 });
         break;
       case 'pressure':
         if (this.since('pressure') < 18000) break;
-        this.call('pressure', 32, () => [this.line(chance(0.5) ? [['pbp_pressure', { team: this.teamName(mo.team) }], 'pbp_pressure_g'] : ['pbp_pressure_g', ['filler_pressure', { team: this.teamName(mo.team) }]], {}, { maxMs: this.maxMs(3000) })], { within: 1500 });
+        this.call('pressure', 32, () => [this.line(this.voice('r_pressure', chance(0.5) ? [['pbp_pressure', { team: this.teamName(mo.team) }], 'pbp_pressure_g'] : ['pbp_pressure_g', ['filler_pressure', { team: this.teamName(mo.team) }]], 0.4), {}, { maxMs: this.maxMs(3000), ev: { kind: 'pressure', ...mo } })], { within: 1500 });
         break;
       case 'pressure_end': this.onPressureEnd(mo); break;
       case 'shot': this.onShot(mo); break;
@@ -423,7 +579,9 @@ class Director {
       case 'crossbar':
         if (this.crowd) this.crowd.play('ooh');
         if (this.since('crossbar') < 6000) break;
-        this.call('crossbar', 72, () => [this.line(chance(0.7) ? [['crossbar', { name: this.name(mo.name) }], 'crossbar_generic', 'close_g'] : ['close_g', 'crossbar_generic'], {}, { maxMs: 3200, fallbackMs: 5200 })], { within: 1500 });
+        if (!mo.ownFrame) { const n = this.model.m.goals.length; this.moment('x_miss', () => this.model.m.goals.length === n, { p: 0.6, forMs: 10000 }); }
+        this.call('crossbar', 72, () => [(this.cutting && this.splice('crossbar', { ev: { kind: 'bar', ...mo } }))
+      || this.line(this.voice(mo.post ? 'r_close' : chance(0.5) ? 'r_bar' : 'r_close', chance(0.7) ? [['crossbar', { name: this.name(mo.name) }], 'crossbar_generic', 'close_g'] : ['close_g', 'crossbar_generic'], 0.45), {}, { maxMs: 3200, fallbackMs: 5200, ev: { kind: 'bar', ...mo } })], { within: 1500 });
         this.topic('close_react', 24, () => [this.line(['close_react_g'])], { forMs: 7000 });
         break;
       case 'demo': this.onDemo(mo); break;
@@ -521,21 +679,27 @@ class Director {
 
   onTouch(t) {
     const N = { name: this.name(t.name) };
+    const ev = { kind: t.kinds.includes('turnover') ? 'turnover' : 'touch', ...t, gain: this.model.m.run && this.model.m.run.name === t.name && this.model.m.run.a0 !== undefined ? t.a - this.model.m.run.a0 : 0 };
     if (!this.model.isClose() && !chance(0.4)) return;
-    if (t.kinds.includes('ceiling')) return this.call('ceiling', 38, () => [this.line(['pbp_ceiling_g'], {}, { maxMs: 2000 })], { within: 500 });
+    // (a ceiling touch is worth a word; an ordinary aerial isn't)
+    if (t.kinds.includes('ceiling') && this.duo) {
+      const n = this.model.m.goals.length, at = this.now();
+      this.moment('x_skill', () => this.noShotSince(at) && this.model.m.goals.length === n, { p: 0.5, forMs: 8000 });
+    }
+    if (t.kinds.includes('ceiling')) return this.call('ceiling', 38, () => [this.line(this.voice('r_skill', ['pbp_ceiling_g'], 0.3), {}, { maxMs: 2000, ev })], { within: 500 });
     if (t.kinds.includes('aerial') && t.zone !== 'def' && this.since('aerial') > 9000) {
-      return this.call('aerial', 35, () => [this.line(chance(0.6) ? [['aerial', N], 'pbp_aerial_g'] : ['pbp_aerial_g', ['aerial', N]], {}, { maxMs: this.maxMs(2000) })], { within: 550 });
+      return this.call('aerial', 35, () => [this.line(chance(0.6) ? [['aerial', N], 'pbp_aerial_g'] : ['pbp_aerial_g', ['aerial', N]], {}, { maxMs: this.maxMs(2000), ev })], { within: 550 });
     }
     if (t.kinds.includes('wall') && this.since('wall') > 10000 && t.zone !== 'def') {
-      return this.call('wall', 31, () => [this.line(chance(0.5) ? [['pbp_wall', N], 'pbp_wall_g'] : ['pbp_wall_g', ['pbp_wall', N]], {}, { maxMs: 2400 })], { within: 550 });
+      return this.call('wall', 31, () => [this.line(chance(0.5) ? [['pbp_wall', N], 'pbp_wall_g'] : ['pbp_wall_g', ['pbp_wall', N]], {}, { maxMs: 2400, ev })], { within: 550 });
     }
     if (t.speed >= 3400 && t.zone === 'att' && this.since('bighit') > 20000) {
-      return this.call('bighit', 39, () => [this.line([['bighit_attack', N]], {}, { maxMs: 2600 })], { within: 450 });
+      return this.call('bighit', 39, () => [this.line([['bighit_attack', N]], {}, { maxMs: 2600, ev })], { within: 450 });
     }
     if (t.kinds.includes('turnover') && this.since('turnover') > 9000 && chance(0.5)) {
       // winning it back in your own third is good defending
       const cats = t.zone === 'def' ? ['pbp_defend_g', 'pbp_turnover_g'] : ['pbp_turnover_g'];
-      return this.call('turnover', 34, () => [this.line(cats, {}, { maxMs: 1900 })], { within: 500 });
+      return this.call('turnover', 34, () => [this.line(this.voice('r_turnover', cats, 0.4), {}, { maxMs: 1900, ev })], { within: 500 });
     }
   }
 
@@ -554,6 +718,8 @@ class Director {
 
   onShot(s) {
     this.shots.push({ team: s.team, at: this.now() });
+    // 2.6.2: who shot, for a save right behind it ("Shot on target from Zen, but it's saved.")
+    this.lastShotMo = { name: s.name, team: s.team, at: this.now() };
     // keep the air clear until the ball should be there, so a goal call starts right away
     // (the game only says where the ball is when it's touched, and two shots in three are
     // saved, so the goal itself can't be called before it goes in)
@@ -563,9 +729,14 @@ class Director {
     // most shots are saved or scored within a second: a short call, and only if there's time
     if (s.eta !== null && s.eta < 650) return;
     if (!this.model.isClose() && !chance(0.3)) return;
+    // (2.6.2: the game usually reports a shot together with its save: the save is already in,
+    // so the call is the two together, made by the save)
+    const ps = this.model.m.pendingSave;
+    if (ps && ps.team !== s.team && this.now() - ps.at < 400) return;
     const room = s.eta ? Math.max(1100, s.eta + 300) : 1800;
     const N = { name: this.name(s.name) };
-    this.call('shot', 60, () => [this.line(chance(0.6) ? [['shot', N], 'shot_g'] : ['shot_g', ['shot', N]], {}, { maxMs: Math.min(2300, room) })], { within: 300 });
+    // (and a beat's wait, in case the save is right behind it)
+    this.call('shot', 60, () => [this.line(this.voice('r_shot', chance(0.6) ? [['shot', N], 'shot_g'] : ['shot_g', ['shot', N]], 0.4), {}, { maxMs: Math.min(2300, room), ev: { kind: 'shot', ...s } })], { within: 300, hold: 350 });
   }
 
   // How much the moment matters: 'high' late in a close game and in overtime, 'low' early on
@@ -583,13 +754,13 @@ class Director {
   }
 
   // a routine save, said calmly
-  routineSave(N, maxMs) {
+  routineSave(N, maxMs, ev) {
     const lines = [
-      () => this.line([['save_late', N], 'pbp_defend_g'], {}, { maxMs, filter: (c) => !NOT_A_SAVE.has(c.text) }),
-      () => this.line(['filler_g_color', 'filler_color'], {}, { maxMs: Math.max(maxMs, 3400), filter: (c) => DEFENCE_HOLDS.test(c.text) }),
+      () => this.line([['save_late', N], 'pbp_defend_g'], {}, { maxMs, filter: (c) => !NOT_A_SAVE.has(c.text), ev }),
+      () => this.line(['filler_g_color', 'filler_color'], {}, { maxMs: Math.max(maxMs, 3400), filter: (c) => DEFENCE_HOLDS.test(c.text), ev }),
     ];
     if (chance(0.5)) lines.reverse();
-    return lines[0]() || lines[1]() || this.line(['save_g_short'], {}, { maxMs });
+    return lines[0]() || lines[1]() || this.line(['save_g_short'], {}, { maxMs, ev });
   }
 
   onSave(s) {
@@ -600,24 +771,44 @@ class Director {
     if (!close && !s.big) return; // a blowout: only the ones off the line
     const stakes = this.stakesNow();
     const measured = (c) => !OVER_THE_TOP.test(c.text); // no "impossible save" unless it matters
+    const ev = { kind: 'save', ...s };
     let make;
-    if (s.big && stakes === 'high') make = () => [this.line([['epicsave', N], 'epicsave_generic', ['save', N], 'save_g_short'], {}, { maxMs: 4600, fallbackMs: 6000 })];
-    else if (s.big) make = () => [this.line([['save', N], 'save_generic', 'save_g_short'], {}, { maxMs: Math.max(2200, this.maxMs(3300)), fallbackMs: 5500, filter: measured })];
-    else if (stakes === 'low') make = () => [this.routineSave(N, Math.max(2000, this.maxMs(3000)))];
-    else if (s.again && chance(0.6)) make = () => [this.line(['save_again', ['save', N], 'save_g_short'], {}, { maxMs: this.maxMs(3300), fallbackMs: 5500, filter: stakes === 'high' ? null : measured })];
-    else make = () => [this.line(chance(0.55) ? [['save', N], 'save_generic', 'save_g_short'] : ['save_generic', 'save_g_short', ['save', N]], {}, { maxMs: Math.max(2200, this.maxMs(3300)), fallbackMs: 5500, filter: stakes === 'high' ? null : measured })];
+    const big = s.onLine ? 'r_save_line' : 'r_save_big';
+    // 2.6.2: the shot that was saved, if it was reported a moment ago and not called yet: the
+    // two in one line ("Shot from Blue, but it doesn't make its way in.")
+    const sh = this.lastShotMo && this.lastShotMo.team !== s.team && this.now() - this.lastShotMo.at < 700 ? this.lastShotMo : null;
+    const shotQueued = sh && this.queue.some((c) => c.kind === 'shot');
+    const shotSaid = sh && this.since('shot') < 1200;
+    if (sh && shotQueued) this.queue = this.queue.filter((c) => c.kind !== 'shot');
+    const both = sh && !shotSaid ? (s.big
+      ? () => this.line(['shotsave_big'], {}, { maxMs: 4200, ev })
+      : () => this.line(chance(0.5) ? [['shotsave_name', { name: this.name(sh.name) }], ['shotsave_team', { team: this.teamName(sh.team) }], 'shotsave'] : ['shotsave', ['shotsave_team', { team: this.teamName(sh.team) }], ['shotsave_name', { name: this.name(sh.name) }]], {}, { maxMs: 4200, ev })) : null;
+    if (s.big && stakes === 'high') make = () => [this.line(this.voice(big, [['epicsave', N], 'epicsave_generic', ['save', N], 'save_g_short'], 0.4), {}, { maxMs: 4600, fallbackMs: 6000, ev })];
+    else if (s.big) make = () => [this.line(this.voice(big, [['save', N], 'save_generic', 'save_g_short']), {}, { maxMs: Math.max(2200, this.maxMs(3300)), fallbackMs: 5500, filter: measured, ev })];
+    else if (stakes === 'low') make = () => [chance(0.4) && this.line(['r_save'], {}, { maxMs: Math.max(2000, this.maxMs(3000)), ev }) || this.routineSave(N, Math.max(2000, this.maxMs(3000)), ev)];
+    else if (s.again && chance(0.6)) make = () => [this.line(this.voice('r_save_again', ['save_again', ['save', N], 'save_g_short']), {}, { maxMs: this.maxMs(3300), fallbackMs: 5500, filter: stakes === 'high' ? null : measured, ev })];
+    else make = () => [this.line(this.voice('r_save', chance(0.55) ? [['save', N], 'save_generic', 'save_g_short'] : ['save_generic', 'save_g_short', ['save', N]], 0.35), {}, { maxMs: Math.max(2200, this.maxMs(3300)), fallbackMs: 5500, filter: stakes === 'high' ? null : measured, ev })];
+    // 2.6.2: cutting into a line, a line that takes over from it; the shot and the save
+    // together, in one; otherwise the call as before
+    const plain = make;
+    make = () => {
+      const sp = this.cutting && this.splice('save', { big: !!s.big, filter: stakes === 'high' ? null : measured, ev });
+      if (sp) return [sp];
+      const two = both && !this.cutting && both();
+      return two ? [two] : plain();
+    };
     // a save waits for the line being said to end, unless config.json says cutIn: saves (then
-    // it breaks in at the next pause between words)
+    // it breaks in at the next pause between words), or (2.6.2) an interruption line can take over
     this.call('save', s.big ? 80 : 75, make, { within: 1800, decisive: this.config.cutIn === 'saves' });
     // 2.6: a save that mattered: in the next lull, was it the keeper, or a shot that should have gone in?
-    if (s.big && (close || stakes === 'high') && chance(0.4)) this.topic('save_debate', 30, () => this.exchange(chance(0.7) ? 'x_save_credit' : 'x_save_shot', { maxMs: 9000 }) || [], { forMs: 14000, long: true });
+    if (s.big && (close || stakes === 'high') && chance(0.4)) this.topic('save_debate', 30, () => this.exchange(chance(0.7) ? 'x_save_credit' : 'x_save_shot', { maxMs: 12000 }) || [], { forMs: 14000, long: true });
     // the crowd lifts for a big save that matters (2.5), not on top of a goal's roar
     if (this.crowd && s.big && (close || stakes === 'high') && this.now() - (this.crowdAt || -1e9) > 6000) {
       this.crowd.play('save', stakes === 'high' ? 1.3 : 1);
       this.crowdAt = this.now();
     }
     const q = this.queue.find((c) => c.kind === 'save'); if (q) q.saver = s.name;
-    if (s.big && stakes !== 'low') this.topic('save_react', 26, () => [this.line(['save_react_g'])], { forMs: 7000 });
+    if (s.big && stakes !== 'low') this.topic('save_react', 26, () => [this.line(['save_react_g'], {}, { ev })], { forMs: 7000 });
     // a save that matters can turn the game (2.2)
     if (s.big && stakes === 'high') {
       const nGoals = M.m.goals.length;
@@ -649,9 +840,10 @@ class Director {
     const n = d.att ? M.stat(d.att, 'demos') : 0;
     const prio = d.inEnd ? 52 : close ? 45 : 30;
     this.call('demo', prio, () => {
-      const first = this.line(chance(0.35) ? [['demo_victim', vic], ['demo', att], 'demo_generic', 'demo_g_short'] : [['demo', att], ['demo_victim', vic], 'demo_generic', 'demo_g_short'], {}, { maxMs: this.maxMs(2600), fallbackMs: 4800 });
+      const first = this.line(this.voice('r_demo', chance(0.35) ? [['demo_victim', vic], ['demo', att], 'demo_generic', 'demo_g_short'] : [['demo', att], ['demo_victim', vic], 'demo_generic', 'demo_g_short'], 0.35), {}, { maxMs: this.maxMs(2600), fallbackMs: 4800, ev: { kind: 'demo', ...d } });
       return [first];
     }, { within: 1600 });
+    if (d.inEnd || d.defender) { const n = M.m.goals.length; this.moment('x_demo', () => this.model.m.goals.length === n, { p: 0.45, forMs: 10000 }); }
     if (d.down >= 1 && M.m.teamSize >= 2 && close && chance(0.5)) this.call('numbers', 33, () => [this.line(['demo_numbers_g'], {}, { maxMs: 2600 })], { within: 2500, gap: 200 });
     // (not "That's five demos tonight" on its own: after "ivn gets demolished" it sounds like ivn's)
     if (n >= 2 && n <= 5) this.topic('stat_demos' + n, 23, () => [this.line([['filler_demos', att]])], { forMs: 20000 });
@@ -720,8 +912,12 @@ class Director {
     this.goalCtx = { ...g, scorerSpoken: scorer, assistSpoken: this.name(g.assister), analysed: false };
     const sl = this.scoreLineFor(g.after);
     const far = g.dist !== null && g.dist !== undefined && g.dist >= 3000;
-    const G = { filter: (c) => far || !FROM_DISTANCE.test(c.text) }; // "lets it fly" only from distance
+    const G = { filter: (c) => far || !FROM_DISTANCE.test(c.text), ev: Object.assign(g, { kind: 'goal' }) }; // "lets it fly" only from distance
     const make = () => {
+      // 2.6.2: cutting into a line: one that takes over from it ("Oh, hold on, they've scored!"),
+      // then the score line says whose (not for a goal in a blowout: that's called, not celebrated)
+      const sp = this.cutting && stakes === 'normal' && this.splice('goal', G);
+      if (sp) return g.overtime ? [sp] : [sp, this.line(this.scoreCats(g.team, g.before, g.after, g.late), T)];
       if (g.overtime) return [this.line([['goal_ot', { name: scorer }], 'goal_ot_generic', 'goal_g_short', ['goal', { name: scorer }], 'goal_generic'], {}, G)];
       if (g.own) return [this.line(['goal_own_g', 'goal_g_short', 'goal_generic'], {}, G), this.line(this.scoreCats(g.team, g.before, g.after, g.late), T)];
       if (stakes === 'rout') {
@@ -731,12 +927,15 @@ class Director {
         return [this.line(flat ? ['goal_rout_flat', ...cats] : cats, {}, G), this.line([['score_rout', T], ['score_extend', T]])];
       }
       if (stakes === 'consolation') return [this.line([['goal_consolation', { name: scorer }], 'goal_consolation_generic', 'goal_g_short', 'goal_generic'], {}, G), this.line([['score_consolation', T]])];
-      return [this.line([['goal', { name: scorer }], 'goal_generic', 'goal_g_short'], {}, G), this.line(this.scoreCats(g.team, g.before, g.after, g.late), T)];
+      // (2.6.2: now and then the call is the caster's reaction, "Oh my days! What a goal!", the
+      // score line after it says whose; a soft one into an open net is "Side-footed in.")
+      const react = g.speed < 1800 && chance(0.5) ? 'r_goal_calm' : 'r_goal';
+      return [this.line(this.voice(react, [['goal', { name: scorer }], 'goal_generic', 'goal_g_short'], 0.35), {}, G), this.line(this.scoreCats(g.team, g.before, g.after, g.late), T)];
     };
     // game-deciding (takes the lead, overtime, or late and back within one): it cuts in, at the
     // next pause between words; any other goal waits for the line being said to end
     const decisive = this.decisive(g);
-    g.decisive = decisive;
+    g.decisive = decisive; this.goalCtx.decisive = decisive;
     // (2.1.2: and any goal follows a lead-in call - the shot, the touch, off the bar - the same way)
     const ctx = this.goalCtx;
     const made = () => { const clips = make(); ctx.context = clips[1] || null; return clips; };
@@ -750,6 +949,18 @@ class Director {
   // the story of the game after a goal, for the lulls that follow
   goalStory(g, T, stakes) {
     const M = this.model;
+    // 2.6.2: the goal answers what the casters just said: "What did we say? Next goal." / "Of
+    // course. Soon as we say it's quiet." / "Well. So much for calling it."
+    const lt = this.lastTake, since = lt ? this.now() - lt.at : Infinity;
+    const cb = !lt ? null : lt.take === 'x_next' && since < 90000 && stakes === 'normal' ? 'x_called'
+      : lt.take === 'x_quiet' && since < 45000 ? 'x_jinx'
+        : lt.take === 'x_rout' && since < 120000 && lt.lead >= 0 && g.team !== lt.lead ? 'x_jinx_rout' : null;
+    if (cb) {
+      this.lastTake = null;
+      // (said in the break after the goal, not once play is back on)
+      const n = M.m.goals.length;
+      this.topic('x_callback', 36, () => this.exchange(cb, { disagree: 0, comeBack: 0, agreeBack: 0, maxMs: 7000 }) || [], { forMs: 20000, long: true, valid: () => this.model.m.phase !== 'live' && this.model.m.goals.length === n });
+    } else if (lt && since > 120000) this.lastTake = null;
     const goals = M.m.goals;
     const run = (() => { let n = 0; for (let i = goals.length - 1; i >= 0 && goals[i].team === g.team; i--) n++; return n; })();
     const diffBefore = g.before[1 - g.team] - g.before[g.team];
@@ -829,7 +1040,7 @@ class Director {
       if (bd) { const x = bd(Math.max(9000, left + 4000)); if (x) return x; }
       const opener = intoReplay !== null && intoReplay < 1500 && chance(0.3) ? this.line(['an_replay_g'], {}, { maxMs: 2000 }) : null;
       const maxMs = Math.max(4500, Math.min(7000, left - (opener ? opener.ms || 1500 : 0)));
-      return [opener, this.line(cats, {}, { maxMs, fallbackMs: 8000 })];
+      return [opener, this.line(cats, {}, { maxMs, fallbackMs: 8000, ev: { kind: 'goal', ...g } })];
     };
     this.call('replay', 40, make, { within: 7000, gap: 100 });
     const stat = big || g.stakes === 'rout' ? this.goalStat(g) : null; // a blowout's story is its numbers
@@ -1100,7 +1311,7 @@ class Director {
     // 2. calm enough for a story or some colour
     if (d < 0.6 && now - this.at.color >= this.pace.colorEvery / this.pace.flow) {
       const clip = this.colourLine(maxMs) || (d < 0.5 && idle > 1500 ? this.colourLine(LIVE_MAX) : null);
-      if (clip) { this.at.color = now; return this.say(clip.kind || 'color', 20, clip.clips); }
+      if (clip) { this.at.color = now; return this.say(clip.kind || 'color', 20, d < 0.4 ? this.withAck(clip.clips) : clip.clips); }
     }
     // 3. it's gone quiet for too long: when it's calm, the analyst; otherwise something short
     // and true about the play (2.5: a little later, and not on top of another quick call)
@@ -1131,14 +1342,18 @@ class Director {
     if (idle < (phase === 'replay' ? 700 : 900)) return;
     const g = this.goalCtx;
     if (phase === 'goal') {
+      // 2.6.2: the goal answers what the casters just said ("What did we say? Next goal."): that
+      // first, while it's fresh (said whole: a back and forth isn't cut for the replay)
+      const cb = this.takeTopic(4000, ['x_callback']);
+      if (cb) { if (g) g.celebrated = true; return this.say('debate', 24, cb); }
       // before the replay: a reaction, or the story of the game
       if (g && now - g.at < 6000 && g.stakes === 'normal' && !g.celebrated && chance(0.6)) {
         g.celebrated = true;
-        const c = this.line(['goal_celebrate_g'], {}, { maxMs: 2600 });
+        const c = this.line(['goal_celebrate_g'], {}, { maxMs: 2600, ev: { kind: 'goal', ...g } });
         if (c) return this.say('celebrate', 26, [c]);
       }
       const tp = this.takeTopic(3500, ['response', 'comeback', 'comeback_on', 'unanswered', 'momentum']);
-      if (tp) return this.say('topic', 24, tp);
+      if (tp) return this.say(tp.some((c) => c.turn !== undefined) ? 'debate' : 'topic', 24, tp);
       if (g && !g.analysed && now - g.at > 4500) return this.onReplay(); // no replay (skipped): analyse now
       return;
     }
@@ -1171,17 +1386,22 @@ class Director {
 
   touchLine(t, maxMs) {
     const N = { name: this.name(t.name) };
-    if (t.surface === 'wall' && this.lib.sinceCat('pbp_wall') > 8000) return this.line([['pbp_wall', N], ['pbp_touch', N]], {}, { maxMs });
-    if (t.surface === 'air' && t.z > 450 && t.zone !== 'def') return this.line([['aerial', N], ['pbp_touch', N], 'pbp_aerial_g'], {}, { maxMs });
-    if (t.run >= 3) return this.line([['pbp_dribble', N], ['pbp_touch', N]], {}, { maxMs });
+    const run = this.model.m.run || {};
+    const ev = { kind: 'touch', ...t, speed: t.post, age: this.now() - t.at, run: run.name === t.name ? run.count : 1, gain: run.name === t.name && run.a0 !== undefined ? t.a - run.a0 : 0 };
+    if (t.run === undefined) t = { ...t, run: ev.run };
+    if (t.surface === 'wall' && this.lib.sinceCat('pbp_wall') > 8000) return this.line([['pbp_wall', N], ['pbp_touch', N]], {}, { maxMs, ev });
+    if (t.surface === 'air' && t.z > 450 && t.zone !== 'def') return this.line([['aerial', N], ['pbp_touch', N], 'pbp_aerial_g'], {}, { maxMs, ev });
+    if (t.run >= 3) return this.line([['pbp_dribble', N], ['pbp_touch', N]], {}, { maxMs, ev });
     const soft = t.post < 1000 && t.z < 300;
-    return this.line(!soft || chance(0.85) ? [['pbp_touch', N], soft && 'pbp_touch_g'].filter(Boolean) : ['pbp_touch_g', ['pbp_touch', N]], {}, { maxMs });
+    return this.line(!soft || chance(0.85) ? [['pbp_touch', N], soft && 'pbp_touch_g'].filter(Boolean) : ['pbp_touch_g', ['pbp_touch', N]], {}, { maxMs, ev });
   }
 
   colourLine(maxMs, any = false, allowRepeat = false) {
     const M = this.model, m = M.m;
     const tp = this.takeTopic(maxMs);
     if (tp) return { kind: tp.some((c) => c.turn !== undefined) ? 'debate' : 'topic', clips: tp };
+    // 2.6.2: two casters talk to each other in the calm spells (debateLine says when, and how often)
+    { const deb = this.debateLine(maxMs); if (deb) return deb; }
     // overtime: its own talk half the time, the rest the same analysis as any close game (2.5:
     // overtime used to be the overtime fillers alone, and they ran out)
     if (m.overtime && chance(0.5)) { const c = this.line(['filler_ot', 'filler_g_color'], {}, { maxMs }); if (c) return { clips: [c] }; }
@@ -1194,8 +1414,6 @@ class Director {
       const c = this.line(chance(0.5) ? ['filler_early_color', 'filler_early_pbp'] : ['filler_early_pbp', 'filler_early_color'], {}, { maxMs, fresh: !allowRepeat, allowRepeat });
       if (c) return { clips: [c] };
     }
-    const deb = this.debateLine(maxMs);
-    if (deb) return deb;
     // what the stats say about the game so far (2.1.2: more of it, most of all in a blowout,
     // where the result is settled and the numbers are the story)
     const players = [...m.players.values()];
@@ -1220,7 +1438,12 @@ class Director {
     const shots = [0, 1].map((tm) => players.filter((p) => p.team === tm).reduce((a, p) => a + p.shots, 0));
     // "they just need to convert" is for a side that's level or behind, not one up five
     for (const tm of [0, 1]) if (shots[tm] - shots[1 - tm] >= 3 && m.score[tm] <= m.score[1 - tm]) opts.push({ cats: [['filler_shots', { team: this.teamName(tm) }]] });
-    if (m.lastTouch && chance(0.3)) opts.push({ cats: [['color_team', { team: this.teamName(m.chain.team >= 0 ? m.chain.team : m.lastTouch.team) }]] });
+    // 2.6.2: the caster's own feel for the game ("Proper match, this.")
+    if (chance(0.35)) opts.push({ cats: ['r_color'] });
+    if (m.lastTouch && chance(0.3)) {
+      const tm = m.chain.team >= 0 ? m.chain.team : m.lastTouch.team;
+      opts.push({ cats: [['color_team', { team: this.teamName(tm) }]], ev: { kind: 'team', team: tm } });
+    }
     // late in a close game: the team in front manages it, the team behind has to go (2.2)
     const left = m.time === null || m.time === undefined || m.countsUp ? 300 : m.time;
     if (!rout && diff >= 1 && diff <= 2 && left <= 90) opts.push({ cats: [chance(0.5) ? 'managing_lead' : 'chasing'] });
@@ -1232,7 +1455,7 @@ class Director {
     if (opts.length && chance(diff >= 3 ? 0.8 : 0.65)) {
       // a pair is two lines: the second may run on past the live limit, as it's dropped if play heats up
       const o = rand(opts);
-      const c = this.line(o.cats, {}, { maxMs, filter: o.filter });
+      const c = this.line(o.cats, {}, { maxMs, filter: o.filter, ev: o.ev });
       if (c) {
         const clips = [c];
         if (o.then && M.danger() < 0.5) { const n = this.line(o.then, {}, { maxMs: 2600 }); if (n) clips.push(n); }
@@ -1251,13 +1474,13 @@ class Director {
   fillGap(t, maxMs, loose = false, allowRepeat = false) {
     const M = this.model, m = M.m;
     if (m.pressure.active && this.since('pressure') > 16000 && this.lib.sinceCat('pbp_pressure_g') > 16000) {
-      const c = this.line([['pbp_pressure', { team: this.teamName(m.pressure.team) }], 'pbp_pressure_g'], {}, { maxMs });
+      const c = this.line([['pbp_pressure', { team: this.teamName(m.pressure.team) }], 'pbp_pressure_g'], {}, { maxMs, ev: { kind: 'pressure', team: m.pressure.team } });
       if (c) return c;
     }
     if (t) {
-      const info = { ...t, speed: t.post, chain: m.chain.count };
-      const extra = { fiftyRecent: this.now() - this.fiftyAt < 3000 };
-      const c = this.line(['pbp_flow_g'], {}, { maxMs, fresh: !allowRepeat, filter: (clip) => { const f = FLOW_WHEN[clip.text]; return !f || f(info, extra); } });
+      // (what each flow line says about the ball is checked in truth.js: FLOW_WHEN)
+      const ev = { kind: 'flow', ...t, speed: t.post, chain: m.chain.count, fiftyRecent: this.now() - this.fiftyAt < 3000, age: this.now() - t.at };
+      const c = this.line(['pbp_flow_g'], {}, { maxMs, fresh: !allowRepeat, ev });
       if (c) return c;
       if (this.now() - t.at < 1200 && chance(0.6)) return this.touchLine(t, maxMs);
     }

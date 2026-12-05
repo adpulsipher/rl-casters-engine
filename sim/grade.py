@@ -20,18 +20,23 @@ OUT = os.path.join(opt('--out', os.path.join(HERE, 'out')), TAG)
 os.makedirs(OUT, exist_ok=True)
 
 GOAL_CALL = {'goal', 'goal_generic', 'goal_g_short', 'goal_ot', 'goal_ot_generic', 'goal_rout', 'goal_rout_generic', 'goal_consolation',
-             'goal_consolation_generic', 'goal_own_g'}
-SAVE_CALL = {'save', 'save_generic', 'save_g_short', 'save_again', 'epicsave', 'epicsave_generic'}
-EPIC_CALL = {'epicsave', 'epicsave_generic'}
-SHOT_CALL = {'shot', 'shot_g'}
-DEMO_CALL = {'demo', 'demo_victim', 'demo_generic', 'demo_g_short'}
-BAR_CALL = {'crossbar', 'crossbar_generic', 'close_g'}
+             'goal_consolation_generic', 'goal_own_g', 'r_goal', 'r_goal_calm', 'i_goal', 't_goal',
+             'goal_rout_flat'}  # (2.6.2: "Oh, and that's another one." - a goal in a blowout - was missing)
+SAVE_CALL = {'save', 'save_generic', 'save_g_short', 'save_again', 'epicsave', 'epicsave_generic', 'r_save_big', 'r_save', 'r_save_line', 'r_save_again',
+             'i_save', 'i_save_big', 't_save', 't_save_big', 'shotsave', 'shotsave_name', 'shotsave_team', 'shotsave_big'}
+EPIC_CALL = {'epicsave', 'epicsave_generic', 'r_save_big', 'r_save_line', 'i_save_big', 't_save_big', 'shotsave_big'}
+SHOT_CALL = {'shot', 'shot_g', 'r_shot'}
+DEMO_CALL = {'demo', 'demo_victim', 'demo_generic', 'demo_g_short', 'r_demo'}
+BAR_CALL = {'crossbar', 'crossbar_generic', 'close_g', 'r_bar', 'r_close', 'i_bar', 't_bar'}
+# 2.6.2: lines written to take over from a line that was cut ("Oh, hold on, they've scored!")
+INTERRUPT = {'i_goal', 'i_save_big', 'i_save', 'i_bar', 't_save', 't_save_big', 't_goal', 't_bar', 'shotsave', 'shotsave_name', 'shotsave_team', 'shotsave_big'}
 MISS_CALL = {'nearmiss_g', 'nearmiss_name'}
 TOUCH_NAMED = {'pbp_touch', 'pbp_wall', 'pbp_dribble', 'pbp_clear', 'bighit_clear', 'bighit_attack', 'aerial', 'pbp_pass'}
 SCORE_LINES = {'score_now', 'score_tie', 'end_score'}
 LIVE_ONLY = TOUCH_NAMED | {'pbp_touch_g', 'pbp_wall_g', 'pbp_aerial_g', 'pbp_ceiling_g', 'pbp_pass_g', 'pbp_fifty_g', 'pbp_clear_g',
                            'pbp_turnover_g', 'pbp_flick_g', 'pbp_pressure_g', 'pbp_pressure', 'pbp_transition', 'pbp_transition_g', 'shot', 'shot_g',
-                           'save', 'save_generic', 'save_g_short', 'epicsave', 'epicsave_generic', 'nearmiss_g', 'nearmiss_name', 'rebound_g'}
+                           'save', 'save_generic', 'save_g_short', 'epicsave', 'epicsave_generic', 'nearmiss_g', 'nearmiss_name', 'rebound_g',
+                           'r_shot', 'r_save_big', 'r_save', 'r_save_line', 'r_save_again', 'r_clear', 'r_fifty', 'r_pressure', 'r_counter', 'r_turnover', 'r_skill'} | INTERRUPT
 NUM = 'zero one two three four five six seven eight nine ten'.split()
 
 
@@ -96,11 +101,13 @@ def measure(f, res):
     repeats = sum(c - 1 for c in counts.values())
     triple = sum(1 for c in counts.values() if c >= 3)
     b2b = sum(1 for p, q in zip(tl, tl[1:]) if p['cat'] == q['cat'] and p['cat'] not in GOAL_CALL | {'?'} and q['start'] - p['end'] < 3)
-    # a shot call cut off by the save or the goal is how a real call sounds ("shoots - SAVED!"); any other cut is choppy
-    def natural_cut(i, x):
+    # every cut counts (2.6.2), except one picked up straight away by a line written to take over
+    # from it ("Shot from Zen... but it's saved.", "Oh, hold on, they've scored!")
+    def spliced(i, x):
         nxt = tl[i + 1] if i + 1 < len(tl) else None
-        return x['cat'] in SHOT_CALL and nxt is not None and nxt['cat'] in SAVE_CALL | GOAL_CALL | BAR_CALL
-    cuts = sum(1 for i, x in enumerate(tl) if x.get('how') == 'cut' and not natural_cut(i, x))
+        return nxt is not None and nxt['cat'] in INTERRUPT and nxt['start'] - x['end'] < 0.6
+    cuts = sum(1 for i, x in enumerate(tl) if x.get('how') == 'cut' and not spliced(i, x))
+    spliced_n = sum(1 for i, x in enumerate(tl) if x.get('how') == 'cut' and spliced(i, x))
     goal_cut = sum(1 for x in tl if x.get('how') == 'cut' and x['cat'] in GOAL_CALL)
     cats = collections.Counter(x['cat'] for x in tl)
 
@@ -153,7 +160,16 @@ def measure(f, res):
             if first_line(EPIC_CALL, s['time'] - 0.05, s['time'] + 1.6): epic_hit += 1
     demos = [d for d in truth.get('demo', []) if in_live(d['time']) and close_at(d['time'])]
     demo_hit = sum(1 for d in demos if first_line(DEMO_CALL, d['time'] - 0.05, d['time'] + 2.0))
-    wood = [w for w in truth.get('woodwork', []) if in_live(w['time']) and not any(0 <= gt - w['time'] < 1.0 for gt in gtimes)]
+    # (2.6.2: a ball off the frame of the net its last toucher defends is a clear, not a chance:
+    # the casters needn't call it)
+    api_bar = [(t, d) for t, e, d in ev if e == 'CrossbarHit']
+    def own_frame(w):
+        m = [d for a, d in api_bar if -0.5 <= a - w['time'] <= 2]
+        if not m: return False
+        l = m[0].get('BallLocation') or {}; p_ = (m[0].get('BallLastTouch') or {}).get('Player') or {}
+        tm, y = p_.get('TeamNum'), l.get('Y')
+        return y is not None and tm is not None and ((y < 0) if tm == 0 else (y > 0))
+    wood = [w for w in truth.get('woodwork', []) if in_live(w['time']) and not any(0 <= gt - w['time'] < 1.0 for gt in gtimes) and not own_frame(w)]
     wood_hit = sum(1 for w in wood if first_line(BAR_CALL, w['time'] - 0.05, w['time'] + 1.5))
     misses = [m for m in truth.get('near_miss', []) if in_live(m['time'])]
     miss_hit = sum(1 for m in misses if first_line(MISS_CALL, (m.get('touch_time') or m['time']) - 0.1, m['time'] + 1.6))
@@ -269,7 +285,7 @@ def measure(f, res):
         'stream': os.path.basename(f), 'errors': len(res['errors']), 'error_samples': res['errors'][:2],
         'live_s': live_total, 'talk_ratio': talk / live_total, 'gap_p95': p(gaps, 0.95), 'gap_max': max(gaps) if gaps else 0,
         'long_gap_share': long_gap_time / live_total, 'lines': said, 'repeat_share': repeats / max(1, said), 'triples': triple,
-        'max_uses': max(counts.values()) if counts else 0, 'b2b_cat': b2b, 'cuts': cuts, 'goal_cut': goal_cut,
+        'max_uses': max(counts.values()) if counts else 0, 'b2b_cat': b2b, 'cuts': cuts, 'spliced': spliced_n, 'goal_cut': goal_cut,
         'goals': len(goals), 'goal_hit': goal_hit, 'goal_lat': goal_lat, 'saves': save_n, 'save_hit': save_hit, 'save_lat': save_lat,
         'epic': epic_n, 'epic_hit': epic_hit, 'demos': len(demos), 'demo_hit': demo_hit, 'wood': len(wood), 'wood_hit': wood_hit,
         'misses': len(misses), 'miss_hit': miss_hit, 'checked': dict(checked), 'wrong': dict(wrong), 'stale': stale, 'calls': len(delays),
@@ -323,7 +339,8 @@ def grade(ms):
     item('Coverage', 'Goals called', 5, lin(S('goal_hit') / max(1, S('goals')), 0.9, 1.0), S('goal_hit') / max(1, S('goals')))
     item('Coverage', 'Saves called (close games)', 4, lin(S('save_hit') / max(1, S('saves')), 0.6, 0.85), S('save_hit') / max(1, S('saves')))
     item('Coverage', 'Saves on the line that matter called as big saves', 2, lin(S('epic_hit') / max(1, S('epic')), 0.3, 0.7), S('epic_hit') / max(1, S('epic')))
-    item('Coverage', 'Demos called (close games)', 1.5, lin(S('demo_hit') / S('demos'), 0.3, 0.6) if S('demos') else 1.0, f"{S('demo_hit')}/{S('demos')}")
+    # (2.6.2: a demo is the casters' call to make: not calling one isn't a miss; calls are still checked true)
+    item('Coverage', 'Demos (optional: not graded, shown for info)', 1.5, 1.0, f"{S('demo_hit')}/{S('demos')} called")
     item('Coverage', 'Woodwork called', 1.5, lin(S('wood_hit') / S('wood'), 0.5, 0.8) if S('wood') else 1.0, f"{S('wood_hit')}/{S('wood')}")
     # 3. accuracy (22)
     item('Accuracy', 'Event calls true (save/goal/shot/demo/woodwork)', 7, lin(1 - ev_wrong / max(1, ev_checked), 0.9, 0.98), 1 - ev_wrong / max(1, ev_checked))
@@ -357,7 +374,7 @@ def grade(ms):
     item('Repetition', 'Nobody named 5+ times in 30 s', 2, lin(sp, 0.15, 0.02), sp)
     # 6. flow (6)
     cr = S('cuts') / max(1, S('lines'))
-    item('Flow', 'Lines cut off (share, a shot call cut by its save/goal excluded)', 3, lin(cr, 0.2, 0.08), cr)
+    item('Flow', 'Lines cut off (share; a cut picked up by an interruption line excluded)', 3, lin(cr, 0.2, 0.08), f"{cr:.3f} ({S('spliced')} spliced)")
     item('Flow', 'Goal calls never cut', 1, 1.0 if S('goal_cut') == 0 else 0.0, S('goal_cut'))
     ok_ = S('over_kick') / max(1, S('kickoffs'))
     item('Flow', 'No long analysis running over the kickoff', 2, lin(ok_, 0.3, 0.05), ok_)

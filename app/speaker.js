@@ -1,10 +1,12 @@
 'use strict';
 // Plays what the director decides to say: one utterance (one or more lines back to back)
 // at a time. The director owns the timing - what comes next, what waits, what's dropped -
-// so the speaker only has to play, and stop cleanly when told to. Only a game-deciding goal
-// interrupts a line, and then at the next pause between words, so no word is chopped.
+// so the speaker only has to play, and stop cleanly when told to. A line that's cut into stops
+// at the end of a word (2.6.2: wordends.js), so no word is chopped.
 
 const fs = require('fs');
+const { wordEnds, dipAfter } = require('./wordends');
+const { liveRole } = require('./pack'); // (2.6.2: casters 3, 4 and on share the two live voices)
 
 // every line is evened out to the same loudness when it's rendered (tts.js); this only keeps
 // the big moments a touch louder (0 dB, -1 dB, -2 dB)
@@ -58,6 +60,7 @@ class Speaker {
     // nameVoice (2.5): the live voice that says your name before a pack's line about you
     Object.assign(this, { tts, player, log, onLine, onLineEnd, onDrop, oneVoice: !!oneVoice, nameVoice });
     this.active = null; // { utt, clip, clipAt, clipEnd }
+    this.incoming = null; // 2.6.2: a line waiting for the one being said to reach the end of a word
     this.lastSpokeAt = 0; // when the last line ended
     this.token = 0;
   }
@@ -65,7 +68,7 @@ class Speaker {
   get busy() { return !!this.active; }
   // a line for the voice that says it: with two casters, the live voice of the caster's seat
   // (a voice pack looks lines up as they were written: SeatVoices sorts that out)
-  forVoice(c) { return !c.seat || this.tts.seats || this.tts.strict ? c : { ...c, role: c.seat }; }
+  forVoice(c) { return !c.seat || this.tts.seats || this.tts.strict ? c : { ...c, role: liveRole(c.seat) }; }
   get current() { return this.active; }
 
   // utt: { clips: [{ role, mood, text, ms }], prio, kind, protect, onClip(clip), onDone(how) }
@@ -80,7 +83,12 @@ class Speaker {
       a.cancelled = true; a.utt.trim = true;
       this.active = null; this.token++;
       over = true;
-    } else if (this.active) await this.interrupt(utt.cutWithin || 0);
+    } else if (this.active) {
+      this.incoming = utt;
+      try { await this.interrupt(utt.cutWithin || 0); } finally { if (this.incoming === utt) this.incoming = null; }
+      // (something bigger came in while this one waited: that one goes, this one doesn't)
+      if (utt.superseded) { if (utt.onDone) utt.onDone('cut'); return 'cut'; }
+    }
     const token = ++this.token;
     // your name, said just before a line about you (it goes with that line, no breath between)
     if (utt.clips.some((c) => c.lead)) utt = { ...utt, clips: utt.clips.flatMap((c) => (c.lead ? [{ ...c.lead, seat: c.seat, glue: true }, { ...c, lead: null }] : [c])) };
@@ -94,7 +102,7 @@ class Speaker {
         if (i > 0 && utt.trim) break; // asked to stop after the current line
         // the audio is normally ready (packs are local, live lines are made ahead); never wait long for it
         const voice = clip.live && this.nameVoice ? this.nameVoice : this.tts;
-        const ask = voice === this.tts ? this.forVoice(clip) : { ...clip, role: clip.seat || clip.role };
+        const ask = voice === this.tts ? this.forVoice(clip) : { ...clip, role: clip.seat ? liveRole(clip.seat) : clip.role };
         const res = await Promise.race([voice.request(ask, 0).catch(() => null), sleep(clip.glue ? 500 : i === 0 ? (this.tts.strict ? 600 : utt.kind === 'goal' ? 3000 : 1200) : 1500).then(() => null)]);
         if (me.cancelled || token !== this.token) { how = 'cut'; break; }
         // (your name not made yet: the line goes on without it)
@@ -124,20 +132,25 @@ class Speaker {
     return how;
   }
 
-  // stop what's playing at the next pause between words, if one comes within maxMs (or the
-  // line ends first); no more lines from that utterance either way
+  // stop what's playing at the end of the next word, if one ends within maxMs (or the line ends
+  // first); no more lines from that utterance either way. 2.6.2: the end of a word, not only a
+  // pause (most words run into the next one), so a cut sounds like the caster breaking off
   async interrupt(maxMs) {
     const a = this.active;
     if (!a) return;
     a.utt.trim = true;
-    if (maxMs > 0 && a.res && a.res.file && a.clipAt) {
+    if (maxMs > 0 && a.res && a.clipAt) {
       const lat = this.player.latencyMs || 0;
       const pos = Date.now() - a.clipAt - lat; // how far into the line the listener is
       const ends = a.clipEnd + lat - Date.now();
-      const g = gapsOf(a.res.file).find((x) => x >= pos + 30);
-      let wait = g !== undefined ? g - pos : Infinity;
+      const clip = a.clip || {};
+      const w = wordEnds(a.res.file, clip.text, a.res.ms || clip.ms || 0).find((x) => x >= pos + 30);
+      const g = a.res.file ? gapsOf(a.res.file).find((x) => x >= pos + 30) : undefined;
+      let wait = Math.min(w !== undefined ? w - pos : Infinity, g !== undefined ? g - pos : Infinity);
       if (ends > 0 && ends + 30 < wait) wait = ends + 30;
-      if (wait <= maxMs) await sleep(Math.max(0, wait));
+      // (a long word, and no end to it in time: the end of a syllable, the quietest moment soon)
+      if (wait > maxMs) { const d = dipAfter(a.res.file, pos); wait = d !== null ? d - pos : 0; }
+      if (wait > 0) await sleep(wait);
     }
     if (this.active === a) this.cut(50);
   }

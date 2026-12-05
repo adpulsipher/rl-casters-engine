@@ -148,6 +148,23 @@ test('own goal only when no scorer on the scoring team', () => {
   assert.strictEqual(g.own, true);
   assert.strictEqual(g.team, 0, 'the goal it went in decides who scored');
 });
+test('no own goal from a guess: the scorer is credited to the other team and only the net says otherwise (2.6.2)', () => {
+  // online: Orange's B1 scores, but the event's impact says Orange's net, and the scoreboard hasn't counted it yet
+  let m = model();
+  let g = m.handle('GoalScored', { Scorer: P('B1', 1), ImpactLocation: { Y: 5200 }, BallLastTouch: { Player: P('B1', 1) } }).find((o) => o.type === 'goal');
+  assert.strictEqual(g.own, false, 'not called an own goal');
+  // the scoreboard has just counted it for Blue, and Blue's credited nobody: that is one
+  m = model();
+  m.handle('UpdateState', state([1, 0]));
+  g = m.handle('GoalScored', { Scorer: {}, ImpactLocation: { Y: -5200 }, BallLastTouch: { Player: P('B1', 1) } }).find((o) => o.type === 'goal');
+  assert.strictEqual(g.team, 0); assert.strictEqual(g.own, true);
+  // our count off from earlier (we have 2-0, the game 1-0): Orange's goal is still Orange's, from the scoreboard's change
+  m = model();
+  m.m.score = [2, 0]; m.m.stateScore = [1, 0];
+  m.handle('UpdateState', state([1, 1]));
+  g = m.handle('GoalScored', { Scorer: P('B1', 1), BallLastTouch: { Player: P('B1', 1) } }).find((o) => o.type === 'goal');
+  assert.strictEqual(g.team, 1); assert.strictEqual(g.own, false);
+});
 test('touches during a replay are not live play', () => {
   const m = model();
   m.handle('GoalScored', { Scorer: P('A1', 0), ImpactLocation: { Y: 5200 } });
@@ -733,12 +750,16 @@ test('back and forth: a take, the other caster agreeing or disagreeing with that
   for (let i = 0; i < 300; i++) {
     const x = d.exchange(i % 2 ? 'x_goal_credit' : 'x_save_shot', { maxMs: 1e9 });
     assert.ok(x && x.length >= 2 && x.length <= 3);
-    const take = x[0].cat;
+    // (2.6.2: the new lines, or the 2.6 ones - *_old - for a pack that only has those)
+    const take = x[0].cat.replace(/_old$/, '');
     assert.ok(take === 'x_goal_credit' || take === 'x_save_shot');
-    assert.ok(x[1].cat === take + '_yes' || x[1].cat === take + '_no', `${take} answered with ${x[1].cat}`);
+    assert.ok(/_(yes|no)(_old)?$/.test(x[1].cat) && x[1].cat.startsWith(take + '_'), `${take} answered with ${x[1].cat}`);
     assert.deepStrictEqual(x.map((c) => c.turn), [0, 1, 0].slice(0, x.length));
-    if (x[1].cat.endsWith('_no')) no++;
-    if (x[2]) { back++; assert.ok(x[1].cat.endsWith('_no') && /^x_back_/.test(x[2].cat), 'a come-back only after a disagreement'); }
+    const said = (c) => c.cat.replace(/_old$/, '');
+    if (said(x[1]).endsWith('_no')) no++;
+    // a come-back after a disagreement; after an agreement, now and then, a word to close it (2.6.2)
+    if (x[2] && said(x[1]).endsWith('_no')) { back++; assert.ok(/^x_back_(give|hold)$/.test(said(x[2])), 'a come-back only after a disagreement'); }
+    if (x[2] && said(x[1]).endsWith('_yes')) assert.strictEqual(x[2].cat, 'x_back_agree', 'after an agreement: "Right?"');
     d.lib.newMatch();
   }
   assert.ok(no > 60 && no < 150, `disagreed ${no} times in 300`);
@@ -772,6 +793,7 @@ test('the wrap-up tells the story of the match from its goals (2.6)', () => {
   const cats = wrap.clips.map((c) => c.cat);
   assert.ok(/^wrap_/.test(cats[0]), cats.join(','));
   assert.ok(cats.includes('x_wrap_deserved') && cats.includes('x_wrap_deserved_no'), cats.join(','));
+  assert.ok(!cats.some((c) => /_old$/.test(c)), 'the new lines first, when the voice has them');
   assert.strictEqual(cats[cats.length - 1], 'signoff');
 });
 
@@ -835,6 +857,170 @@ test('your name in the calls about you: a pack line without it gets it said firs
   assert.deepStrictEqual(played, ['pack:' + c.text]);
 });
 
+// ---------------------------------------------------------------- interruptions (2.6.2)
+test('a cut stops at the end of a word: where the text says it ends, pulled to the dip in the audio (2.6.2)', () => {
+  const fs = require('fs'), os = require('os');
+  const { wordEnds } = require(path.join(APP, 'wordends'));
+  const { wavBuffer } = require(path.join(APP, 'tts'));
+  // three one-syllable words run together, the voice dipping between them at 0.62 s and 0.90 s
+  const sr = 24000, x = new Float32Array(Math.round(sr * 1.5));
+  const dip = (t) => (t > 0.62 && t < 0.66) || (t > 0.90 && t < 0.94);
+  for (let i = 0; i < x.length; i++) { const t = i / sr; x[i] = t > 0.1 && t < 1.4 ? (dip(t) ? 0.005 : 0.3) * Math.sin(2 * Math.PI * 200 * t) : 0; }
+  const f = path.join(os.tmpdir(), `rlcc-words-${process.pid}.wav`);
+  fs.writeFileSync(f, wavBuffer(x, sr));
+  const ends = wordEnds(f, 'Go go go.', 1500);
+  fs.unlinkSync(f);
+  assert.ok(ends.some((t) => t >= 620 && t <= 670), `the end of the first word, at the dip (${ends})`);
+  assert.ok(ends.some((t) => t >= 900 && t <= 950), `the end of the second (${ends})`);
+  // no audio: from the text alone, a breath after a comma
+  const est = wordEnds(null, 'Saved, again and again.', 2000);
+  assert.strictEqual(est.length, 3);
+  assert.ok(est.every((t, i) => t > 0 && t < 2000 && (!i || t > est[i - 1])), `${est}`);
+});
+const INTERRUPT_TEXT = new Set([...C.INTERRUPT].flatMap((k) => C.LINES[k]));
+// what a line said was the call for, by its kind of line
+const isSaveLine = (x) => /save|defend/.test(x.cat) || (/^i_save|^t_save|^shotsave/.test(x.cat)) || (/filler/.test(x.cat) && /defen/i.test(x.text));
+const isGoalLine = (x) => /goal/.test(x.cat) && !/need_goal|filler_goals|stat_goals/.test(x.cat);
+test('a save in the middle of a line breaks in at the end of a word, with a line made for it; none recorded, it waits (2.6.2)', async () => {
+  for (const recorded of [true, false]) {
+    const { c, said, speaker } = await engine({ has: (x) => recorded || !INTERRUPT_TEXT.has(x.tpl || x.text) });
+    await advance(6000);
+    for (let i = 0; i < 40 && speaker.current; i++) await advance(200);
+    c.director.say('pass', 36, [c.lib.pick(['pbp_pass_g'], {}, { allowRepeat: true })]);
+    await advance(200);
+    const ends = speaker.current.clipEnd, before = said.length;
+    c.handle('BallHit', hit('B1', 1, 0, 5000, 100));
+    c.handle('StatfeedEvent', { EventName: 'Save', MainTarget: P('B1', 1) });
+    await advance(3000);
+    const call = said.slice(before).find(isSaveLine);
+    assert.ok(call, `the save is called (${said.slice(before).map((x) => x.cat)})`);
+    if (recorded) {
+      assert.ok(C.INTERRUPT.has(call.cat), `an interruption line (${call.cat}: ${call.text})`);
+      assert.ok(call.at < ends, `before the line would have ended (${call.at - ends} ms)`);
+    } else {
+      assert.ok(!C.INTERRUPT.has(call.cat) && call.at >= ends, `waits for the line (${call.at - ends} ms, ${call.cat})`);
+    }
+    c.close();
+  }
+});
+test('a shot reported together with its save is one line: the shot, then "but it\'s saved" (2.6.2)', async () => {
+  const { c, said, speaker } = await engine();
+  await advance(6000);
+  for (let i = 0; i < 40 && speaker.current; i++) await advance(200);
+  c.handle('BallHit', hit('A1', 0, 0, 2000, 100, 2500));
+  for (let i = 0; i < 40 && (speaker.current || c.director.queue.length); i++) await advance(200);
+  const before = said.length;
+  c.handle('StatfeedEvent', { EventName: 'Save', MainTarget: P('B1', 1) });
+  await advance(40);
+  c.handle('StatfeedEvent', { EventName: 'Shot', MainTarget: P('A1', 0) });
+  await advance(3000);
+  const lines = said.slice(before);
+  assert.ok(!lines.some((x) => /^shot$|^shot_g$|^r_shot$/.test(x.cat)), `no shot call on its own (${lines.map((x) => x.text)})`);
+  const call = lines.find(isSaveLine);
+  assert.ok(call && /^shotsave/.test(call.cat), `the two in one (${call && call.cat}: ${call && call.text})`);
+  c.close();
+});
+test('a goal waiting for the end of a word to cut in is not pushed aside by the match ending (2.6.2)', async () => {
+  const { c, said, speaker } = await engine();
+  c.handle('UpdateState', state([1, 1], 3)); await advance(1600);
+  for (let i = 0; i < 40 && speaker.current; i++) await advance(200);
+  c.director.say('color', 20, [c.lib.pick(['filler_g_color'], {}, { allowRepeat: true })]);
+  await advance(300);
+  const before = said.length;
+  c.handle('GoalScored', { Scorer: P('A1', 0), ImpactLocation: { Y: 5200 } });
+  c.handle('UpdateState', state([2, 1], 0));
+  await advance(60);
+  c.handle('MatchEnded', { WinnerTeamNum: 0 });
+  await advance(6000);
+  const lines = said.slice(before);
+  const goal = lines.findIndex(isGoalLine), end = lines.findIndex((x) => /^end/.test(x.cat));
+  assert.ok(goal >= 0, `the goal is called (${lines.map((x) => x.cat + ':' + x.text)})`);
+  assert.ok(end < 0 || goal < end, 'before the result');
+  c.close();
+});
+
+// ---------------------------------------------------------------- more casters (2.6.2)
+test('more casters: everyone on the call gets the mic, and a back and forth is two different casters (2.6.2)', () => {
+  const { Director } = require('../app/engine/director');
+  let now = 0;
+  const seats4 = ['pbp', 'color', 'c3', 'c4'];
+  const d = new Director({ model: { m: { players: new Map(), teams: [] } }, lib: { tts: {} }, speaker: {}, config: {}, log: () => {}, now: () => now, duo: true, seats: seats4 });
+  const L = (role, text, extra = {}) => ({ role, mood: 'lively', text, ms: 1500, ...extra });
+  const count = {};
+  for (let i = 0; i < 120; i++) {
+    now += 2000;
+    for (const c of d.seat(i % 5 === 4 ? 'clear' : 'pbp_flow', [L(i % 3 ? 'pbp' : 'color', 'line ' + i)], null)) count[c.seat] = (count[c.seat] || 0) + 1;
+  }
+  for (const s of seats4) assert.ok(count[s] >= 10, `${s} talks (${JSON.stringify(count)})`);
+  for (let i = 0; i < 10; i++) {
+    now += 20000;
+    const ex = d.seat('debate', [L('color', 'A take.', { turn: 0 }), L('color', 'An answer.', { turn: 1 }), L('color', 'A come-back.', { turn: 0 })], null);
+    assert.notStrictEqual(ex[0].seat, ex[1].seat, 'the answer is someone else');
+    assert.strictEqual(ex[0].seat, ex[2].seat, 'the come-back is the one with the take');
+  }
+  // talking over the top: one of the others
+  const over = d.other('c3');
+  assert.ok(seats4.includes(over) && over !== 'c3');
+  // two casters: exactly as before
+  const two = new Director({ model: { m: { players: new Map(), teams: [] } }, lib: { tts: {} }, speaker: {}, config: {}, log: () => {}, now: () => now, duo: true });
+  assert.strictEqual(two.other('pbp'), 'color'); assert.strictEqual(two.other('color'), 'pbp');
+});
+test('more casters, one on play-by-play: the analysis moves round the analysts (2.6.2)', () => {
+  const { Director } = require('../app/engine/director');
+  let now = 0;
+  const d = new Director({ model: { m: { players: new Map(), teams: [] } }, lib: { tts: {} }, speaker: {}, config: {}, log: () => {}, now: () => now, duo: false, seats: ['pbp', 'color', 'c3'] });
+  const by = {};
+  for (let i = 0; i < 60; i++) {
+    now += 3000;
+    const out = d.seatRoles([{ role: 'pbp', text: 'call ' + i }, { role: 'color', text: 'take ' + i }]);
+    assert.ok(!out[0].seat || out[0].seat === 'pbp', 'the calls stay with the play-by-play');
+    by[out[1].seat] = (by[out[1].seat] || 0) + 1;
+  }
+  assert.ok(by.color >= 10 && by.c3 >= 10 && !by.pbp, JSON.stringify(by));
+});
+test('more casters: each seat has its voice; casters past the second share the two live voices (2.6.2)', () => {
+  const { SeatVoices, liveRole } = require(path.join(APP, 'pack'));
+  const asked = [];
+  const live = { strict: false, info: {}, has: () => true, request: (c) => { asked.push(c.role); return Promise.resolve({}); } };
+  const packA = { strict: true, info: { name: 'A', oneVoice: true, casters: { pbp: 'Alex' } }, has: (c) => c.text === 'only A', request: () => Promise.resolve({}) };
+  const v = new SeatVoices({ pbp: packA, color: live, c3: live, c4: live });
+  assert.deepStrictEqual(Object.keys(v.seats), ['pbp', 'color', 'c3', 'c4']);
+  assert.strictEqual(v.of({ seat: 'c3', role: 'color' }), live);
+  assert.strictEqual(v.of({ seat: 'pbp', role: 'color' }), packA);
+  assert.ok(v.recorded({ seat: 'pbp', text: 'only A' }) && !v.recorded({ seat: 'pbp', text: 'other' }) && v.recorded({ seat: 'c4', text: 'other' }));
+  v.request({ seat: 'c3', role: 'color', text: 'x' }); v.request({ seat: 'c4', role: 'pbp', text: 'x' });
+  assert.deepStrictEqual(asked, ['pbp', 'color'], 'casters 3 and 4 take the two live voices in turn');
+  assert.deepStrictEqual(['pbp', 'color', 'c3', 'c4', 'c5'].map(liveRole), ['pbp', 'color', 'pbp', 'color', 'pbp']);
+  assert.strictEqual(v.info.casters.pbp, 'Alex');
+});
+test('more casters in config.json: a list of packs or "live", cleaned (2.6.2)', () => {
+  const fs = require('fs'), os = require('os');
+  const { loadConfig } = require(path.join(APP, 'config'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rlcc-more-'));
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ moreCasters: [' Friend pack ', 'LIVE', '', null, 7] }));
+  assert.deepStrictEqual(loadConfig(dir, () => {}).moreCasters, ['Friend pack', 'live', '7']);
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({}));
+  assert.deepStrictEqual(loadConfig(dir, () => {}).moreCasters, []);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+test('a voice pack\'s clips are kept with the words said in each, as text files you can edit (2.6.2)', () => {
+  const fs = require('fs'), os = require('os');
+  const { Settings } = require(path.join(APP, 'settings'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rlcc-clips-'));
+  const src = {};
+  for (const m of ['hype', 'lively', 'calm']) { src[m] = path.join(dir, `in-${m}.wav`); fs.writeFileSync(src[m], 'RIFF' + m); }
+  const st = new Settings({ exeDir: dir, dataDir: dir, version: 'test', send: () => {} });
+  st.rememberClips('My Pack', src, { hype: 'What a goal!', lively: 'Nice play.', calm: 'Steady now.' });
+  const kept = path.join(dir, 'studio', 'voices', 'my-pack');
+  assert.strictEqual(fs.readFileSync(path.join(kept, 'hype.txt'), 'utf8').trim(), 'What a goal!');
+  assert.ok(fs.existsSync(path.join(kept, 'calm.wav')));
+  fs.writeFileSync(path.join(kept, 'lively.txt'), 'Nice play there.');
+  const r = st.remembered()['my pack'];
+  assert.strictEqual(r.texts.lively, 'Nice play there.', 'an edited .txt is what the window gets');
+  assert.strictEqual(r.texts.hype, 'What a goal!');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 // ---------------------------------------------------------------- French (2.4)
 test('the French lines match the English bank line for line, and every one fills in', () => {
   try {
@@ -844,7 +1030,8 @@ test('the French lines match the English bank line for line, and every one fills
     for (const [cat, list] of Object.entries(C.LINES)) list.forEach((t, i) => {
       const say = C.sayOf(cat, i, V);
       assert.ok(say && !/[{}]/.test(say), `${cat} ${i}: ${say}`);
-      assert.ok(/^\p{Lu}|^[0-9]/u.test(say), `${cat} ${i} starts with a capital: ${say}`);
+      // (2.6.2: a line that carries on from a cut one starts "...but", like its English)
+      assert.ok(/^\p{Lu}|^[0-9]|^\.\.\.\p{Ll}/u.test(say), `${cat} ${i} starts with a capital: ${say}`);
     });
   } finally { C.setLanguage('en'); }
 });
@@ -934,7 +1121,12 @@ test('spectating: boost steals, nobody back and no boost at the back, from where
   // all of Blue up in Orange's half, Orange on the ball: nobody back
   for (const [n, y] of [['A2', 2500], ['A3', 3500]]) H('BoostPickup', { Player: { Name: n, TeamNum: 0 }, Location: { X: 0, Y: y, Z: 17 }, BoostType: 'BoostType_Pad' });
   now += 200; S(40);
+  // (2.6.2: Orange on the ball in their own half: nobody back for Blue, but no danger yet: no call)
   H('BallHit', { Players: [{ Name: 'B1', TeamNum: 1 }], Ball: { PreHitSpeed: 500, PostHitSpeed: 1500, Location: { X: 0, Y: 2000, Z: 100 } } });
+  now += 200; S(40);
+  assert.ok(!out.some((m) => m.type === 'nobody_back'), 'the ball in Orange\'s half: no "nobody back"');
+  // Orange take it into Blue's half: now it's nobody back
+  H('BallHit', { Players: [{ Name: 'B1', TeamNum: 1 }], Ball: { PreHitSpeed: 1500, PostHitSpeed: 1800, Location: { X: 0, Y: -800, Z: 100 } } });
   now += 200; S(40);
   assert.ok(out.some((m) => m.type === 'nobody_back' && m.team === 0), out.map((m) => m.type).join(','));
   // a clear: Blue's A1 drops right back (a pad by his own goal) with no boost, the rest stay up
@@ -1107,6 +1299,73 @@ test('the studio price: the cheapest free GPU, setup included, and full cards le
   assert.strictEqual(est.best.id, 'y');
   assert.strictEqual(est.best.minutes, Math.round(25 + 15000 / 75));
   assert.ok(Math.abs(est.best.cost - (est.best.minutes / 60) * 1.19) < 0.02);
+});
+test('what a line says is true: the play, the match, the team sizes (2.6.2)', () => {
+  const { GameModel } = require('../app/engine/model');
+  const { Director } = require('../app/engine/director');
+  const { Library } = require('../app/engine/library');
+  const TR = require('../app/engine/truth');
+  let now = 100000;
+  const M = new GameModel({ now: () => now });
+  const lib = new Library({ tts: { has: () => true }, log: () => {} });
+  const d = new Director({ model: M, lib, speaker: { busy: false, current: null, lastSpokeAt: 0, speak: () => {} }, config: {}, log: () => {}, now: () => now });
+  assert.ok(typeof lib.when === 'function', 'the director checks every line the library picks');
+  M.handle('MatchCreated'); M.handle('UpdateState', state()); M.handle('CountdownBegin'); M.handle('RoundStarted');
+  const texts = (cats, ev, vars = { name: 'Zen', team: 'Blue' }) => lib.options(cats, vars).filter((c) => lib.when(c, ev)).map((c) => c.text);
+  // a pass: "Into the middle." only when it went from the wing to the middle, in the attacking third
+  const wide = { kind: 'pass', a: 3000, fromX: -3000, toX: 300, forward: 600 };
+  const back = { kind: 'pass', a: -1000, fromX: 200, toX: -200, forward: -1500 };
+  assert.ok(texts(['pbp_pass_g'], wide).includes('Into the middle.'));
+  assert.ok(!texts(['pbp_pass_g'], back).includes('Into the middle.') && texts(['pbp_pass_g'], back).includes('Drops it back.'));
+  assert.ok(!texts(['pbp_pass_g'], wide).includes('Drops it back.'));
+  // a clear: relief only if there was danger
+  const calm = texts(['pbp_clear_g', 'bighit_clear'], { kind: 'clear', speed: 1800, a: -2500, threat: false });
+  assert.ok(!calm.some((t) => /relief|danger|buys them time/i.test(t)) && calm.includes('Cleared.'));
+  assert.ok(!calm.some((t) => /Massive clear/.test(t)), 'no "massive clear" for a soft one');
+  assert.ok(texts(['pbp_clear_g'], { kind: 'clear', speed: 1800, a: -4200, threat: true }).includes('Relief for the defense.'));
+  // a fifty at the back isn't "in midfield"
+  assert.ok(!texts(['pbp_fifty_g'], { kind: 'fifty', y: 4200 }).includes('Fifty in midfield!'));
+  assert.ok(texts(['pbp_fifty_g'], { kind: 'fifty', y: 300 }).includes('Fifty in midfield!'));
+  // a big save is never "saved it easily"; a routine one never "heading in for sure"
+  assert.ok(!texts(['save_react_g'], { kind: 'save', big: true, team: 1 }).some((t) => /easily|routine|never in doubt/i.test(t)));
+  assert.ok(!texts(['save'], { kind: 'save', big: false, team: 1, toLine: 3000 }).some((t) => /heading in for sure|stands tall in net|in front of goal/i.test(t)));
+  assert.ok(!texts(['save_generic'], { kind: 'save', onLine: false, toLine: 2000, team: 1 }).includes('Blocked on the line! They\'ll have to try again.'));
+  // a ball off a post isn't "off the bar", or "just wide"
+  const post = texts(['crossbar', 'crossbar_generic', 'close_g'], { kind: 'bar', post: true });
+  assert.ok(post.length && !post.some((t) => /\bbar\b|crossbar|wide|just over/i.test(t)), post.join(' | '));
+  // a demo far from the play doesn't "change everything in this attack"
+  assert.ok(!texts(['demo', 'demo_generic'], { kind: 'demo', inEnd: false, defender: false }).some((t) => /changes everything|space to work with|numbers game/i.test(t)));
+  // a 1v1: no rotations, teammates or communication; a 2v2: no third man
+  M.handle('UpdateState', { Players: [{ Name: 'A1', TeamNum: 0 }, { Name: 'B1', TeamNum: 1 }], Game: { Teams: [{ TeamNum: 0, Score: 0 }, { TeamNum: 1, Score: 0 }] } });
+  d._sit = null;
+  assert.ok(!texts(['filler_g_color', 'filler_color']).some((t) => /rotat|communication|teammate|each other/i.test(t)));
+  M.m.teamSize = 2; d._sit = null;
+  assert.ok(texts(['filler_g_color']).includes('Good rotations from both sides so far.') && !texts(['filler_g_color']).includes('The third player back is so important here.'));
+  // 4-0: not "This could go either way."
+  M.m.score = [4, 0]; d._sit = null;
+  assert.ok(!texts(['filler_g_color']).includes('This could go either way.'));
+  M.m.score = [1, 1]; d._sit = null;
+  assert.ok(texts(['filler_g_color']).includes('This could go either way.'));
+  // pressure: only while the ball is still in that half
+  M.handle('BallHit', hit('A1', 0, 0, 3000)); now += 100;
+  M.m.pressure = { team: 0, active: true, since: now - 12000, calledAt: 0 }; d._sit = null;
+  assert.ok(texts(['pbp_pressure_g']).length > 0);
+  M.handle('BallHit', hit('B1', 1, 0, 2000, 93, 3000)); now += 100;
+  M.handle('BallHit', hit('B1', 1, 0, -2500, 93, 3000)); now += 100; d._sit = null;
+  assert.strictEqual(texts(['pbp_pressure_g', 'pbp_pressure', 'filler_pressure']).length, 0, 'the ball is out: no pressure line');
+  // every rule matches a real line (a rule with a typo would never check anything)
+  const { LINES } = require('../app/engine/catalog');
+  for (const [re, cats] of TR.RULES) assert.ok((cats ? [...cats] : Object.keys(LINES)).some((c) => (LINES[c] || []).some((t) => re.test(t))), `rule ${re} matches a line`);
+});
+test('off a team\'s own frame is no chance for them; off the bar at the other end is (2.6.2)', () => {
+  let m = model();
+  m.handle('BallHit', hit('A1', 0, -900, -4900, 120, 3000));
+  m.handle('CrossbarHit', { BallLocation: { X: -917, Y: -4996, Z: 124 }, BallSpeed: 3000, BallLastTouch: { Player: P('A1', 0) } });
+  assert.ok(!m.m.pendingBar, 'Blue clearing it off their own post: no call');
+  m = model();
+  m.handle('BallHit', hit('A1', 0, 0, 3500, 300, 3000));
+  m.handle('CrossbarHit', { BallLocation: { X: 0, Y: 5120, Z: 640 }, BallSpeed: 3000, BallLastTouch: { Player: P('A1', 0) } });
+  assert.ok(m.m.pendingBar && m.m.pendingBar.name === 'A1' && !m.m.pendingBar.post, 'off the bar at the other end: called, by name');
 });
 test('lines about the crowd only when the crowd is heard (a LAN, or crowd "always")', () => {
   const { Library, CROWD } = require('../app/engine/library');
