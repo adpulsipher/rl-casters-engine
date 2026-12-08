@@ -1021,6 +1021,47 @@ test('a voice pack\'s clips are kept with the words said in each, as text files 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+// ---------------------------------------------------------------- the Rocket League folder (2.6.2)
+test('the Rocket League folder: the game folder, anything in it or the folder it\'s in all work (2.6.2)', () => {
+  const fs = require('fs'), os = require('os');
+  const rl = require(path.join(APP, 'rlsetup'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rlcc-rl-'));
+  const game = path.join(root, 'Epic Games', 'rocketleague');
+  fs.mkdirSync(path.join(game, 'TAGame', 'Config'), { recursive: true });
+  fs.mkdirSync(path.join(game, 'Binaries', 'Win64'), { recursive: true });
+  fs.writeFileSync(path.join(game, 'Binaries', 'Win64', 'RocketLeague.exe'), 'x');
+  const steam = path.join(root, 'SteamLibrary', 'steamapps', 'common', 'rocketleague');
+  fs.mkdirSync(path.join(steam, 'TAGame', 'Config'), { recursive: true });
+  assert.strictEqual(rl.rlDirFrom(game), game, 'the game folder');
+  assert.strictEqual(rl.rlDirFrom(path.join(game, 'Binaries', 'Win64')), game, 'a folder in it');
+  assert.strictEqual(rl.rlDirFrom(path.join(game, 'Binaries', 'Win64', 'RocketLeague.exe')), game, 'the exe');
+  assert.strictEqual(rl.rlDirFrom(path.join(root, 'Epic Games')), game, 'the folder it\'s in');
+  assert.strictEqual(rl.rlDirFrom(`"${game}"`), game, 'pasted with quotes');
+  assert.strictEqual(rl.rlDirFrom(path.join(root, 'SteamLibrary')), steam, 'a Steam library');
+  assert.strictEqual(rl.rlDirFrom(path.join(root, 'nowhere')), null);
+  fs.mkdirSync(path.join(root, 'Empty'));
+  assert.strictEqual(rl.rlDirFrom(path.join(root, 'Empty')), null, 'a folder without the game');
+  const r = rl.searchRocketLeague(path.join(root, 'Epic Games'));
+  assert.strictEqual(r.configuredOk, true); assert.strictEqual(r.dir, game); assert.strictEqual(r.why, 'set in Settings');
+  assert.strictEqual(rl.searchRocketLeague(path.join(root, 'Empty')).configuredOk, false);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+test('the Rocket League folder picked in Settings is saved to config.json (2.6.2)', async () => {
+  const fs = require('fs'), os = require('os');
+  const { Settings } = require(path.join(APP, 'settings'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rlcc-rlpick-'));
+  const game = path.join(dir, 'rocketleague');
+  fs.mkdirSync(path.join(game, 'TAGame', 'Config'), { recursive: true });
+  const got = [];
+  const st = new Settings({ exeDir: dir, dataDir: dir, version: 'test', send: (m) => got.push(m) });
+  await st.handle({ cmd: 'rl-pick', path: path.join(game, 'TAGame') });
+  assert.strictEqual(got[0].t, 'rl-picked'); assert.strictEqual(got[0].ok, true); assert.strictEqual(got[0].dir, game);
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')).rocketLeagueDir, game);
+  await st.handle({ cmd: 'rl-pick', path: path.join(dir, 'nothing-here') });
+  assert.strictEqual(got[1].ok, false);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 // ---------------------------------------------------------------- French (2.4)
 test('the French lines match the English bank line for line, and every one fills in', () => {
   try {

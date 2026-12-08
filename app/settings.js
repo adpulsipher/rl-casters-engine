@@ -196,7 +196,7 @@ async function check({ version, packs, zips, log = () => {} }) {
 
 // ------------------------------------------------------------------ config.json
 // the window's choices, written back into config.json (everything else in it stays)
-const KEYS = ['language', 'playByPlayPack', 'analystPack', 'moreCasters', 'playByPlay', 'twoCasters', 'chatter', 'volume', 'units', 'crowd', 'crowdVolume', 'reverb', 'reverbLevel', 'careerHub', 'checkLines', 'whisperModel', 'callMyName', 'myName', 'myNameSaid'];
+const KEYS = ['language', 'playByPlayPack', 'analystPack', 'moreCasters', 'playByPlay', 'twoCasters', 'chatter', 'volume', 'units', 'crowd', 'crowdVolume', 'reverb', 'reverbLevel', 'careerHub', 'checkLines', 'whisperModel', 'callMyName', 'myName', 'myNameSaid', 'rocketLeagueDir'];
 function saveConfig(dataDir, choices, log = () => {}) {
   const file = path.join(dataDir, 'config.json');
   let user = {};
@@ -581,6 +581,31 @@ class Settings {
     try {
       switch (msg && msg.cmd) {
         case 'state': return send(await this.state());
+        // 2.6.2: the Rocket League folder: where it is, or the one picked
+        case 'rl-find': {
+          const r = require('./rlsetup').searchRocketLeague(String(msg.configured || ''));
+          return send({ t: 'rl-dir', ...r, configured: String(msg.configured || '') });
+        }
+        case 'rl-auto': {
+          saveConfig(this.dataDir, { rocketLeagueDir: '' }, this.log);
+          const r = require('./rlsetup').searchRocketLeague('');
+          return send({ t: 'rl-dir', ...r, configured: '', saved: true });
+        }
+        case 'rl-pick': {
+          const rl = require('./rlsetup');
+          const dir = rl.rlDirFrom(msg.path);
+          if (!dir) return send({ t: 'rl-picked', ok: false, path: String(msg.path || '') });
+          saveConfig(this.dataDir, { rocketLeagueDir: dir }, this.log);
+          // and its match data switched on now, so the casters hear the next match
+          let on = null;
+          if (process.platform === 'win32') {
+            try {
+              const r = rl.enableStatsApi({ rlDir: dir, dataDir: this.dataDir, log: this.log });
+              on = { ok: !!r.ok, changed: !!r.changed, running: !!r.changed && rl.rocketLeagueRunning() };
+            } catch (e) { on = { error: e.message }; }
+          }
+          return send({ t: 'rl-picked', ok: true, dir, on });
+        }
         case 'save': {
           const cfg = saveConfig(this.dataDir, msg.config || {}, this.log);
           return send({ t: 'saved', config: cfg });

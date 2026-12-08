@@ -536,6 +536,26 @@ class StudioJob {
 // rented and set up once, the voice model loaded once; each pack is sent, recorded, downloaded,
 // then the GPU gets ready for the next (POST /next). One pack going wrong doesn't stop the rest.
 // The batch file: { jobs: [job.json, ...], options: the combined estimate's GPUs, keepModel, maxPrice }
+// 2.6.2: can the studio on GitHub do a queue (its next-pack step)? true, false, or null: couldn't tell
+function studioCanQueue(ref = 'main') {
+  const url = `${REPO.replace('https://github.com/', 'https://raw.githubusercontent.com/')}/${ref}/studio/agent.py`;
+  return new Promise((resolve) => {
+    const get = (u, hops) => {
+      const req = require('https').get(u, { headers: { 'User-Agent': 'rl-career-casters' }, timeout: 15000 }, (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 3) { res.resume(); return get(res.headers.location, hops + 1); }
+        if (res.statusCode !== 200) { res.resume(); return resolve(null); }
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', (d) => { body += d; });
+        res.on('end', () => resolve(/['"]\/next['"]/.test(body)));
+      });
+      req.on('timeout', () => req.destroy(new Error('timed out')));
+      req.on('error', () => resolve(null));
+    };
+    get(url, 0);
+  });
+}
+
 class StudioBatch {
   constructor(batchFile, { key, log, modelRoot = null, dataDir = null } = {}) {
     this.file = batchFile;
@@ -584,6 +604,14 @@ class StudioBatch {
       if (this.batch.keepModel != null) lead.job.keepModel = this.batch.keepModel;
       if (this.batch.maxPrice) lead.job.maxPrice = this.batch.maxPrice;
       lead.job.lines = this.jobs.reduce((n, j) => n + (j.job.lines || 0), 0) || lead.job.lines;
+      // 2.6.2: the studio on the GPU comes from GitHub: before renting one, make sure that studio
+      // can go from one pack to the next (one from before the queue can't, and that'd be found
+      // out only after the first pack)
+      if (this.jobs.length > 1) {
+        const can = await studioCanQueue(lead.job.ref || 'main');
+        if (can === false) throw new Error("The studio on GitHub can't make a queue yet (it's older than these casters), so no GPU was rented. Make the packs one at a time for now.");
+        if (can === null) this.log('Studio: could not check the studio on GitHub; going ahead.');
+      }
       const rentOne = async () => {
         await lead.rent();
         this.save({ pod: lead.pod, gpu: lead.status.gpu, price: lead.status.price });
@@ -672,4 +700,4 @@ async function runStudio(jobFile, log, { resume = false, modelRoot = null, dataD
   return resume ? job.resume() : job.run();
 }
 
-module.exports = { RunPod, StudioJob, StudioBatch, runStudio, runBatch, countLines, careerOnly, estimate, setupMinutes, imageReady, GPUS, IMAGE, STUDIO_IMAGE, SETUP_ID, VOLUME_NAME, VOLUME_GB, VOLUME_PRICE };
+module.exports = { studioCanQueue, RunPod, StudioJob, StudioBatch, runStudio, runBatch, countLines, careerOnly, estimate, setupMinutes, imageReady, GPUS, IMAGE, STUDIO_IMAGE, SETUP_ID, VOLUME_NAME, VOLUME_GB, VOLUME_PRICE };

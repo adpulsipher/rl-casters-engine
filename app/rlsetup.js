@@ -27,20 +27,23 @@ function rocketLeagueRunning() {
   } catch (e) { return false; }
 }
 
-function findRocketLeague(configured, log) {
+// Where Rocket League is: { dir, why } (dir null: not found), and whether the folder set in
+// Settings (configured) has the game in it. Nothing is logged here.
+function searchRocketLeague(configured) {
   const cands = [];
   const add = (p, why) => { if (p) cands.push({ p: path.resolve(p), why }); };
-  add(configured, 'config.json');
+  const configuredOk = configured ? isRlDir(rlDirFrom(configured)) : null;
+  if (configuredOk) add(rlDirFrom(configured), 'set in Settings');
 
   // 1) running game
   const running = ps("(Get-Process RocketLeague -ErrorAction SilentlyContinue | Select-Object -First 1).Path");
-  if (running) add(path.resolve(path.dirname(running), '..', '..'), 'running game');
+  if (running) add(path.resolve(path.dirname(running), '..', '..'), 'the running game');
 
   // 2) Epic Games launcher (Rocket League's app name is "Sugar")
   const pd = process.env.ProgramData || 'C:\\ProgramData';
   try {
     const dat = JSON.parse(fs.readFileSync(path.join(pd, 'Epic', 'UnrealEngineLauncher', 'LauncherInstalled.dat'), 'utf8'));
-    for (const it of dat.InstallationList || []) if (/sugar|rocket/i.test(it.AppName || '') || /rocketleague/i.test(it.InstallLocation || '')) add(it.InstallLocation, 'Epic');
+    for (const it of dat.InstallationList || []) if (/sugar|rocket/i.test(it.AppName || '') || /rocketleague/i.test(it.InstallLocation || '')) add(it.InstallLocation, 'Epic Games');
   } catch (e) {}
   try {
     const dir = path.join(pd, 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests');
@@ -48,14 +51,15 @@ function findRocketLeague(configured, log) {
       if (!f.endsWith('.item')) continue;
       try {
         const m = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
-        if (/rocket league/i.test(m.DisplayName || '') || /^sugar$/i.test(m.AppName || '')) add(m.InstallLocation, 'Epic');
+        if (/rocket league/i.test(m.DisplayName || '') || /^sugar$/i.test(m.AppName || '')) add(m.InstallLocation, 'Epic Games');
       } catch (e) {}
     }
   } catch (e) {}
 
-  // 3) Steam
-  const steam = ps("(Get-ItemProperty -Path 'HKCU:\\Software\\Valve\\Steam' -ErrorAction SilentlyContinue).SteamPath");
-  if (steam) {
+  // 3) Steam (the user's Steam, or the one installed for the whole PC), every library
+  const steams = [ps("(Get-ItemProperty -Path 'HKCU:\\Software\\Valve\\Steam' -ErrorAction SilentlyContinue).SteamPath"),
+    ps("(Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\WOW6432Node\\Valve\\Steam' -ErrorAction SilentlyContinue).InstallPath")].filter(Boolean);
+  for (const steam of [...new Set(steams.map((x) => path.resolve(x)))]) {
     const libs = [steam];
     try {
       const vdf = fs.readFileSync(path.join(steam, 'steamapps', 'libraryfolders.vdf'), 'utf8');
@@ -64,15 +68,50 @@ function findRocketLeague(configured, log) {
     for (const l of libs) add(path.join(l, 'steamapps', 'common', 'rocketleague'), 'Steam');
   }
 
-  // 4) usual folders
-  for (const d of ['C', 'D', 'E', 'F']) {
-    add(`${d}:\\Program Files\\Epic Games\\rocketleague`, 'default');
-    add(`${d}:\\Epic Games\\rocketleague`, 'default');
-    add(`${d}:\\Games\\Epic Games\\rocketleague`, 'default');
+  // 4) the usual folders, on every drive (2.6.2: not just C to F)
+  for (const d of drives()) {
+    for (const sub of ['Program Files\\Epic Games\\rocketleague', 'Epic Games\\rocketleague', 'Games\\Epic Games\\rocketleague', 'Games\\rocketleague',
+      'Games\\Rocket League', 'rocketleague', 'Rocket League', 'SteamLibrary\\steamapps\\common\\rocketleague', 'Steam\\steamapps\\common\\rocketleague',
+      'Program Files (x86)\\Steam\\steamapps\\common\\rocketleague', 'Program Files\\Steam\\steamapps\\common\\rocketleague', 'Games\\SteamLibrary\\steamapps\\common\\rocketleague']) {
+      add(`${d}:\\${sub}`, 'a usual place');
+    }
   }
   const hit = cands.find((c) => isRlDir(c.p));
-  if (hit) log(`Rocket League found (${hit.why}): ${hit.p}`);
-  return hit ? hit.p : null;
+  return { dir: hit ? hit.p : null, why: hit ? hit.why : null, configuredOk };
+}
+
+// the drive letters this PC has
+function drives() {
+  if (process.platform !== 'win32') return [];
+  return 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter((d) => { try { return fs.existsSync(`${d}:\\`); } catch (e) { return false; } });
+}
+
+// 2.6.2: a folder (or file) someone picked, as the game folder: the game folder itself,
+// anything inside it (Binaries\Win64, RocketLeague.exe), or a folder it's in ("Epic Games")
+function rlDirFrom(picked) {
+  if (!picked) return null;
+  let p = path.resolve(String(picked).trim().replace(/^"|"$/g, ''));
+  try { if (fs.statSync(p).isFile()) p = path.dirname(p); } catch (e) { return null; }
+  for (let i = 0, q = p; i < 5; i++) {
+    if (isRlDir(q)) return q;
+    const up = path.dirname(q);
+    if (up === q) break;
+    q = up;
+  }
+  // a folder it's in: one or two levels down
+  const kids = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(d, e.name)); } catch (e) { return []; } };
+  const one = kids(p);
+  for (const k of one) if (isRlDir(k)) return k;
+  for (const k of one) if (/epic|steam|games|rocket/i.test(path.basename(k))) for (const k2 of kids(k)) if (isRlDir(k2)) return k2;
+  for (const k of [path.join(p, 'steamapps', 'common', 'rocketleague')]) if (isRlDir(k)) return k;
+  return null;
+}
+
+function findRocketLeague(configured, log) {
+  const r = searchRocketLeague(configured);
+  if (configured && !r.configuredOk) log(`The Rocket League folder set in Settings doesn't have the game in it (${configured}). Looking for it instead.`);
+  if (r.dir) log(`Rocket League found (${r.why}): ${r.dir}`);
+  return r.dir;
 }
 
 function readIniValue(text, key) {
@@ -176,4 +215,4 @@ function enableStatsApi({ rlDir, dataDir, log }) {
   return { port: main.port, changed, ok: main.ok };
 }
 
-module.exports = { findRocketLeague, enableStatsApi, rocketLeagueRunning, setIniValues, readIniValue };
+module.exports = { findRocketLeague, searchRocketLeague, rlDirFrom, isRlDir, enableStatsApi, rocketLeagueRunning, setIniValues, readIniValue };

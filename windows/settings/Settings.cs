@@ -30,6 +30,8 @@ namespace Casters {
       // the engine: next to this program, or as given (when the engine started this one)
       string engine = null;
       for (int i = 0; i + 1 < args.Length; i++) if (args[i] == "--engine") engine = args[i + 1];
+      // (2.6.2: the casters couldn't find Rocket League: open on the place to pick it)
+      foreach (var a in args) if (a == "--rl") SettingsForm.StartRl = true;
       if (engine == null) engine = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "RL Career Casters.exe");
       var link = new Engine();
       string err = link.Start(engine);   // starts now, and gets ready while the window is built
@@ -132,7 +134,10 @@ namespace Casters {
     Dictionary<string, object> sClipCheck;
     List<Dictionary<string, object>> sVoices = new List<Dictionary<string, object>>();
     CheckBox sCloud, sKeep; Label sKeepNote; Button sKeepDel; ComboBox sCloudDir; List<string> sCloudPaths = new List<string>(); Button sAgain, bRecord;
-    TabControl tabsCtl; TabPage tabMake;
+    TabControl tabsCtl; TabPage tabMake, tabMoreP;
+    // 2.6.2: where Rocket League is
+    public static bool StartRl;
+    TextBox rlBox; Label rlState; Button rlBrowse, rlAuto;
     Button sPrice, sMake, sStop;
     // 2.6.2: the queue (several packs, one after another on one GPU)
     ListBox qList; Button qAdd, qAll, qRemove, qClear, qPrice, qMake; Label qInfo; Dictionary<string, object> qEst; int qCount;
@@ -542,8 +547,32 @@ namespace Casters {
       studioTimer.Tick += (s, e) => { if (!closing && S != null) engine.Send(new Dictionary<string, object> { { "cmd", "studio-status" } }); };
 
       // ---- More
-      var tabM = new TabPage("More") { UseVisualStyleBackColor = true };
+      var tabM = new TabPage("More") { UseVisualStyleBackColor = true }; tabMoreP = tabM;
       var gM = NewGrid(); tabM.Controls.Add(gM); tabs.TabPages.Add(tabM);
+      // 2.6.2: the Rocket League folder, found by itself or picked here
+      var rHead = NewLabel("Rocket League", head); rHead.Margin = new Padding(3, 6, 3, 3);
+      AddRow(gM, (Label)null, rHead);
+      rlBox = new TextBox { Width = 330, ReadOnly = true, Margin = new Padding(3, 6, 3, 3) };
+      rlBrowse = NewButton("Browse..."); rlAuto = NewButton("Find it for me");
+      new ToolTip().SetToolTip(rlAuto, "Forget the folder picked here and look for Rocket League again (Epic Games, Steam, the usual places)");
+      var rlRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
+      rlRow.Controls.AddRange(new Control[] { rlBox, rlBrowse, rlAuto });
+      AddRow(gM, "Game folder", rlRow);
+      rlState = NewLabel("", small); rlState.MaximumSize = new Size((int)(520 * scale), 0); rlState.Margin = new Padding(3, 2, 3, 3);
+      AddRow(gM, (Label)null, rlState);
+      var rlNote = NewLabel("The casters switch on Rocket League's match data in this folder. They find it by themselves on most PCs. To find it: in Steam, right-click Rocket League > Manage > Browse local files. In Epic Games, Library > the ... on Rocket League > Manage > the folder button next to Installation. Pick that folder, or anything in it.", small);
+      rlNote.ForeColor = grey; rlNote.MaximumSize = new Size((int)(520 * scale), 0); rlNote.Margin = new Padding(3, 2, 3, 3);
+      AddRow(gM, (Label)null, rlNote);
+      rlBrowse.Click += (s, e) => {
+        using (var dlg = new FolderBrowserDialog { Description = "Pick the folder Rocket League is installed in (it has Binaries and TAGame in it). A folder inside it, or the one it's in, works too.", ShowNewFolderButton = false }) {
+          if (rlBox.Text.Length > 0 && Directory.Exists(rlBox.Text)) dlg.SelectedPath = rlBox.Text;
+          else if (rlFound != null && Directory.Exists(rlFound)) dlg.SelectedPath = rlFound;
+          if (dlg.ShowDialog(this) != DialogResult.OK) return;
+          rlState.ForeColor = grey; rlState.Text = "Checking that folder...";
+          engine.Send(new Dictionary<string, object> { { "cmd", "rl-pick" }, { "path", dlg.SelectedPath } });
+        }
+      };
+      rlAuto.Click += (s, e) => { rlState.ForeColor = grey; rlState.Text = "Looking for Rocket League..."; engine.Send(new Dictionary<string, object> { { "cmd", "rl-auto" } }); };
       chHub = new CheckBox { Text = "Use my RL Career Hub season (standings, form, the series)", AutoSize = true, Margin = new Padding(3, 9, 3, 3) };
       chCheck = new CheckBox { Text = "Re-record live lines that come out garbled", AutoSize = true, Margin = new Padding(3, 9, 3, 3) };
       AddRow(gM, (Label)null, chHub);
@@ -574,7 +603,7 @@ namespace Casters {
         if (MessageBox.Show(this, "Delete " + wModel.Text.Split('(')[0].Trim() + " from this PC? It's downloaded again when it's next needed.", "RL Career Casters", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
         WhisperDo("whisper-delete");
       };
-      tabs.SelectedIndexChanged += (s, e) => { if (tabs.SelectedTab == tabM && S != null) engine.Send(new Dictionary<string, object> { { "cmd", "whisper-info" } }); };
+      tabs.SelectedIndexChanged += (s, e) => { if (tabs.SelectedTab == tabM && S != null) { engine.Send(new Dictionary<string, object> { { "cmd", "whisper-info" } }); RlFind(); } };
       lVer = NewLabel("RL Career Casters", head); lVer.Margin = new Padding(3, 22, 3, 3);
       AddRow(gM, (Label)null, lVer);
       lNew = new LinkLabel { AutoSize = true, Margin = new Padding(3, 6, 3, 3), Text = "Check for updates on the Voice packs tab.", LinkArea = new LinkArea(0, 0) };
@@ -682,6 +711,7 @@ namespace Casters {
           string keepP = Value(cPbp, pbpValues), keepA = Value(cAna, anaValues);
           S = m;
           if (first) { LoadConfig(Obj(S, "config")); SetBusy(false, ""); StudioLoad(); engine.Send(new Dictionary<string, object> { { "cmd", "studio-info" } }); engine.Send(new Dictionary<string, object> { { "cmd", "studio-queue" } }); }
+          if (first && StartRl) { tabsCtl.SelectedTab = tabMoreP; RlFind(); rlBrowse.Focus(); }
           else FillSeats(keepP, keepA);
           FillKinds();
           lVer.Text = "RL Career Casters " + Str(S, "version");
@@ -693,6 +723,38 @@ namespace Casters {
           if (Num(m, "pct") >= 0) { pb.Style = ProgressBarStyle.Continuous; pb.Value = (int)Math.Max(0, Math.Min(100, Num(m, "pct"))); }
           break;
         case "checked": check = m; SetBusy(false, "Checked GitHub."); FillPacks(); FillUpdates(); break;
+        case "rl-dir": {
+          rlFound = Str(m, "dir");
+          string conf = Str(m, "configured") ?? "";
+          if (Bool(m, "saved")) rlBox.Text = "";
+          if (conf.Length > 0 && Bool(m, "configuredOk")) { rlState.ForeColor = Color.FromArgb(20, 120, 40); rlState.Text = "\u2713 Rocket League is in this folder."; }
+          else if (conf.Length > 0) {
+            rlState.ForeColor = Color.FromArgb(170, 40, 0);
+            rlState.Text = "This folder doesn't have Rocket League in it. " + (rlFound != null ? "Until it's fixed the casters use the one they found: " + rlFound : "Click Browse and pick the folder it's installed in.");
+          } else if (rlFound != null) { rlState.ForeColor = Color.FromArgb(20, 120, 40); rlState.Text = "\u2713 Found by itself (" + (Str(m, "why") ?? "") + "): " + rlFound; }
+          else {
+            rlState.ForeColor = Color.FromArgb(170, 40, 0);
+            rlState.Text = "Rocket League wasn't found on this PC. Click Browse and pick the folder it's installed in (see below for where that is).";
+            if (StartRl) { StartRl = false; rlBrowse.PerformClick(); }
+          }
+          StartRl = false;
+          break;
+        }
+        case "rl-picked": {
+          if (!Bool(m, "ok")) {
+            rlState.ForeColor = Color.FromArgb(170, 40, 0);
+            rlState.Text = "Rocket League isn't in " + (Str(m, "path") ?? "that folder") + ". Pick the folder with Binaries and TAGame in it, or anything inside it.";
+            break;
+          }
+          rlBox.Text = Str(m, "dir") ?? "";
+          var on = Obj(m, "on");
+          string t = "\u2713 Saved: Rocket League is in this folder.";
+          if (on != null && Str(on, "error") != null) t += " Couldn't switch its match data on yet (" + Str(on, "error") + "): the casters try again when they start.";
+          else if (on != null && Bool(on, "changed")) t += Bool(on, "running") ? " Its match data is on now: close Rocket League and start it again once." : " Its match data is on now.";
+          else if (on != null && Bool(on, "ok")) t += " Its match data was already on.";
+          rlState.ForeColor = Color.FromArgb(20, 120, 40); rlState.Text = t;
+          break;
+        }
         case "done":
           SetBusy(false, Str(m, "text") ?? "");
           if (Bool(m, "restart")) { saved = true; Close(); break; }
@@ -813,8 +875,11 @@ namespace Casters {
     }
 
     // ------------------------------------------------------------------ filling it in
+    string rlFound;
+    void RlFind() { if (S == null) return; rlState.ForeColor = grey; if (rlState.Text.Length == 0) rlState.Text = "Looking for Rocket League..."; engine.Send(new Dictionary<string, object> { { "cmd", "rl-find" }, { "configured", rlBox.Text } }); }
     void LoadConfig(Dictionary<string, object> c) {
       if (c == null) c = new Dictionary<string, object>();
+      rlBox.Text = Str(c, "rocketLeagueDir") ?? "";
       cLang.SelectedIndex = Str(c, "language") == "fr" ? 1 : 0;
       FillSeats(Str(c, "playByPlayPack"), Str(c, "analystPack"));
       FillMore(StrList(c, "moreCasters"));
@@ -1063,6 +1128,7 @@ namespace Casters {
         { "playByPlayPack", Value(cPbp, pbpValues) },
         { "analystPack", Value(cAna, anaValues) },
         { "moreCasters", MoreChoices() },
+        { "rocketLeagueDir", rlBox.Text },
         { "playByPlay", cLive.SelectedIndex == 1 ? "female" : "male" },
         { "chatter", chatValues[Math.Max(0, cChat.SelectedIndex)] },
         { "twoCasters", duoValues[Math.Max(0, cDuo.SelectedIndex)] },

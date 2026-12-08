@@ -44,7 +44,7 @@ const HELP = {
     'checkLines: re-record a line automatically when words come out garbled.',
     'whisperModel: tiny.en | base.en | small.en | medium.en: the speech recognizer that writes down what is said in voice pack clips (Settings > More).',
     'Voices: the clips in Casters\\voices (male/female x hype/lively/calm). Swap one for your own 8-12 second clip to change that voice; delete the folder to get the originals back.',
-    'units: kph | mph.  rocketLeagueDir: only if the game is not found automatically.',
+    'units: kph | mph.  rocketLeagueDir: only if the game is not found automatically (easier: Settings > More > Game folder > Browse).',
     'voicePack: auto = use a recorded voice pack (a .zip from the studio notebook next to the exe or in this folder); off = always use live voices.',
     'playByPlayPack / analystPack: which voice pack each caster uses (the easy way: RL Career Casters Settings). playByPlayPack: auto = the newest pack in your language | live | a pack\'s name. analystPack: same = the play-by-play\'s pack does both jobs | live | a pack\'s name (two packs = two casters).',
     'moreCasters: more casters on the call after the first two (2.6.2): a voice pack for each, by name, or "live" for a live voice, e.g. ["Friend pack", "live"]. There are two live voices, so live casters past the second share them. If analystPack is "same", the first of these is the second caster.',

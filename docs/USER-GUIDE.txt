@@ -1,11 +1,12 @@
-RL CAREER CASTERS  v2.5.0
+RL CAREER CASTERS  v2.6.2
 =========================
 
-Two AI casters for your Rocket League / RL Career Hub matches, who call the
-action and break down the goals on the replay: the built-in live voices, or
-voice packs recorded ahead of time (a different pack for each caster makes a
-two-person booth). They run on your own PC, so there's no account, no
-internet needed after setup, and nothing to pay for.
+AI casters for your Rocket League / RL Career Hub matches (two to start
+with, or as many as you like), who call the action and break down the goals
+on the replay: the built-in live voices, or voice packs recorded ahead of
+time (a different pack for each caster makes a booth of real voices). They
+run on your own PC, so there's no account, no internet needed after setup,
+and nothing to pay for.
 
 They call goals (with the scorer, assister and score), saves, epic saves,
 demos, crossbar hits, big hits, the last minute, overtime and the final
@@ -89,7 +90,13 @@ ones, and a queue for making voice packs.
 - Calls checked against the play: "nobody's back" only when the ball is in
   their half, no own goal from a guess in online play, and so on.
 - Make a voice pack: a queue, to make several packs or add-ons one after
-  another on one GPU (set it up once), and a sign-up link for RunPod.
+  another on one GPU (set it up once), and a sign-up link for RunPod. Before
+  a queue rents a GPU, it checks the studio on GitHub can make one.
+- The Rocket League folder: Settings > More > Game folder shows where the
+  game was found, with Browse to pick it (the folder, anything in it, or the
+  one it's in). If the casters can't find the game, they open Settings there.
+  They also look in more places by themselves: every drive, and Steam
+  installed for the whole PC.
 - Each pack made on this PC keeps its three clips and the words said in them
   (hype.txt, lively.txt, calm.txt) in Casters\studio\voices ("Open saved
   clips"). Picking a pack's add-on puts them straight in; if other clips are
@@ -509,7 +516,8 @@ reverb            "lan"      reverb on the casters, as if their mics went
                              through the arena's PA: "lan", "always" or "off"
 reverbLevel       30         0-100: how much reverb
 rocketLeagueDir   ""         only if the game isn't found automatically
-                             (the folder with Binaries and TAGame in it)
+                             (the folder with Binaries and TAGame in it);
+                             easier: Settings > More > Game folder
 ttsThreads        6          CPU threads for the voices
 cutIn             "deciding" "deciding" = only a game-deciding goal breaks
                              into a line (at a pause between words);
@@ -634,7 +642,12 @@ TROUBLESHOOTING
   restart Rocket League once (it reads the match data setting at launch).
   Check Casters\casters.log for "Turned on Rocket League match data" or
   instructions to add it by hand.
-- "Could not find Rocket League": set rocketLeagueDir in config.json.
+- "Could not find Rocket League": the casters open Settings at More > Game
+  folder. Click Browse and pick the folder Rocket League is installed in (or
+  anything in it). Steam: right-click Rocket League > Manage > Browse local
+  files shows it. Epic Games: Library > the ... on Rocket League > Manage >
+  the folder button next to Installation. Settings switches the game's match
+  data on there and then.
 - Saves called late or not at all: set "cutIn": "saves" in config.json,
   so a save can break in at the next pause between words.
 - Lines start late or lose their first word: make sure "audio" is "auto" in

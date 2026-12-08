@@ -414,8 +414,15 @@ async function main({ exeDir, version, argv = process.argv.slice(2) }) {
     const rl = require('./rlsetup');
     const dir = rl.findRocketLeague(cfg.rocketLeagueDir, log);
     if (!dir) {
-      log('Could not find Rocket League. Set "rocketLeagueDir" in Casters\\config.json to the game folder');
-      log('(the folder that has Binaries and TAGame in it), then start the casters again.');
+      // 2.6.2: straight to the place to pick it
+      log('Could not find Rocket League. Pick its folder in RL Career Casters Settings > More > Rocket League:');
+      log('opening it now. (Steam: right-click Rocket League > Manage > Browse local files shows the folder;');
+      log('Epic Games: Library > ... on Rocket League > Manage > the folder button next to Installation.)');
+      const own = path.join(exeDir, 'RL Career Casters Settings.exe');
+      const engine = process.execPath && /\.exe$/i.test(process.execPath) && !/node\.exe$/i.test(process.execPath) ? process.execPath : null;
+      if (fs.existsSync(own) && engine && !argv.includes('--no-settings')) {
+        try { require('child_process').spawn(own, ['--engine', engine, '--rl'], { detached: true, stdio: 'ignore' }).unref(); } catch (e) { log(`(Could not open the settings: ${e.message})`); }
+      } else log('Or set "rocketLeagueDir" in Casters\\config.json to the game folder (the one with Binaries and TAGame in it).');
     } else {
       try {
         const r = rl.enableStatsApi({ rlDir: dir, dataDir, log });
